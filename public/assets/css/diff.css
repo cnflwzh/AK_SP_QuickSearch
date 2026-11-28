@@ -411,6 +411,39 @@
   flex: 0 0 auto;
 }
 
+.df-focus-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line2));
+  background: var(--accent-soft);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.df-focus-clear {
+  min-height: 34px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line2);
+  background: var(--surface);
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.df-focus-clear:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 body[data-page='diff'] :is(.df-toolbar-view button, .subtabs.is-l3 .subtabs-btn, .df-peer-nav .copy-btn.is-compact, .q-notice .q-notice-close) {
   min-height: 34px;
 }
@@ -619,7 +652,8 @@ ins.df-tok-add {
   .subtab-panel,
   .df-peer-link,
   .df-swap-btn,
-  .df-preset-chip {
+  .df-preset-chip,
+  .df-focus-clear {
     animation: none !important;
     transition: none !important;
   }
@@ -627,7 +661,8 @@ ins.df-tok-add {
 :root[data-motion="reduce"] .subtab-panel,
 :root[data-motion="reduce"] .df-peer-link,
 :root[data-motion="reduce"] .df-swap-btn,
-:root[data-motion="reduce"] .df-preset-chip {
+:root[data-motion="reduce"] .df-preset-chip,
+:root[data-motion="reduce"] .df-focus-clear {
   animation: none !important;
   transition: none !important;
 }

@@ -8,7 +8,11 @@ import {
   watch,
   watchEffect,
 } from 'vue';
-import {COMPARISON_VERSIONS} from '../../data/comparison/index.ts';
+import {
+  collectRangePatchNotes,
+  collectRangeReplacements,
+  COMPARISON_VERSIONS,
+} from '../../data/comparison/index.ts';
 import {
   buildSeasonVisualComparison,
   type DiffCategory,
@@ -50,6 +54,7 @@ useComponentErrorDiagnostics();
 type DiffTab = 'infographic' | DiffFilterCategory;
 type StatusFilter = 'changed' | DiffStatus | 'all';
 type ViewMode = 'split' | 'unified';
+type StrategyKindFilter = '' | 'skill' | 'hp-only' | 'note';
 
 const VALID_TABS = new Set<DiffTab>([
   'infographic',
@@ -67,6 +72,12 @@ const VALID_STATUS = new Set<StatusFilter>([
   'removed',
   'all',
 ]);
+const VALID_STRATEGY_KINDS = new Set<StrategyKindFilter>([
+  '',
+  'skill',
+  'hp-only',
+  'note',
+]);
 
 const versions = new Map(
   COMPARISON_VERSIONS.map((version) => [version.id, version]),
@@ -78,6 +89,13 @@ const hasVersionPair = COMPARISON_VERSIONS.length > 1;
 const defaultStatus: StatusFilter = hasVersionPair ? 'changed' : 'all';
 const defaultTo = COMPARISON_VERSIONS.at(-1)!;
 const defaultFrom = COMPARISON_VERSIONS.at(-2) ?? defaultTo;
+
+function defaultViewModeForViewport(): ViewMode {
+  if (typeof window !== 'undefined' && window.innerWidth <= 560) {
+    return 'unified';
+  }
+  return 'split';
+}
 
 function resolveVersionId(value: string | null) {
   if (!value) return undefined;
@@ -91,18 +109,32 @@ function parseInitialUrlState() {
   const fromId = resolveVersionId(rawFrom);
   const toId = resolveVersionId(rawTo);
   const query = (params.get('q') ?? '').trim().slice(0, 80);
+  const focus = (params.get('focus') ?? '').trim().slice(0, 80);
   const rawCat = params.get('cat') as DiffTab | null;
-  const defaultTab: DiffTab = query ? 'all' : 'infographic';
+  const defaultTab: DiffTab = query || focus ? 'all' : 'infographic';
   const tab = rawCat && VALID_TABS.has(rawCat) ? rawCat : defaultTab;
   const rawStatus = (params.get('status') ?? 'changed') as StatusFilter;
   const status =
     hasVersionPair && VALID_STATUS.has(rawStatus) ? rawStatus : defaultStatus;
+  const rawView = params.get('view');
   const viewMode: ViewMode =
-    params.get('view') === 'unified' ? 'unified' : 'split';
+    rawView === 'unified' || rawView === 'split'
+      ? rawView
+      : defaultViewModeForViewport();
   const covenant = (params.get('cov') ?? '').trim();
-  const parsedTier = Number(params.get('tier') ?? '0');
+  const rawTier = params.get('tier') ?? '0';
+  const parsedTier = Number(rawTier);
   const tier =
-    Number.isSafeInteger(parsedTier) && parsedTier >= 1 ? parsedTier : 0;
+    rawTier === '-1'
+      ? -1
+      : Number.isSafeInteger(parsedTier) && parsedTier >= 1
+        ? parsedTier
+        : 0;
+  const strategyCat = (params.get('scat') ?? '').trim();
+  const rawSkind = (params.get('skind') ?? '') as StrategyKindFilter;
+  const strategyKind: StrategyKindFilter = VALID_STRATEGY_KINDS.has(rawSkind)
+    ? rawSkind
+    : '';
   return {
     fromId: fromId ?? defaultFrom.id,
     toId: toId ?? defaultTo.id,
@@ -110,9 +142,13 @@ function parseInitialUrlState() {
     tab,
     status,
     viewMode,
+    viewExplicit: rawView === 'unified' || rawView === 'split',
     query,
+    focus,
     covenant,
     tier,
+    strategyCat,
+    strategyKind,
   };
 }
 
@@ -129,14 +165,24 @@ const diffPanelAttrs = computed(() =>
 );
 const statusFilter = ref<StatusFilter>(initial.status);
 const viewMode = ref<ViewMode>(initial.viewMode);
+const viewExplicit = ref(initial.viewExplicit);
 const searchQuery = ref(initial.query);
+const focusedKey = ref(initial.focus);
 const covenantFilter = ref(initial.covenant);
 const tierFilter = ref<number>(initial.tier);
+const strategyCatFilter = ref(initial.strategyCat);
+const strategyKindFilter = ref<StrategyKindFilter>(initial.strategyKind);
 const panelDir = ref<SubTabDirection>('');
 const controlsAnchor = ref<HTMLElement | null>(null);
 
 const fromVersion = computed(() => versions.get(fromId.value) ?? defaultFrom);
 const toVersion = computed(() => versions.get(toId.value) ?? defaultTo);
+const fromShortLabel = computed(
+  () => fromVersion.value.shortLabel ?? fromVersion.value.label,
+);
+const toShortLabel = computed(
+  () => toVersion.value.shortLabel ?? toVersion.value.label,
+);
 
 const seasonOptions: readonly SelectOption<string>[] = COMPARISON_VERSIONS.map(
   ({id, label}) => ({value: id, label}),
@@ -164,9 +210,23 @@ function applyPreset(from: string, to: string): void {
   toId.value = to;
 }
 
-const comparison = computed(() =>
-  buildSeasonVisualComparison(fromVersion.value.season, toVersion.value.season),
-);
+const comparison = computed(() => {
+  const {notes, reversed} = collectRangePatchNotes(
+    COMPARISON_VERSIONS,
+    fromVersion.value.id,
+    toVersion.value.id,
+  );
+  const {replacements} = collectRangeReplacements(
+    COMPARISON_VERSIONS,
+    fromVersion.value.id,
+    toVersion.value.id,
+  );
+  return buildSeasonVisualComparison(
+    fromVersion.value.season,
+    toVersion.value.season,
+    {patchNotes: notes, replacements, reversedNotes: reversed},
+  );
+});
 
 const diffMeterBlocks = computed<readonly ('add' | 'mod' | 'del' | 'idle')[]>(
   () => {
@@ -223,6 +283,7 @@ async function handleSelectCategory(
   target: DiffCategory | 'all',
 ): Promise<void> {
   panelDir.value = 'next';
+  focusedKey.value = '';
   activeTab.value = target;
   await nextTick();
   scrollToControls();
@@ -231,16 +292,49 @@ async function handleSelectCategory(
 async function handleInspectEntity(
   category: DiffCategory,
   name: string,
+  key?: string,
 ): Promise<void> {
   panelDir.value = 'next';
   activeTab.value = category;
-  statusFilter.value = 'changed';
   covenantFilter.value = '';
   tierFilter.value = 0;
-  searchQuery.value = name;
+  strategyCatFilter.value = '';
+  strategyKindFilter.value = '';
+  searchQuery.value = '';
+
+  const exact =
+    (key && comparison.value.entries.find((e) => e.key === key)) ||
+    comparison.value.entries.find(
+      (e) =>
+        e.category === category &&
+        e.name === name &&
+        e.subKind !== 'additional-operator',
+    ) ||
+    comparison.value.entries.find(
+      (e) => e.category === category && e.name === name,
+    );
+
+  if (exact) {
+    focusedKey.value = exact.key;
+    statusFilter.value = exact.status === 'unchanged' ? 'all' : 'changed';
+  } else {
+    focusedKey.value = '';
+    statusFilter.value = 'changed';
+    searchQuery.value = name;
+  }
   await nextTick();
   scrollToControls();
 }
+
+function clearFocus(): void {
+  focusedKey.value = '';
+}
+
+const focusedEntry = computed(() =>
+  focusedKey.value
+    ? (comparison.value.entries.find((e) => e.key === focusedKey.value) ?? null)
+    : null,
+);
 
 const categoryEntries = computed(() =>
   activeTab.value === 'all' || activeTab.value === 'infographic'
@@ -277,26 +371,66 @@ const availableCovenants = computed<readonly SelectOption<string>[]>(() => {
   ];
 });
 
+const hasAdditionalOpChanges = computed(() =>
+  comparison.value.entries.some(
+    (e) =>
+      e.subKind === 'additional-operator' &&
+      (statusFilter.value === 'all' || e.status !== 'unchanged'),
+  ),
+);
+
 const tierSelectOptions = computed<readonly SelectOption<number>[]>(() => {
   const before = fromVersion.value.season.rules;
   const after = toVersion.value.season.rules;
   const tiers = [...new Set([...before.tiers, ...after.tiers])].sort(
     (a, b) => a - b,
   );
-  return [
+  const options: SelectOption<number>[] = [
     {value: 0, label: '全部等阶'},
     ...tiers.map((tier) => ({
       value: tier,
       label: `${after.tierLabels[tier] ?? before.tierLabels[tier] ?? tier} 阶`,
     })),
   ];
+  if (activeTab.value === 'operators' && hasAdditionalOpChanges.value) {
+    options.push({value: -1, label: '自选 / 替补池'});
+  }
+  return options;
 });
+
+const strategyCategoryOptions = computed<readonly SelectOption<string>[]>(
+  () => {
+    const raw = [
+      ...toVersion.value.season.strategyCategories,
+      ...fromVersion.value.season.strategyCategories,
+    ];
+    const seen = new Set<string>();
+    const options: SelectOption<string>[] = [
+      {value: '', label: '全部策略分类'},
+    ];
+    for (const item of raw) {
+      if (!item.id || seen.has(item.label)) continue;
+      seen.add(item.label);
+      options.push({value: item.label, label: item.label});
+    }
+    return options;
+  },
+);
+
+const strategyKindOptions: readonly SelectOption<StrategyKindFilter>[] = [
+  {value: '', label: '全部改动类型'},
+  {value: 'skill', label: '技能与机制调整'},
+  {value: 'hp-only', label: '仅调生命值'},
+  {value: 'note', label: '含机制修复'},
+];
 
 const showTierSelect = computed(
   () => activeTab.value === 'operators' || activeTab.value === 'equipment',
 );
-
-const showCovenantSelect = computed(() => activeTab.value !== 'rules');
+const showStrategySelects = computed(() => activeTab.value === 'strategies');
+const showCovenantSelect = computed(
+  () => activeTab.value !== 'rules' && activeTab.value !== 'strategies',
+);
 
 const normalizedEntryText = new WeakMap<VisualDiffEntry, string>();
 function matchesQuery(
@@ -316,19 +450,64 @@ function matchesQuery(
   return text.includes(normalizedQuery);
 }
 
+function matchesStrategyFilters(entry: VisualDiffEntry): boolean {
+  if (!showStrategySelects.value) return true;
+  if (strategyCatFilter.value) {
+    const isFaction =
+      entry.strategyCategory &&
+      Object.hasOwn(comparison.value.mergedCovenants, entry.strategyCategory);
+    if (strategyCatFilter.value === '阵营') {
+      if (!isFaction) return false;
+    } else if (entry.strategyCategory !== strategyCatFilter.value) {
+      return false;
+    }
+  }
+  if (strategyKindFilter.value) {
+    const kind = entry.strategyChangeKind;
+    if (strategyKindFilter.value === 'hp-only' && kind !== 'hp-only') {
+      return false;
+    }
+    if (
+      strategyKindFilter.value === 'skill' &&
+      kind !== 'skill-only' &&
+      kind !== 'hp-and-skill' &&
+      kind !== 'added' &&
+      kind !== 'removed'
+    ) {
+      return false;
+    }
+    if (strategyKindFilter.value === 'note' && entry.notes.length === 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
 const matchingEntries = computed(() => {
+  if (focusedEntry.value) {
+    return [focusedEntry.value];
+  }
   const query = normalize(searchQuery.value.trim());
   const covenant = showCovenantSelect.value ? covenantFilter.value : '';
   const tier = showTierSelect.value ? tierFilter.value : 0;
-  return categoryEntries.value.filter(
-    (entry) =>
-      (!covenant || entry.covenants.includes(covenant)) &&
-      (!tier || entry.left?.tier === tier || entry.right?.tier === tier) &&
-      matchesQuery(entry, query),
-  );
+  return categoryEntries.value.filter((entry) => {
+    if (covenant && !entry.covenants.includes(covenant)) return false;
+    if (tier === -1) {
+      if (entry.subKind !== 'additional-operator') return false;
+    } else if (
+      tier > 0 &&
+      entry.left?.tier !== tier &&
+      entry.right?.tier !== tier
+    ) {
+      return false;
+    }
+    if (!matchesStrategyFilters(entry)) return false;
+    return matchesQuery(entry, query);
+  });
 });
 
 const filteredEntries = computed(() => {
+  if (focusedEntry.value) return [focusedEntry.value];
   const filter = statusFilter.value;
   if (filter === 'all') return matchingEntries.value;
   return matchingEntries.value.filter((entry) =>
@@ -353,7 +532,7 @@ const SECTION_META: readonly {
   {id: 'covenants', title: '盟约变更', accent: 'var(--accent)'},
   {id: 'strategies', title: '开局策略变更', accent: 'var(--teal)'},
   {id: 'equipment', title: '装备与合成变更', accent: 'var(--t5)'},
-  {id: 'operators', title: '固定干员变更', accent: 'var(--t3)'},
+  {id: 'operators', title: '干员卡池变更', accent: 'var(--t3)'},
   {id: 'rules', title: 'Boss 领袖与全局规则', accent: 'var(--red)'},
 ];
 
@@ -367,18 +546,46 @@ const groupedSections = computed(() => {
 
 const hasActiveFilter = computed(
   () =>
+    Boolean(focusedKey.value) ||
     Boolean(searchQuery.value.trim()) ||
     (showCovenantSelect.value && Boolean(covenantFilter.value)) ||
-    (showTierSelect.value && tierFilter.value > 0) ||
+    (showTierSelect.value && tierFilter.value !== 0) ||
+    (showStrategySelects.value &&
+      (Boolean(strategyCatFilter.value) ||
+        Boolean(strategyKindFilter.value))) ||
     statusFilter.value !== defaultStatus,
 );
 
 function resetFilters(): void {
+  focusedKey.value = '';
   searchQuery.value = '';
   covenantFilter.value = '';
   tierFilter.value = 0;
+  strategyCatFilter.value = '';
+  strategyKindFilter.value = '';
   statusFilter.value = defaultStatus;
 }
+
+function handleViewModeChange(index: number): void {
+  viewExplicit.value = true;
+  viewMode.value = index === 0 ? 'split' : 'unified';
+}
+
+// 用户手动操作搜索框或下拉筛选时，自动退出单条聚焦模式
+watch(
+  [
+    searchQuery,
+    covenantFilter,
+    tierFilter,
+    strategyCatFilter,
+    strategyKindFilter,
+  ],
+  ([q, cov, tier, scat, skind]) => {
+    if (focusedKey.value && (q || cov || tier !== 0 || scat || skind)) {
+      focusedKey.value = '';
+    }
+  },
+);
 
 function buildShareUrl(): string {
   if (typeof location === 'undefined') return '';
@@ -395,9 +602,13 @@ watch(
     activeTab,
     statusFilter,
     viewMode,
+    viewExplicit,
     searchQuery,
+    focusedKey,
     covenantFilter,
     tierFilter,
+    strategyCatFilter,
+    strategyKindFilter,
   ],
   () => {
     if (typeof history === 'undefined' || typeof location === 'undefined') {
@@ -409,14 +620,21 @@ watch(
       if (statusFilter.value !== defaultStatus) {
         params.set('status', statusFilter.value);
       }
-      if (viewMode.value !== 'split') params.set('view', viewMode.value);
+      if (viewExplicit.value) params.set('view', viewMode.value);
+      if (focusedKey.value) params.set('focus', focusedKey.value);
       const q = searchQuery.value.trim();
       if (q) params.set('q', q);
       if (covenantFilter.value && showCovenantSelect.value) {
         params.set('cov', covenantFilter.value);
       }
-      if (tierFilter.value > 0 && showTierSelect.value) {
+      if (tierFilter.value !== 0 && showTierSelect.value) {
         params.set('tier', String(tierFilter.value));
+      }
+      if (strategyCatFilter.value && showStrategySelects.value) {
+        params.set('scat', strategyCatFilter.value);
+      }
+      if (strategyKindFilter.value && showStrategySelects.value) {
+        params.set('skind', strategyKindFilter.value);
       }
     }
     const nextSearch = params.toString();
@@ -432,9 +650,9 @@ watchEffect(() => {
   if (typeof document === 'undefined') return;
   const pair =
     fromId.value === toId.value
-      ? fromVersion.value.label
-      : `${fromVersion.value.label} → ${toVersion.value.label}`;
-  document.title = `${pair} · 赛季更新对比 · 卫戍速查`;
+      ? fromShortLabel.value
+      : `${fromShortLabel.value} → ${toShortLabel.value}`;
+  document.title = `${pair} · 版本更新对比 · 卫戍速查`;
 });
 
 function onPopState(): void {
@@ -445,9 +663,13 @@ function onPopState(): void {
   activeTab.value = next.tab;
   statusFilter.value = next.status;
   viewMode.value = next.viewMode;
+  viewExplicit.value = next.viewExplicit;
   searchQuery.value = next.query;
+  focusedKey.value = next.focus;
   covenantFilter.value = next.covenant;
   tierFilter.value = next.tier;
+  strategyCatFilter.value = next.strategyCat;
+  strategyKindFilter.value = next.strategyKind;
 }
 
 onMounted(() => {
@@ -466,7 +688,7 @@ onUnmounted(() => {
   <header class="df-top">
     <div class="wrap df-top-inner">
       <div class="df-brand">
-        <h1>赛季更新对比</h1>
+        <h1>版本更新对比</h1>
       </div>
       <nav class="df-peer-nav" aria-label="站点页面切换">
         <CopyButton
@@ -474,7 +696,7 @@ onUnmounted(() => {
           label="复制链接"
           copied-label="已复制"
           variant="compact"
-          prompt-title="复制当前赛季对比直链" />
+          prompt-title="复制当前版本对比直链" />
         <a class="df-peer-link" href="/index.html">◂ 卫戍速查</a>
         <a class="df-peer-link" href="/guide.html">图解教程 ▸</a>
       </nav>
@@ -485,7 +707,7 @@ onUnmounted(() => {
     id="diff-main"
     class="wrap df-main"
     tabindex="-1"
-    aria-label="赛季更新对比内容">
+    aria-label="版本与赛季更新对比内容">
     <PwaInstallNotice />
     <StatusNotice
       v-if="missingVersion"
@@ -495,11 +717,11 @@ onUnmounted(() => {
       链接中有未收录的版本，已选用下方显示的版本。
     </StatusNotice>
 
-    <!-- Git 分支对比选择器面板（BASE vs HEAD） -->
+    <!-- 版本对比选择器面板（BASE vs HEAD） -->
     <section
       v-if="hasVersionPair"
       class="df-rev-card"
-      aria-label="选择对比的两个赛季">
+      aria-label="选择对比的两个版本">
       <div class="df-rev-grid">
         <div class="df-rev-box is-base">
           <div class="df-rev-label-row">
@@ -514,15 +736,15 @@ onUnmounted(() => {
           <SelectInput
             v-model="fromId"
             :options="seasonOptions"
-            aria-label="选择基准赛季（原来）" />
+            aria-label="选择基准版本（原来）" />
         </div>
 
         <div class="df-swap-col">
           <button
             type="button"
             class="df-swap-btn"
-            title="互换左右对比赛季"
-            aria-label="互换基准赛季与目标赛季"
+            title="互换左右对比版本"
+            aria-label="互换基准版本与目标版本"
             @click="swapSeasons">
             ⇄
           </button>
@@ -541,11 +763,11 @@ onUnmounted(() => {
           <SelectInput
             v-model="toId"
             :options="seasonOptions"
-            aria-label="选择目标赛季（更新后）" />
+            aria-label="选择目标版本（更新后）" />
         </div>
       </div>
 
-      <!-- 快捷相邻/跨代赛季预设 & Git Diffstat 汇总 -->
+      <!-- 快捷相邻/跨版预设 & Diffstat 汇总 -->
       <div class="df-rev-foot">
         <div
           v-if="quickPresets.length"
@@ -597,16 +819,21 @@ onUnmounted(() => {
         panel-id="diff-category-panel"
         aria-label="图解与分类切换"
         attr="diff-cat"
-        @change="(_, dir) => (panelDir = dir)" />
+        @change="
+          (_, dir) => {
+            panelDir = dir;
+            focusedKey = '';
+          }
+        " />
 
-      <!-- 仅在 Git 明细分类下显示搜索框与筛选栏，保持图解视图清爽 -->
+      <!-- 仅在明细分类下显示搜索框与筛选栏，保持图解视图清爽 -->
       <template v-if="activeTab !== 'infographic'">
         <div class="df-toolbar">
           <SearchInput
             v-model="searchQuery"
             class="df-toolbar-search"
             placeholder="搜名称 / 拼音 / 盟约 / 变动关键词…"
-            aria-label="搜索赛季变更条目" />
+            aria-label="搜索版本变更条目" />
 
           <SelectInput
             v-if="showCovenantSelect"
@@ -622,18 +849,45 @@ onUnmounted(() => {
             class="df-toolbar-select"
             :options="tierSelectOptions"
             highlight-active
-            aria-label="按等阶筛选" />
+            aria-label="按等阶或来源筛选" />
+
+          <SelectInput
+            v-if="showStrategySelects"
+            v-model="strategyCatFilter"
+            class="df-toolbar-select"
+            :options="strategyCategoryOptions"
+            highlight-active
+            aria-label="按策略分类筛选" />
+
+          <SelectInput
+            v-if="showStrategySelects"
+            v-model="strategyKindFilter"
+            class="df-toolbar-select"
+            :options="strategyKindOptions"
+            highlight-active
+            aria-label="按策略改动类型筛选" />
 
           <Segmented
             class="df-toolbar-view"
             :labels="['左右双栏', '上下合并']"
             :active="viewMode === 'split' ? 0 : 1"
             attr="diff-view"
-            @change="viewMode = $event === 0 ? 'split' : 'unified'" />
+            @change="handleViewModeChange" />
+        </div>
+
+        <!-- 精确实体聚焦提示条 -->
+        <div v-if="focusedEntry" class="df-focus-bar" role="status">
+          <span>
+            正在定位：
+            <b>{{ focusedEntry.name }}</b>
+          </span>
+          <button type="button" class="df-focus-clear" @click="clearFocus">
+            显示当前分类全部条目 ✕
+          </button>
         </div>
 
         <SubTabs
-          v-if="hasVersionPair"
+          v-if="hasVersionPair && !focusedEntry"
           v-model="statusFilter"
           :items="statusTabs"
           :level="3"
@@ -642,7 +896,7 @@ onUnmounted(() => {
       </template>
     </div>
 
-    <!-- 同赛季对比空态 -->
+    <!-- 同版本对比空态 -->
     <div
       v-if="
         fromId === toId &&
@@ -659,7 +913,7 @@ onUnmounted(() => {
         :hint="
           hasVersionPair
             ? '选择另一个版本即可对比，也可以查看当前版本的条目。'
-            : `${defaultTo.label} · ${defaultTo.season.meta.ruleVersion}。收录下一次更新后，即可查看前后差异。`
+            : `${defaultTo.label} · ${defaultTo.season.meta.ruleVersion}。收录季中更新或新赛季后，即可查看前后差异。`
         "
         action-label="浏览当前版本条目"
         @action="
@@ -677,24 +931,24 @@ onUnmounted(() => {
       :data-dir="panelDir || undefined">
       <SeasonDiffInfographic
         :comparison="comparison"
-        :from-label="fromVersion.label"
-        :to-label="toVersion.label"
+        :from-label="fromShortLabel"
+        :to-label="toShortLabel"
         :total-changes="comparison.totals.totalChanges"
         @select-category="handleSelectCategory"
         @inspect-entity="handleInspectEntity" />
     </div>
 
-    <!-- 视图 B：图形化 Git 左右双栏 / 上下合并明细 -->
+    <!-- 视图 B：图形化左右双栏 / 上下合并明细 -->
     <div v-else v-bind="diffPanelAttrs">
       <div
         v-if="viewMode === 'split' && filteredEntries.length > 0"
         class="df-col-banner"
         aria-hidden="true">
         <div class="df-col-side is-left">
-          <span>− 原来 · {{ fromVersion.label }}</span>
+          <span>− 原来 · {{ fromShortLabel }}</span>
         </div>
         <div class="df-col-side is-right">
-          <span>+ 更新后 · {{ toVersion.label }}</span>
+          <span>+ 更新后 · {{ toShortLabel }}</span>
         </div>
       </div>
 
@@ -703,8 +957,8 @@ onUnmounted(() => {
         card
         :message="
           unchangedMatchCount > 0
-            ? `找到 ${unchangedMatchCount} 个匹配条目在此赛季区间内「未发生变动」`
-            : '当前筛选条件下没有匹配的赛季变更条目'
+            ? `找到 ${unchangedMatchCount} 个匹配条目在此版本区间内「未发生变动」`
+            : '当前筛选条件下没有匹配的变更条目'
         "
         :hint="
           unchangedMatchCount > 0
@@ -741,10 +995,12 @@ onUnmounted(() => {
             :level="2" />
           <DiffCardList
             :entries="section.items"
-            :from-label="fromVersion.label"
-            :to-label="toVersion.label"
+            :from-label="fromShortLabel"
+            :to-label="toShortLabel"
             :view-mode="viewMode"
-            :covenants="comparison.mergedCovenants" />
+            :covenants="comparison.mergedCovenants"
+            :reversed-notes="comparison.reversedNotes"
+            @inspect-entity="handleInspectEntity" />
         </section>
       </div>
 
@@ -755,10 +1011,12 @@ onUnmounted(() => {
         :class="{'subtab-panel': !!panelDir}"
         :data-dir="panelDir || undefined"
         :entries="filteredEntries"
-        :from-label="fromVersion.label"
-        :to-label="toVersion.label"
+        :from-label="fromShortLabel"
+        :to-label="toShortLabel"
         :view-mode="viewMode"
-        :covenants="comparison.mergedCovenants" />
+        :covenants="comparison.mergedCovenants"
+        :reversed-notes="comparison.reversedNotes"
+        @inspect-entity="handleInspectEntity" />
     </div>
   </main>
 </template>

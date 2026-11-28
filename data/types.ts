@@ -696,6 +696,35 @@ export interface AdditionalOperator {
   readonly covenants: readonly string[];
 }
 
+export type PatchNoteCategory =
+  'covenants' | 'strategies' | 'equipment' | 'operators' | 'rules';
+
+export type PatchNoteKind = 'fix' | 'tuning' | 'mechanic';
+
+/**
+ * 静态实体快照无法直接表达的机制修正、Bug 修复或召唤物 AI/数值调优说明。
+ * 挂在版本对比目录中，既完整记录季中/跨季更新，又不污染速查主站的静态词条。
+ */
+export interface PatchNote {
+  readonly id: string;
+  readonly category: PatchNoteCategory;
+  readonly kind: PatchNoteKind;
+  /** 关联实体名（可多个）；缺省时作为分类级或全局修正展示。 */
+  readonly entities?: readonly string[];
+  /** 简短要点标签，用于图解摘要与角标。 */
+  readonly summary?: string;
+  /** 完整说明，支持 <时机> 与 【盟约】 富文本标记。 */
+  readonly text: string;
+}
+
+/** 显式声明对位替换关系（如某阶干员 A 替换为 B）；未声明时也会对同阶唯一 1 进 1 出自动配对。 */
+export interface EntityReplacement {
+  readonly category: 'operators' | 'strategies' | 'equipment' | 'covenants';
+  readonly from: string;
+  readonly to: string;
+  readonly note?: string;
+}
+
 export interface SeasonDefinition {
   readonly additionalOperators?: readonly AdditionalOperator[];
   readonly selectionLimits?: readonly {

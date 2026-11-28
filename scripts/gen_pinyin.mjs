@@ -98,6 +98,7 @@ for (const {season} of COMPARISON_VERSIONS) {
   const entityNames = new Set([
     ...Object.keys(season.covenants),
     ...season.operators.map((op) => op.name),
+    ...(season.additionalOperators ?? []).map((op) => op.name),
     ...season.strategies.map((strategy) => strategy.name),
     ...season.equipment.map((item) => item.name),
     ...season.leaders.map((leader) => leader.name),

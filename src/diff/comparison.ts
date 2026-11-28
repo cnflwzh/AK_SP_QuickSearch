@@ -1,6 +1,12 @@
-import type {Covenant, SeasonDefinition} from '../../data/types.ts';
+import type {
+  Covenant,
+  EntityReplacement,
+  PatchNote,
+  SeasonDefinition,
+} from '../../data/types.ts';
 import {
   diffSeasons,
+  GLOBAL_RULES_NAME,
   type SeasonEntityComparison,
   type SeasonEntityGroup,
   type SeasonEntitySnapshot,
@@ -11,6 +17,15 @@ export type DiffCategory =
   'covenants' | 'strategies' | 'equipment' | 'operators' | 'rules';
 export type DiffFilterCategory = 'all' | DiffCategory;
 export type DiffStatus = 'added' | 'modified' | 'removed' | 'unchanged';
+export type RowImportance = 'primary' | 'secondary' | 'meta';
+export type StrategyChangeKind =
+  | 'hp-only'
+  | 'skill-only'
+  | 'hp-and-skill'
+  | 'note-only'
+  | 'added'
+  | 'removed'
+  | 'unchanged';
 
 export interface SideCovenantChip {
   readonly name: string;
@@ -30,6 +45,7 @@ type IconKind =
   | 'strategy'
   | 'equipment'
   | 'operator'
+  | 'additional-operator'
   | 'leader'
   | 'bounty'
   | 'rule';
@@ -55,8 +71,30 @@ export interface VisualDiffRow {
   readonly before: string | null;
   readonly after: string | null;
   readonly changed: boolean;
+  readonly importance: RowImportance;
   readonly delta?: DeltaBadge;
   readonly tokenDiff?: TextTokenDiff;
+}
+
+export interface EntityCrossLink {
+  readonly targetKey: string;
+  readonly targetCategory: DiffCategory;
+  readonly targetName: string;
+  readonly kind: 'replaces' | 'replaced-by' | 'pool-transfer';
+  readonly label: string;
+  readonly detail?: string;
+}
+
+export interface ResolvedReplacement {
+  readonly category: DiffCategory;
+  readonly tier: number | null;
+  readonly fromKey: string;
+  readonly fromName: string;
+  readonly fromAvatar: string;
+  readonly toKey: string;
+  readonly toName: string;
+  readonly toAvatar: string;
+  readonly note?: string;
 }
 
 export interface VisualDiffEntry {
@@ -67,11 +105,24 @@ export interface VisualDiffEntry {
   readonly status: DiffStatus;
   readonly covenants: readonly string[];
   readonly tier: number | null;
+  readonly strategyCategory?: string;
+  readonly strategyChangeKind?: StrategyChangeKind;
+  readonly hpDelta?: {
+    readonly before: number;
+    readonly after: number;
+    readonly diff: number;
+  };
+  readonly changeTags: readonly string[];
+  readonly notes: readonly PatchNote[];
+  readonly noteOnly: boolean;
+  readonly links: readonly EntityCrossLink[];
   readonly searchText: string;
   readonly left: EntitySideSnapshot | null;
   readonly right: EntitySideSnapshot | null;
   readonly rows: readonly VisualDiffRow[];
   readonly changedCount: number;
+  readonly primaryChangedCount: number;
+  readonly metaChangedCount: number;
   readonly unchangedCount: number;
 }
 
@@ -83,6 +134,12 @@ export interface CategoryDiffSummary {
   readonly totalChanges: number;
 }
 
+export interface BuildVisualComparisonOptions {
+  readonly patchNotes?: readonly PatchNote[];
+  readonly replacements?: readonly EntityReplacement[];
+  readonly reversedNotes?: boolean;
+}
+
 export interface SeasonVisualComparison {
   readonly from: SeasonDefinition;
   readonly to: SeasonDefinition;
@@ -91,10 +148,14 @@ export interface SeasonVisualComparison {
   readonly totals: CategoryDiffSummary;
   readonly byCategory: Readonly<Record<DiffCategory, CategoryDiffSummary>>;
   readonly mergedCovenants: Readonly<Record<string, Covenant>>;
+  readonly patchNotes: readonly PatchNote[];
+  readonly reversedNotes: boolean;
+  readonly replacements: readonly ResolvedReplacement[];
 }
 
 const labels: Readonly<Record<string, string>> = {
   tier: '等阶',
+  source: '参战来源',
   covenants: '所属盟约',
   type: '干员类型',
   trait: '初始特质',
@@ -175,6 +236,43 @@ const labels: Readonly<Record<string, string>> = {
   credit: '各回合基础认证',
 };
 
+/** 站内阵容诊断 / 局内推荐用的元数据字段，不与游戏内真实技能/特质平起平坐。 */
+const META_FIELDS: Readonly<
+  Partial<Record<SeasonEntityGroup, ReadonlySet<string>>>
+> = {
+  operators: new Set([
+    'roles',
+    'eliteOnlyRoles',
+    'inflictsElements',
+    'elementalPrerequisites',
+    'minimumFieldRoles',
+    'melee',
+    'combatAction',
+  ]),
+  covenants: new Set([
+    'roles',
+    'bonusRoles',
+    'bonusElements',
+    'memberArtsDamage',
+    'countMode',
+    'countsReserve',
+    'maxCount',
+    'addsCoreCount',
+    'bonusNeed',
+    'acquisitionMultiplier',
+    'endOfRestAllActiveLayers',
+    'priceDiscounts',
+    'rangePreviewLayers',
+  ]),
+  equipment: new Set([
+    'roles',
+    'roleTrigger',
+    'grantsArtsOnDamage',
+    'inflictsElements',
+  ]),
+  bounties: new Set(['roles', 'tags']),
+};
+
 const imagePath = (folder: string, file: string) =>
   file ? `/assets/img/${folder}/${file}.webp` : '';
 const covenantIcon = (c: Covenant) => imagePath('covenants', c.icon ?? c.id);
@@ -195,6 +293,7 @@ function covenantsOf(
     case 'covenants':
       return [name];
     case 'operators':
+    case 'additionalOperators':
       return side.source.item.covenants;
     case 'equipment':
       return side.source.item.covenant ? [side.source.item.covenant] : [];
@@ -235,16 +334,34 @@ function sideCard(
   switch (source.group) {
     case 'operators': {
       const op = source.item;
+      const badges: SideBadge[] = [
+        tierBadge(op.tier, season),
+        {label: `${fields.price} 资金`},
+        {label: op.type},
+      ];
+      if (op.stars > 0) badges.push({label: `${op.stars}★`});
+      if (op.borrowable) badges.push({label: '可助战', tone: 'teal'});
       return {
         ...base,
         iconKind: 'operator',
         iconSrc: imagePath('avatars', op.avatar),
         tier: op.tier,
-        badges: [
-          tierBadge(op.tier, season),
-          {label: `${fields.price} 资金`},
-          {label: op.type},
-        ],
+        badges,
+      };
+    }
+    case 'additionalOperators': {
+      const op = source.item;
+      const sourceTone =
+        op.source === 'operator'
+          ? 'teal'
+          : op.source === 'system'
+            ? 'accent'
+            : 'default';
+      return {
+        ...base,
+        iconKind: 'additional-operator',
+        iconSrc: imagePath('avatars', op.avatar),
+        badges: [{label: String(fields.source), tone: sourceTone}],
       };
     }
     case 'equipment': {
@@ -337,6 +454,7 @@ function fieldText(
   const value = side?.fields[key];
   if (value === '' || value === undefined) return null;
   if (key === 'tier') return tierLabel(Number(value), season);
+  if (key === 'stars') return Number(value) > 0 ? `${value}★` : '盟约辅助';
   if (key === 'kind') return value === 'core' ? '核心盟约' : '附加盟约';
   if (key === 'covenant' || key === 'covenants')
     return String(value)
@@ -359,6 +477,66 @@ function fieldText(
   return String(value);
 }
 
+/** 判定在纯新增/纯移除卡片里，某字段是否属于名片已展示或常规默认值，可默认收折避免刷屏。 */
+function isDefaultRedundantOnSingleSide(
+  group: SeasonEntityGroup,
+  key: string,
+  side: SeasonEntitySnapshot | null,
+  season: SeasonDefinition,
+): boolean {
+  if (!side) return false;
+  if (group === 'operators' && side.source.group === 'operators') {
+    const op = side.source.item;
+    if (key === 'tier' || key === 'type' || key === 'stars') return true;
+    if (key === 'price' && op.price === undefined) return true;
+    if (
+      key === 'eliteCopies' &&
+      (op.eliteCopies === undefined ||
+        op.eliteCopies === season.meta.defaultEliteCopies)
+    ) {
+      return true;
+    }
+    if (key === 'sellMechanics' && !op.sellMechanics) return true;
+    if (key === 'borrowable') return true;
+  }
+  if (group === 'covenants' && (key === 'kind' || key === 'need')) {
+    return true;
+  }
+  if (group === 'equipment' && (key === 'tier' || key === 'price')) {
+    return true;
+  }
+  if (group === 'strategies' && (key === 'hp' || key === 'unlock')) {
+    return true;
+  }
+  return false;
+}
+
+function rowImportance(
+  entry: SeasonEntityComparison,
+  key: string,
+  from: SeasonDefinition,
+  to: SeasonDefinition,
+): RowImportance {
+  if (META_FIELDS[entry.group]?.has(key)) return 'meta';
+  if (entry.status === 'added' || entry.status === 'removed') {
+    const side = entry.after ?? entry.before;
+    const season = entry.after ? to : from;
+    if (isDefaultRedundantOnSingleSide(entry.group, key, side, season)) {
+      return 'secondary';
+    }
+  }
+  return 'primary';
+}
+
+function canMergeOperatorTraits(entry: SeasonEntityComparison): boolean {
+  if (entry.group !== 'operators') return false;
+  const beforeSame =
+    !entry.before || entry.before.fields.trait === entry.before.fields.elite;
+  const afterSame =
+    !entry.after || entry.after.fields.trait === entry.after.fields.elite;
+  return beforeSame && afterSame;
+}
+
 function rowsFor(
   entry: SeasonEntityComparison,
   from: SeasonDefinition,
@@ -367,12 +545,14 @@ function rowsFor(
   const differences = new Map(
     entry.changes.map((change) => [change.field, change]),
   );
+  const mergeTraits = canMergeOperatorTraits(entry);
   const keys = new Set([
     ...Object.keys(entry.before?.fields ?? {}),
     ...Object.keys(entry.after?.fields ?? {}),
   ]);
   const rows: VisualDiffRow[] = [];
   for (const key of keys) {
+    if (mergeTraits && key === 'elite') continue;
     const before = fieldText(key, entry.before, from);
     const after = fieldText(key, entry.after, to);
     if (before === null && after === null) continue;
@@ -390,12 +570,17 @@ function rowsFor(
         tone: n > 0 ? 'up' : 'down',
       };
     }
+    const label =
+      mergeTraits && key === 'trait'
+        ? '初始 / 精锐特质（相同）'
+        : (labels[key] ?? key);
     rows.push({
       key,
-      label: labels[key] ?? key,
+      label,
       before,
       after,
       changed,
+      importance: rowImportance(entry, key, from, to),
       delta,
       tokenDiff:
         changed && before !== null && after !== null
@@ -409,6 +594,7 @@ function rowsFor(
 const categoryOf: Readonly<Record<SeasonEntityGroup, DiffCategory>> = {
   covenants: 'covenants',
   operators: 'operators',
+  additionalOperators: 'operators',
   equipment: 'equipment',
   strategies: 'strategies',
   rules: 'rules',
@@ -416,11 +602,104 @@ const categoryOf: Readonly<Record<SeasonEntityGroup, DiffCategory>> = {
   bounties: 'rules',
 };
 
-function visualEntry(
+function computeStrategyChangeKind(
+  status: DiffStatus,
+  rows: readonly VisualDiffRow[],
+  notesCount: number,
+): StrategyChangeKind {
+  if (status === 'added') return 'added';
+  if (status === 'removed') return 'removed';
+  if (status === 'unchanged') return 'unchanged';
+  const changedKeys = new Set(rows.filter((r) => r.changed).map((r) => r.key));
+  const hpChanged = changedKeys.has('hp');
+  const skillChanged =
+    changedKeys.has('effect') ||
+    changedKeys.has('skill') ||
+    changedKeys.has('category') ||
+    changedKeys.has('unlock');
+  if (hpChanged && skillChanged) return 'hp-and-skill';
+  if (hpChanged && notesCount > 0) return 'hp-and-skill';
+  if (hpChanged) return 'hp-only';
+  if (skillChanged) return 'skill-only';
+  return 'note-only';
+}
+
+function buildChangeTags(
+  category: DiffCategory,
+  subKind: VisualDiffEntry['subKind'],
+  status: DiffStatus,
+  rows: readonly VisualDiffRow[],
+  notes: readonly PatchNote[],
+  strategyChangeKind?: StrategyChangeKind,
+): string[] {
+  const tags: string[] = [];
+  if (status === 'unchanged') return tags;
+  const changedKeys = new Set(rows.filter((r) => r.changed).map((r) => r.key));
+
+  if (category === 'strategies') {
+    if (strategyChangeKind === 'hp-only') tags.push('仅调生命');
+    else if (strategyChangeKind === 'skill-only') tags.push('技能调整');
+    else if (strategyChangeKind === 'hp-and-skill') tags.push('生命+技能');
+  } else if (subKind === 'operator' && status === 'modified') {
+    if (changedKeys.has('tier')) tags.push('调阶');
+    if (changedKeys.has('covenants')) tags.push('盟约调整');
+    if (changedKeys.has('trait') || changedKeys.has('elite'))
+      tags.push('特质调整');
+    if (changedKeys.has('type') && !tags.includes('特质调整'))
+      tags.push('类型调整');
+    if (changedKeys.has('sellMechanics') && !tags.includes('特质调整'))
+      tags.push('售价调整');
+  } else if (category === 'covenants' && status === 'modified') {
+    if (changedKeys.has('need')) tags.push('人数门槛');
+    if (changedKeys.has('effect')) tags.push('基础效果');
+    if (changedKeys.has('bonus')) tags.push('强化效果');
+    if (changedKeys.has('scaling')) tags.push('成长曲线');
+  }
+
+  for (const note of notes) {
+    const label =
+      note.summary ||
+      (note.kind === 'fix'
+        ? '机制修复'
+        : note.kind === 'tuning'
+          ? '机制调优'
+          : '机制补充');
+    if (!tags.includes(label)) tags.push(label);
+  }
+  return tags;
+}
+
+function entryKeyOf(kind: IconKind, name: string): string {
+  return kind === 'rule' ? 'global:rules' : `${kind}:${name}`;
+}
+
+interface MutableEntry {
+  readonly key: string;
+  readonly category: DiffCategory;
+  readonly subKind: VisualDiffEntry['subKind'];
+  readonly name: string;
+  status: DiffStatus;
+  readonly covenants: readonly string[];
+  readonly tier: number | null;
+  readonly strategyCategory?: string;
+  readonly hpDelta?: VisualDiffEntry['hpDelta'];
+  readonly notes: PatchNote[];
+  noteOnly: boolean;
+  readonly links: EntityCrossLink[];
+  readonly left: EntitySideSnapshot | null;
+  readonly right: EntitySideSnapshot | null;
+  readonly rows: readonly VisualDiffRow[];
+  readonly changedCount: number;
+  readonly primaryChangedCount: number;
+  readonly metaChangedCount: number;
+  readonly unchangedCount: number;
+}
+
+function createMutableEntry(
   entry: SeasonEntityComparison,
   from: SeasonDefinition,
   to: SeasonDefinition,
-): VisualDiffEntry {
+): MutableEntry {
   const {name} = entry;
   const beforeNames = covenantsOf(entry.before, name, from);
   const afterNames = covenantsOf(entry.after, name, to);
@@ -443,30 +722,278 @@ function visualEntry(
   const kind = (right ?? left)!.iconKind;
   const subKind = kind === 'rule' ? 'global-rule' : kind;
   const rows = rowsFor(entry, from, to);
-  const changedCount = rows.filter((row) => row.changed).length;
+  const changedRows = rows.filter((row) => row.changed);
+  const changedCount = changedRows.length;
+  const metaChangedCount = changedRows.filter(
+    (row) => row.importance === 'meta',
+  ).length;
+  const primaryChangedCount = changedCount - metaChangedCount;
   const covenants = [...new Set([...afterNames, ...beforeNames])];
+  const refStrategy =
+    entry.after?.source.group === 'strategies'
+      ? entry.after.source.item
+      : entry.before?.source.group === 'strategies'
+        ? entry.before.source.item
+        : undefined;
+  const beforeHp =
+    entry.before?.source.group === 'strategies'
+      ? entry.before.source.item.hp
+      : undefined;
+  const afterHp =
+    entry.after?.source.group === 'strategies'
+      ? entry.after.source.item.hp
+      : undefined;
+  const hpDelta =
+    beforeHp !== undefined && afterHp !== undefined && beforeHp !== afterHp
+      ? {before: beforeHp, after: afterHp, diff: afterHp - beforeHp}
+      : undefined;
+
   return {
-    key: kind === 'rule' ? 'global:rules' : `${kind}:${name}`,
+    key: entryKeyOf(kind, name),
     category: categoryOf[entry.group],
     subKind,
     name,
     status: entry.status === 'changed' ? 'modified' : entry.status,
     covenants,
     tier: right?.tier ?? left?.tier ?? null,
-    searchText: [
-      name,
-      ...covenants,
-      ...rows.flatMap((row) => [row.label, row.before, row.after]),
-    ].join(' '),
+    strategyCategory: refStrategy?.category,
+    hpDelta,
+    notes: [],
+    noteOnly: false,
+    links: [],
     left,
     right,
     rows,
     changedCount,
+    primaryChangedCount,
+    metaChangedCount,
     unchangedCount: rows.length - changedCount,
   };
 }
 
-const order: Readonly<Record<DiffStatus, number>> = {
+function attachPatchNotes(
+  entries: MutableEntry[],
+  notes: readonly PatchNote[],
+): void {
+  if (!notes.length) return;
+  const findTarget = (
+    category: DiffCategory,
+    entityName: string,
+  ): MutableEntry | undefined =>
+    entries.find(
+      (e) =>
+        e.category === category &&
+        e.name === entityName &&
+        e.subKind !== 'additional-operator',
+    ) ?? entries.find((e) => e.category === category && e.name === entityName);
+
+  const globalRules = entries.find((e) => e.key === 'global:rules');
+
+  for (const note of notes) {
+    if (note.entities?.length) {
+      let matched = 0;
+      for (const entityName of note.entities) {
+        const target = findTarget(note.category, entityName);
+        if (!target) continue;
+        matched++;
+        target.notes.push(note);
+        if (target.status === 'unchanged') {
+          target.status = 'modified';
+          target.noteOnly = true;
+        }
+      }
+      if (matched > 0) continue;
+    }
+
+    if (note.category === 'rules' && globalRules) {
+      globalRules.notes.push(note);
+      if (globalRules.status === 'unchanged') {
+        globalRules.status = 'modified';
+        globalRules.noteOnly = true;
+      }
+      continue;
+    }
+
+    const fallbackName =
+      note.summary ||
+      (note.entities?.length
+        ? note.entities.join(' / ')
+        : note.kind === 'fix'
+          ? '机制修正说明'
+          : '版本补充说明');
+    const subKind: VisualDiffEntry['subKind'] =
+      note.category === 'covenants'
+        ? 'covenant'
+        : note.category === 'strategies'
+          ? 'strategy'
+          : note.category === 'equipment'
+            ? 'equipment'
+            : note.category === 'operators'
+              ? 'operator'
+              : 'global-rule';
+    entries.push({
+      key: `note:${note.id}`,
+      category: note.category,
+      subKind,
+      name: fallbackName,
+      status: 'modified',
+      covenants: [],
+      tier: null,
+      notes: [note],
+      noteOnly: true,
+      links: [],
+      left: null,
+      right: null,
+      rows: [],
+      changedCount: 0,
+      primaryChangedCount: 0,
+      metaChangedCount: 0,
+      unchangedCount: 0,
+    });
+  }
+}
+
+function linkReplacementsAndTransfers(
+  entries: MutableEntry[],
+  explicitReplacements: readonly EntityReplacement[],
+  from: SeasonDefinition,
+  to: SeasonDefinition,
+): ResolvedReplacement[] {
+  const resolved: ResolvedReplacement[] = [];
+  const pairedKeys = new Set<string>();
+
+  const registerPair = (
+    removed: MutableEntry,
+    added: MutableEntry,
+    note?: string,
+  ) => {
+    if (pairedKeys.has(removed.key) || pairedKeys.has(added.key)) return;
+    pairedKeys.add(removed.key);
+    pairedKeys.add(added.key);
+    added.links.push({
+      targetKey: removed.key,
+      targetCategory: removed.category,
+      targetName: removed.name,
+      kind: 'replaces',
+      label: `对位替换「${removed.name}」`,
+      detail: note,
+    });
+    removed.links.push({
+      targetKey: added.key,
+      targetCategory: added.category,
+      targetName: added.name,
+      kind: 'replaced-by',
+      label: `已替换为「${added.name}」`,
+      detail: note,
+    });
+    resolved.push({
+      category: added.category,
+      tier: added.tier ?? removed.tier,
+      fromKey: removed.key,
+      fromName: removed.name,
+      fromAvatar: removed.left?.iconSrc ?? '',
+      toKey: added.key,
+      toName: added.name,
+      toAvatar: added.right?.iconSrc ?? '',
+      note,
+    });
+  };
+
+  for (const rep of explicitReplacements) {
+    const removed = entries.find(
+      (e) =>
+        e.category === rep.category &&
+        e.name === rep.from &&
+        e.status === 'removed' &&
+        e.subKind !== 'additional-operator',
+    );
+    const added = entries.find(
+      (e) =>
+        e.category === rep.category &&
+        e.name === rep.to &&
+        e.status === 'added' &&
+        e.subKind !== 'additional-operator',
+    );
+    if (removed && added) registerPair(removed, added, rep.note);
+  }
+
+  // 自动识别固定干员同阶恰好 1 进 1 出的对位替换（如 Ⅰ 阶 地灵 → 止颂）
+  const tiers = [...new Set([...from.rules.tiers, ...to.rules.tiers])].sort(
+    (a, b) => a - b,
+  );
+  for (const tier of tiers) {
+    const addedInTier = entries.filter(
+      (e) =>
+        e.subKind === 'operator' &&
+        e.status === 'added' &&
+        e.tier === tier &&
+        !pairedKeys.has(e.key),
+    );
+    const removedInTier = entries.filter(
+      (e) =>
+        e.subKind === 'operator' &&
+        e.status === 'removed' &&
+        e.tier === tier &&
+        !pairedKeys.has(e.key),
+    );
+    if (addedInTier.length === 1 && removedInTier.length === 1) {
+      registerPair(removedInTier[0], addedInTier[0]);
+    }
+  }
+
+  // 自动识别固定池 ↔ 自选/替补池跨池流转（如止颂从自选六星进入固定 Ⅰ 阶池）
+  const fixedOps = new Map(
+    entries
+      .filter((e) => e.subKind === 'operator')
+      .map((e) => [e.name, e] as const),
+  );
+  const additionalOps = new Map(
+    entries
+      .filter((e) => e.subKind === 'additional-operator')
+      .map((e) => [e.name, e] as const),
+  );
+  for (const [name, fixed] of fixedOps) {
+    const extra = additionalOps.get(name);
+    if (!extra) continue;
+    if (fixed.status === 'added' && extra.status === 'removed') {
+      const tierText = fixed.tier ? tierLabel(fixed.tier, to) : '固定池';
+      fixed.links.push({
+        targetKey: extra.key,
+        targetCategory: 'operators',
+        targetName: extra.name,
+        kind: 'pool-transfer',
+        label: '原属自选/替补池（已转入固定池）',
+      });
+      extra.links.push({
+        targetKey: fixed.key,
+        targetCategory: 'operators',
+        targetName: fixed.name,
+        kind: 'pool-transfer',
+        label: `已转入固定 ${tierText} 池`,
+      });
+    } else if (fixed.status === 'removed' && extra.status === 'added') {
+      const tierText = fixed.tier ? tierLabel(fixed.tier, from) : '固定池';
+      fixed.links.push({
+        targetKey: extra.key,
+        targetCategory: 'operators',
+        targetName: extra.name,
+        kind: 'pool-transfer',
+        label: '移出固定池后保留在自选/替补池',
+      });
+      extra.links.push({
+        targetKey: fixed.key,
+        targetCategory: 'operators',
+        targetName: fixed.name,
+        kind: 'pool-transfer',
+        label: `原属固定 ${tierText} 池`,
+      });
+    }
+  }
+
+  return resolved;
+}
+
+const statusOrder: Readonly<Record<DiffStatus, number>> = {
   added: 0,
   modified: 1,
   removed: 2,
@@ -479,15 +1006,125 @@ function summarize(entries: readonly VisualDiffEntry[]): CategoryDiffSummary {
   return {...counts, totalChanges: entries.length - counts.unchanged};
 }
 
-/** 将所选两个赛季的核心差异转换为卡片、筛选和图表共用的展示数据，保留左右方向及未变项。 */
+function sortEntries(
+  entries: VisualDiffEntry[],
+  replacements: readonly ResolvedReplacement[],
+): VisualDiffEntry[] {
+  const pairedRemovedKeys = new Set(replacements.map((r) => r.fromKey));
+  const pairedByAddedKey = new Map(
+    replacements.map((r) => [r.toKey, r.fromKey] as const),
+  );
+  const byKey = new Map(entries.map((e) => [e.key, e] as const));
+
+  const subKindRank = (subKind: VisualDiffEntry['subKind']) =>
+    subKind === 'additional-operator' ? 1 : 0;
+
+  const base = entries
+    .filter((entry) => !pairedRemovedKeys.has(entry.key))
+    .sort((a, b) => {
+      if (a.category === b.category) {
+        const subDiff = subKindRank(a.subKind) - subKindRank(b.subKind);
+        if (subDiff !== 0) return subDiff;
+      }
+      return statusOrder[a.status] - statusOrder[b.status];
+    });
+
+  // 让被替换的移除条目紧跟在顶替它的新增条目之后，避免被几十个调整条目隔开。
+  const ordered: VisualDiffEntry[] = [];
+  for (const entry of base) {
+    ordered.push(entry);
+    const removedKey = pairedByAddedKey.get(entry.key);
+    if (removedKey) {
+      const pairedRemoved = byKey.get(removedKey);
+      if (pairedRemoved) ordered.push(pairedRemoved);
+    }
+  }
+  return ordered;
+}
+
+/** 将所选两个版本的差异（含可选机制修正与替换关联）转换为卡片、筛选和图解共用的展示数据。 */
 export function buildSeasonVisualComparison(
   from: SeasonDefinition,
   to: SeasonDefinition,
+  options?: BuildVisualComparisonOptions,
 ): SeasonVisualComparison {
-  const entries = diffSeasons(from, to, {details: true}).entries.map((entry) =>
-    visualEntry(entry, from, to),
+  const patchNotes = options?.patchNotes ?? [];
+  const reversedNotes = Boolean(options?.reversedNotes);
+  const mutable = diffSeasons(from, to, {details: true}).entries.map((entry) =>
+    createMutableEntry(entry, from, to),
   );
-  entries.sort((a, b) => order[a.status] - order[b.status]);
+
+  attachPatchNotes(mutable, patchNotes);
+  const replacements = linkReplacementsAndTransfers(
+    mutable,
+    options?.replacements ?? [],
+    from,
+    to,
+  );
+
+  const finalized: VisualDiffEntry[] = mutable.map((item) => {
+    const strategyChangeKind =
+      item.category === 'strategies'
+        ? computeStrategyChangeKind(item.status, item.rows, item.notes.length)
+        : undefined;
+    const changeTags = buildChangeTags(
+      item.category,
+      item.subKind,
+      item.status,
+      item.rows,
+      item.notes,
+      strategyChangeKind,
+    );
+    if (
+      item.links.some((l) => l.kind === 'replaces' || l.kind === 'replaced-by')
+    ) {
+      changeTags.unshift('对位替换');
+    }
+    if (item.links.some((l) => l.kind === 'pool-transfer')) {
+      changeTags.push('跨池转移');
+    }
+
+    const searchParts = [
+      item.name,
+      ...item.covenants,
+      ...(item.strategyCategory ? [item.strategyCategory] : []),
+      ...changeTags,
+      ...item.notes.flatMap((n) => [n.summary ?? '', n.text]),
+      ...item.links.flatMap((l) => [l.label, l.targetName, l.detail ?? '']),
+      ...item.rows.flatMap((row) => [
+        row.label,
+        row.before ?? '',
+        row.after ?? '',
+      ]),
+    ];
+
+    return {
+      key: item.key,
+      category: item.category,
+      subKind: item.subKind,
+      name: item.name,
+      status: item.status,
+      covenants: item.covenants,
+      tier: item.tier,
+      strategyCategory: item.strategyCategory,
+      strategyChangeKind,
+      hpDelta: item.hpDelta,
+      changeTags,
+      notes: item.notes,
+      noteOnly: item.noteOnly,
+      links: item.links,
+      searchText: searchParts.join(' '),
+      left: item.left,
+      right: item.right,
+      rows: item.rows,
+      changedCount: item.changedCount,
+      primaryChangedCount: item.primaryChangedCount,
+      metaChangedCount: item.metaChangedCount,
+      unchangedCount: item.unchangedCount,
+    };
+  });
+
+  const entries = sortEntries(finalized, replacements);
   const totals = summarize(entries);
   const byCategory = (category: DiffCategory) =>
     summarize(entries.filter((entry) => entry.category === category));
@@ -496,8 +1133,11 @@ export function buildSeasonVisualComparison(
     to,
     entries,
     totals,
-    identical: totals.totalChanges === 0,
+    identical: totals.totalChanges === 0 && patchNotes.length === 0,
     mergedCovenants: {...from.covenants, ...to.covenants},
+    patchNotes,
+    reversedNotes,
+    replacements,
     byCategory: {
       covenants: byCategory('covenants'),
       strategies: byCategory('strategies'),
@@ -507,3 +1147,5 @@ export function buildSeasonVisualComparison(
     },
   };
 }
+
+export {GLOBAL_RULES_NAME};

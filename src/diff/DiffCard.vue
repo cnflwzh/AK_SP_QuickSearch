@@ -2,7 +2,9 @@
 import {computed} from 'vue';
 import type {Covenant} from '../../data/index.ts';
 import type {
+  DiffCategory,
   EntitySideSnapshot,
+  SideCovenantChip,
   VisualDiffEntry,
   VisualDiffRow,
 } from './comparison.ts';
@@ -14,11 +16,16 @@ const props = defineProps<{
   toLabel: string;
   viewMode: 'split' | 'unified';
   covenants: Readonly<Record<string, Covenant>>;
+  reversedNotes?: boolean;
 }>();
 
 const expandedContext = defineModel<boolean>('expandedContext', {
   required: true,
 });
+
+const emit = defineEmits<{
+  inspectEntity: [category: DiffCategory, name: string, key: string];
+}>();
 
 const STATUS_META = {
   added: {label: '+ 新增', cls: 'is-added'},
@@ -31,31 +38,96 @@ const SUBKIND_LABEL = {
   covenant: '盟约',
   strategy: '开局策略',
   equipment: '装备',
-  operator: '干员',
+  operator: '固定干员',
+  'additional-operator': '自选/替补干员',
   leader: 'Boss 领袖',
   bounty: '悬赏敌人',
   'global-rule': '全局规则',
 } as const;
 
-const statusInfo = computed(() => STATUS_META[props.entry.status]);
+const NOTE_KIND_META = {
+  fix: {label: 'Bug 修复', cls: 'is-fix'},
+  tuning: {label: '机制调优', cls: 'is-tuning'},
+  mechanic: {label: '机制补充', cls: 'is-mechanic'},
+} as const;
+
+const statusInfo = computed(() => {
+  if (props.entry.noteOnly) {
+    return {label: '✦ 修正', cls: 'is-note'};
+  }
+  return STATUS_META[props.entry.status];
+});
+
 const unifiedSide = computed(() => props.entry.right ?? props.entry.left);
 
-const foldableCount = computed(() => {
-  const {status, unchangedCount} = props.entry;
-  if (status === 'unchanged') return unchangedCount;
-  return status === 'modified' && unchangedCount > 1 ? unchangedCount : 0;
+/** Unified 模式下合并展示右侧保留/新增盟约芯片，以及左侧被移除的盟约芯片（带删除线）。 */
+const unifiedCovenantChips = computed<readonly SideCovenantChip[]>(() => {
+  const rightChips = props.entry.right?.covenantChips ?? [];
+  const leftChips = props.entry.left?.covenantChips ?? [];
+  if (!props.entry.right) return leftChips;
+  const removedFromLeft = leftChips.filter((c) => c.diffState === 'removed');
+  return [...rightChips, ...removedFromLeft];
 });
-const visibleRows = computed<readonly VisualDiffRow[]>(() =>
-  foldableCount.value && !expandedContext.value
-    ? props.entry.rows.filter((row) => row.changed)
-    : props.entry.rows,
-);
-const showFoldHint = computed(
+
+/** 仅调整生命值的策略默认采用超紧凑条状展示，点开后再展开原技能与完整字段。 */
+const isCompactHpStrategy = computed(
   () =>
-    props.entry.status === 'modified' &&
-    foldableCount.value > 0 &&
+    props.entry.strategyChangeKind === 'hp-only' &&
+    !props.entry.notes.length &&
     !expandedContext.value,
 );
+
+const isSingleSide = computed(
+  () => props.entry.status === 'added' || props.entry.status === 'removed',
+);
+
+const defaultVisibleRows = computed<readonly VisualDiffRow[]>(() => {
+  const {entry} = props;
+  if (entry.status === 'unchanged' || entry.noteOnly) return [];
+  if (isSingleSide.value) {
+    const primaries = entry.rows.filter((row) => row.importance === 'primary');
+    return primaries.length ? primaries : entry.rows;
+  }
+  return entry.rows.filter((row) => row.changed);
+});
+
+const foldableCount = computed(() => {
+  const hidden = props.entry.rows.length - defaultVisibleRows.value.length;
+  if (props.entry.status === 'unchanged' || props.entry.noteOnly) {
+    return props.entry.rows.length;
+  }
+  if (isSingleSide.value) return hidden;
+  return hidden > 1 ? hidden : 0;
+});
+
+const visibleRows = computed<readonly VisualDiffRow[]>(() => {
+  if (expandedContext.value) return props.entry.rows;
+  if (foldableCount.value > 0) return defaultVisibleRows.value;
+  return props.entry.rows;
+});
+
+const showFoldHint = computed(
+  () =>
+    !isCompactHpStrategy.value &&
+    foldableCount.value > 0 &&
+    !expandedContext.value &&
+    (props.entry.status === 'modified' || isSingleSide.value),
+);
+
+const foldButtonText = computed(() => {
+  if (expandedContext.value) return '收起其余属性';
+  if (props.entry.strategyChangeKind === 'hp-only') return '查看原技能';
+  if (props.entry.noteOnly) return `查看原面板 (${foldableCount.value})`;
+  if (isSingleSide.value) return `展开 ${foldableCount.value} 项次要/诊断属性`;
+  return `展开 ${foldableCount.value} 项未变字段`;
+});
+
+const compactSkillPreview = computed(() => {
+  const skill = props.entry.rows.find((r) => r.key === 'skill')?.after;
+  const effect = props.entry.rows.find((r) => r.key === 'effect')?.after;
+  if (!effect) return '';
+  return skill ? `【${skill}】${effect}` : effect;
+});
 
 function leftRowHtml(row: VisualDiffRow): string {
   if (row.before === null) return '';
@@ -79,8 +151,9 @@ function sideIconClass(side: EntitySideSnapshot): string {
 </script>
 
 <template>
-  <article :class="['df-card', statusInfo.cls]">
-    <!-- Git 文件头风格顶栏 -->
+  <article
+    :class="['df-card', statusInfo.cls, {'is-compact': isCompactHpStrategy}]">
+    <!-- 卡片文件头 -->
     <header class="df-card-head">
       <span :class="['df-status-pill', statusInfo.cls]">
         {{ statusInfo.label }}
@@ -88,27 +161,101 @@ function sideIconClass(side: EntitySideSnapshot): string {
       <b class="df-card-title">{{ entry.name }}</b>
       <span class="df-subkind-tag">{{ SUBKIND_LABEL[entry.subKind] }}</span>
 
+      <span
+        v-for="tag in entry.changeTags.slice(0, 2)"
+        :key="tag"
+        class="df-change-tag">
+        {{ tag }}
+      </span>
+
       <span class="df-card-spacer" aria-hidden="true"></span>
 
-      <span v-if="entry.status === 'modified'" class="df-card-stat">
+      <span
+        v-if="
+          entry.status === 'modified' && !entry.noteOnly && !isCompactHpStrategy
+        "
+        class="df-card-stat">
         {{ entry.changedCount }} 项变更
       </span>
       <button
-        v-if="foldableCount"
+        v-if="foldableCount || isCompactHpStrategy"
         type="button"
         class="df-context-btn"
         :aria-expanded="expandedContext"
         @click="expandedContext = !expandedContext">
-        {{
-          expandedContext ? '收起未变字段' : `展开 ${foldableCount} 项未变字段`
-        }}
+        {{ foldButtonText }}
       </button>
     </header>
 
+    <!-- 对位替换 / 固定↔自选跨池转移联动条 -->
+    <div v-if="entry.links.length" class="df-link-strip">
+      <button
+        v-for="link in entry.links"
+        :key="`${link.kind}:${link.targetKey}`"
+        type="button"
+        :class="['df-link-pill', `is-${link.kind}`]"
+        @click="
+          emit(
+            'inspectEntity',
+            link.targetCategory,
+            link.targetName,
+            link.targetKey,
+          )
+        ">
+        <span aria-hidden="true">⇄</span>
+        <span>{{ link.label }}</span>
+        <small v-if="link.detail">· {{ link.detail }}</small>
+        <span class="df-link-go" aria-hidden="true">查看 ▸</span>
+      </button>
+    </div>
+
+    <!-- 模式 0：策略「仅调生命值」超紧凑卡片（点击右上角「查看原技能」展开完整对照） -->
+    <div
+      v-if="isCompactHpStrategy && entry.hpDelta && unifiedSide"
+      class="df-hp-compact">
+      <span
+        v-if="unifiedSide.iconSrc"
+        :class="sideIconClass(unifiedSide)"
+        :style="
+          unifiedSide.accentColor ? {'--c': unifiedSide.accentColor} : undefined
+        ">
+        <img
+          :src="unifiedSide.iconSrc"
+          alt=""
+          width="36"
+          height="36"
+          loading="lazy"
+          decoding="async" />
+      </span>
+      <div class="df-hp-main">
+        <div class="df-hp-line">
+          <span class="df-field-label">初始生命</span>
+          <span class="df-hp-old">{{ entry.hpDelta.before }}</span>
+          <span class="df-hp-arr" aria-hidden="true">→</span>
+          <b class="df-hp-new">{{ entry.hpDelta.after }}</b>
+          <span
+            :class="[
+              'df-delta-pill',
+              entry.hpDelta.diff > 0 ? 'is-up' : 'is-down',
+            ]">
+            {{ entry.hpDelta.diff > 0 ? '+' : '−'
+            }}{{ Math.abs(entry.hpDelta.diff) }}
+          </span>
+          <span v-if="entry.strategyCategory" class="df-mini-badge">
+            {{ entry.strategyCategory }}
+          </span>
+        </div>
+        <p
+          v-if="compactSkillPreview"
+          class="df-hp-preview"
+          v-html="formatDiffPlainHtml(compactSkillPreview, covenants)"></p>
+      </div>
+    </div>
+
     <!-- 模式 A：图形化左右双栏对比（Split Diff） -->
-    <div v-if="viewMode === 'split'" class="df-split">
-      <!-- 第 0 行：左右实体头部名片对照 -->
-      <div class="df-pair df-id-pair">
+    <div v-else-if="viewMode === 'split'" class="df-split">
+      <!-- 第 0 行：左右实体头部名片对照（纯补充条目无实体快照时省略） -->
+      <div v-if="entry.left || entry.right" class="df-pair df-id-pair">
         <div
           :class="[
             'df-cell',
@@ -122,7 +269,7 @@ function sideIconClass(side: EntitySideSnapshot): string {
           :data-t="entry.left?.tier">
           <template v-if="entry.left">
             <span class="df-gutter" aria-hidden="true">
-              {{ entry.status === 'unchanged' ? ' ' : '−' }}
+              {{ entry.status === 'unchanged' || entry.noteOnly ? ' ' : '−' }}
             </span>
             <span
               v-if="entry.left.iconSrc"
@@ -191,7 +338,7 @@ function sideIconClass(side: EntitySideSnapshot): string {
           :data-t="entry.right?.tier">
           <template v-if="entry.right">
             <span class="df-gutter" aria-hidden="true">
-              {{ entry.status === 'unchanged' ? ' ' : '+' }}
+              {{ entry.status === 'unchanged' || entry.noteOnly ? ' ' : '+' }}
             </span>
             <span
               v-if="entry.right.iconSrc"
@@ -252,7 +399,11 @@ function sideIconClass(side: EntitySideSnapshot): string {
       <div
         v-for="row in visibleRows"
         :key="row.key"
-        :class="['df-pair', 'df-field-pair', {changed: row.changed}]">
+        :class="[
+          'df-pair',
+          'df-field-pair',
+          {changed: row.changed, 'is-meta': row.importance === 'meta'},
+        ]">
         <!-- 左侧（Before） -->
         <div
           :class="[
@@ -268,7 +419,15 @@ function sideIconClass(side: EntitySideSnapshot): string {
             {{ row.before === null ? '' : row.changed ? '−' : ' ' }}
           </span>
           <div v-if="row.before !== null" class="df-field-content">
-            <span class="df-field-label">{{ row.label }}</span>
+            <div class="df-field-head">
+              <span class="df-field-label">{{ row.label }}</span>
+              <span
+                v-if="row.importance === 'meta'"
+                class="df-meta-badge"
+                title="站内阵容诊断或推荐算法参考字段">
+                诊断标签
+              </span>
+            </div>
             <div class="df-field-text" v-html="leftRowHtml(row)"></div>
           </div>
           <div v-else class="df-field-void">
@@ -295,6 +454,12 @@ function sideIconClass(side: EntitySideSnapshot): string {
             <div class="df-field-head">
               <span class="df-field-label">{{ row.label }}</span>
               <span
+                v-if="row.importance === 'meta'"
+                class="df-meta-badge"
+                title="站内阵容诊断或推荐算法参考字段">
+                诊断标签
+              </span>
+              <span
                 v-if="row.delta"
                 :class="['df-delta-pill', `is-${row.delta.tone}`]">
                 {{ row.delta.text }}
@@ -309,80 +474,125 @@ function sideIconClass(side: EntitySideSnapshot): string {
         </div>
       </div>
 
+      <!-- 挂载到该实体的机制修正 / Bug 修复说明 -->
+      <div v-if="entry.notes.length" class="df-notes-block">
+        <div v-if="reversedNotes" class="df-notes-rev">
+          反向对比提示：以下为较新版本引入的修正说明
+        </div>
+        <div v-for="note in entry.notes" :key="note.id" class="df-note-row">
+          <span :class="['df-note-pill', NOTE_KIND_META[note.kind].cls]">
+            {{ NOTE_KIND_META[note.kind].label }}
+          </span>
+          <div class="df-note-body">
+            <b v-if="note.summary" class="df-note-title">{{ note.summary }}</b>
+            <div
+              class="df-field-text"
+              v-html="formatDiffPlainHtml(note.text, covenants)"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- 折叠行提示条（Git @@ Hunk 风格） -->
       <button
         v-if="showFoldHint"
         type="button"
         class="df-hunk-fold"
         @click="expandedContext = true">
-        @@ 展开其余 {{ foldableCount }} 项未变动属性 @@
+        @@
+        {{
+          entry.noteOnly
+            ? `展开原面板 ${foldableCount} 项属性`
+            : isSingleSide
+              ? `展开其余 ${foldableCount} 项默认与诊断属性`
+              : `展开其余 ${foldableCount} 项未变动属性`
+        }}
+        @@
       </button>
     </div>
 
     <!-- 模式 B：单栏上下合并视图（Unified Diff） -->
     <div v-else class="df-unified">
-      <div class="df-uni-id" :data-t="unifiedSide?.tier">
-        <template v-if="unifiedSide">
+      <div v-if="unifiedSide" class="df-uni-id" :data-t="unifiedSide.tier">
+        <span
+          v-if="unifiedSide.iconSrc"
+          :class="sideIconClass(unifiedSide)"
+          :style="
+            unifiedSide.accentColor
+              ? {'--c': unifiedSide.accentColor}
+              : undefined
+          ">
+          <img
+            :src="unifiedSide.iconSrc"
+            alt=""
+            width="38"
+            height="38"
+            loading="lazy"
+            decoding="async" />
+        </span>
+        <span v-else class="df-rule-glyph" aria-hidden="true">⚙</span>
+        <div class="df-id-badges">
           <span
-            v-if="unifiedSide.iconSrc"
-            :class="sideIconClass(unifiedSide)"
-            :style="
-              unifiedSide.accentColor
-                ? {'--c': unifiedSide.accentColor}
-                : undefined
-            ">
-            <img
-              :src="unifiedSide.iconSrc"
-              alt=""
-              width="38"
-              height="38"
-              loading="lazy"
-              decoding="async" />
+            v-for="(badge, bIdx) in unifiedSide.badges"
+            :key="bIdx"
+            :class="['df-mini-badge', badge.tone ? `is-${badge.tone}` : '']"
+            :data-t="badge.tier">
+            {{ badge.label }}
           </span>
-          <span v-else class="df-rule-glyph" aria-hidden="true">⚙</span>
-          <div class="df-id-badges">
-            <span
-              v-for="(badge, bIdx) in unifiedSide.badges"
-              :key="bIdx"
-              :class="['df-mini-badge', badge.tone ? `is-${badge.tone}` : '']"
-              :data-t="badge.tier">
-              {{ badge.label }}
-            </span>
-          </div>
-          <div v-if="unifiedSide.covenantChips.length" class="df-cov-row">
-            <span
-              v-for="chip in unifiedSide.covenantChips"
-              :key="chip.name"
-              class="df-cov-chip"
-              :style="{'--c': chip.color}">
-              <i
-                v-if="chip.iconSrc"
-                class="cv-ic"
-                :style="{'--cv-ic': `url('${chip.iconSrc}')`}"
-                aria-hidden="true"></i>
-              {{ chip.name }}
-            </span>
-          </div>
-        </template>
+        </div>
+        <div v-if="unifiedCovenantChips.length" class="df-cov-row">
+          <span
+            v-for="chip in unifiedCovenantChips"
+            :key="`${chip.diffState ?? 'same'}:${chip.name}`"
+            :class="[
+              'df-cov-chip',
+              chip.diffState === 'added'
+                ? 'is-add'
+                : chip.diffState === 'removed'
+                  ? 'is-del'
+                  : '',
+            ]"
+            :style="{'--c': chip.color}">
+            <i
+              v-if="chip.iconSrc"
+              class="cv-ic"
+              :style="{'--cv-ic': `url('${chip.iconSrc}')`}"
+              aria-hidden="true"></i>
+            {{ chip.name }}
+          </span>
+        </div>
       </div>
 
       <template v-for="row in visibleRows" :key="row.key">
         <div
           v-if="row.before !== null && (row.changed || row.after === null)"
-          class="df-uni-line is-del">
+          :class="[
+            'df-uni-line',
+            'is-del',
+            {'is-meta': row.importance === 'meta'},
+          ]">
           <span class="df-gutter" aria-hidden="true">−</span>
           <span class="df-uni-side">{{ fromLabel }}</span>
           <span class="df-field-label">{{ row.label }}</span>
+          <span v-if="row.importance === 'meta'" class="df-meta-badge">
+            诊断标签
+          </span>
           <div class="df-field-text" v-html="leftRowHtml(row)"></div>
         </div>
         <div
           v-if="row.after !== null"
-          :class="['df-uni-line', row.changed ? 'is-add' : 'is-ctx']">
+          :class="[
+            'df-uni-line',
+            row.changed ? 'is-add' : 'is-ctx',
+            {'is-meta': row.importance === 'meta'},
+          ]">
           <span class="df-gutter" aria-hidden="true">
             {{ row.changed ? '+' : ' ' }}
           </span>
           <span v-if="row.changed" class="df-uni-side">{{ toLabel }}</span>
           <span class="df-field-label">{{ row.label }}</span>
+          <span v-if="row.importance === 'meta'" class="df-meta-badge">
+            诊断标签
+          </span>
           <span
             v-if="row.delta"
             :class="['df-delta-pill', `is-${row.delta.tone}`]">
@@ -392,12 +602,37 @@ function sideIconClass(side: EntitySideSnapshot): string {
         </div>
       </template>
 
+      <div v-if="entry.notes.length" class="df-notes-block">
+        <div v-if="reversedNotes" class="df-notes-rev">
+          反向对比提示：以下为较新版本引入的修正说明
+        </div>
+        <div v-for="note in entry.notes" :key="note.id" class="df-note-row">
+          <span :class="['df-note-pill', NOTE_KIND_META[note.kind].cls]">
+            {{ NOTE_KIND_META[note.kind].label }}
+          </span>
+          <div class="df-note-body">
+            <b v-if="note.summary" class="df-note-title">{{ note.summary }}</b>
+            <div
+              class="df-field-text"
+              v-html="formatDiffPlainHtml(note.text, covenants)"></div>
+          </div>
+        </div>
+      </div>
+
       <button
         v-if="showFoldHint"
         type="button"
         class="df-hunk-fold"
         @click="expandedContext = true">
-        @@ 展开其余 {{ foldableCount }} 项未变动属性 @@
+        @@
+        {{
+          entry.noteOnly
+            ? `展开原面板 ${foldableCount} 项属性`
+            : isSingleSide
+              ? `展开其余 ${foldableCount} 项默认与诊断属性`
+              : `展开其余 ${foldableCount} 项未变动属性`
+        }}
+        @@
       </button>
     </div>
   </article>
@@ -420,6 +655,9 @@ function sideIconClass(side: EntitySideSnapshot): string {
 }
 .df-card.is-modified {
   border-color: color-mix(in srgb, var(--accent) 34%, var(--line2));
+}
+.df-card.is-note {
+  border-color: color-mix(in srgb, var(--teal) 44%, var(--line2));
 }
 
 /* 文件头 */
@@ -449,6 +687,10 @@ function sideIconClass(side: EntitySideSnapshot): string {
   background: var(--df-mod-bg);
   color: var(--df-mod-ink);
 }
+.df-status-pill.is-note {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
 .df-status-pill.is-removed {
   background: var(--df-del-bg-strong);
   color: var(--df-del-ink);
@@ -472,6 +714,16 @@ function sideIconClass(side: EntitySideSnapshot): string {
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--ink3);
+  white-space: nowrap;
+}
+
+.df-change-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
   white-space: nowrap;
 }
 
@@ -506,6 +758,94 @@ function sideIconClass(side: EntitySideSnapshot): string {
   color: var(--accent);
 }
 
+/* 对位替换与跨池转移联动条 */
+.df-link-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 11px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface2));
+  border-bottom: 1px solid var(--line);
+}
+.df-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--line2));
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+.df-link-pill.is-pool-transfer {
+  border-color: color-mix(in srgb, var(--teal) 45%, var(--line2));
+}
+.df-link-pill small {
+  color: var(--ink3);
+  font-weight: 400;
+}
+.df-link-go {
+  color: var(--teal);
+  font-size: 11.5px;
+}
+.df-link-pill:hover {
+  border-color: var(--accent);
+}
+.df-link-pill:hover .df-link-go {
+  color: var(--accent);
+}
+
+/* 策略「仅调生命值」紧凑模式 */
+.df-hp-compact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 11px;
+}
+.df-hp-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.df-hp-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--fn);
+}
+.df-hp-old {
+  font-size: 14px;
+  color: var(--ink3);
+  text-decoration: line-through;
+}
+.df-hp-arr {
+  color: var(--ink3);
+  font-size: 12px;
+}
+.df-hp-new {
+  font-size: 17px;
+  color: var(--ink);
+}
+.df-hp-preview {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* Split 双栏对齐网格 */
 .df-pair {
   display: grid;
@@ -514,6 +854,10 @@ function sideIconClass(side: EntitySideSnapshot): string {
 
 .df-pair + .df-pair {
   border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+
+.df-pair.is-meta {
+  opacity: 0.9;
 }
 
 .df-cell {
@@ -612,6 +956,9 @@ function sideIconClass(side: EntitySideSnapshot): string {
 .df-avatar.is-operator {
   border-bottom: 2.5px solid var(--tc, var(--line2));
 }
+.df-avatar.is-additional-operator {
+  border-bottom: 2.5px solid var(--teal);
+}
 .df-avatar.is-leader {
   background: radial-gradient(
     circle at 50% 38%,
@@ -698,6 +1045,7 @@ function sideIconClass(side: EntitySideSnapshot): string {
 .df-cov-chip.is-del {
   box-shadow: 0 0 0 1.5px var(--df-del-ink);
   text-decoration: line-through;
+  opacity: 0.85;
 }
 .df-cov-chip.is-add {
   box-shadow: 0 0 0 1.5px var(--df-add-ink);
@@ -766,6 +1114,17 @@ function sideIconClass(side: EntitySideSnapshot): string {
   width: fit-content;
 }
 
+.df-meta-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px dashed var(--line2);
+  color: var(--ink3);
+  background: var(--surface2);
+  white-space: nowrap;
+}
+
 .df-delta-pill {
   font-family: var(--fn);
   font-size: 11.5px;
@@ -789,9 +1148,60 @@ function sideIconClass(side: EntitySideSnapshot): string {
 
 .df-field-text {
   font-size: 13px;
-  line-height: 1.56;
+  line-height: 1.58;
   color: var(--ink);
+  white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+/* 机制修正与补充说明区块 */
+.df-notes-block {
+  display: grid;
+  gap: 7px;
+  padding: 9px 11px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--teal) 6%, var(--surface2));
+}
+.df-notes-rev {
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+.df-note-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.df-note-pill {
+  flex: none;
+  margin-top: 2px;
+  font-family: var(--fn);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.df-note-pill.is-fix {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.df-note-pill.is-tuning {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.df-note-pill.is-mechanic {
+  background: var(--df-add-bg-strong);
+  color: var(--df-add-ink);
+}
+.df-note-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.df-note-title {
+  font-size: 12.5px;
+  color: var(--ink);
 }
 
 .df-hunk-fold {
@@ -836,6 +1246,9 @@ function sideIconClass(side: EntitySideSnapshot): string {
 }
 .df-uni-line + .df-uni-line {
   border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+}
+.df-uni-line.is-meta {
+  opacity: 0.9;
 }
 .df-uni-line .df-gutter {
   padding-top: 0;
@@ -886,8 +1299,12 @@ function sideIconClass(side: EntitySideSnapshot): string {
     padding: 6px 7px;
   }
   .df-field-text {
-    font-size: 12px;
+    font-size: 12.5px;
     line-height: 1.5;
+  }
+  .df-note-row {
+    flex-direction: column;
+    gap: 4px;
   }
 }
 
@@ -918,6 +1335,9 @@ function sideIconClass(side: EntitySideSnapshot): string {
   .df-field-void {
     padding: 5px 8px;
   }
+  .df-hp-compact {
+    padding: 6px 9px;
+  }
 }
 
 :global(:root[data-font='large'] .df-card-title) {
@@ -929,12 +1349,14 @@ function sideIconClass(side: EntitySideSnapshot): string {
 
 @media (prefers-reduced-motion: reduce) {
   .df-context-btn,
-  .df-hunk-fold {
+  .df-hunk-fold,
+  .df-link-pill {
     transition: none !important;
   }
 }
 :global(:root[data-motion='reduce'] .df-context-btn),
-:global(:root[data-motion='reduce'] .df-hunk-fold) {
+:global(:root[data-motion='reduce'] .df-hunk-fold),
+:global(:root[data-motion='reduce'] .df-link-pill) {
   transition: none !important;
 }
 </style>

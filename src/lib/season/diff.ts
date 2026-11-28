@@ -1,6 +1,8 @@
 import type {
+  AdditionalOperator,
   Bounty,
   Covenant,
+  CovenantScaling,
   DispatchLevel,
   Equipment,
   Leader,
@@ -31,6 +33,7 @@ export interface SeasonDiff {
   readonly fromId: string;
   readonly toId: string;
   readonly operators: NamedEntityDiff;
+  readonly additionalOperators: NamedEntityDiff;
   readonly covenants: NamedEntityDiff;
   readonly equipment: NamedEntityDiff;
   readonly strategies: NamedEntityDiff;
@@ -41,6 +44,7 @@ export interface SeasonDiff {
 
 interface EntityTypes {
   operators: Operator;
+  additionalOperators: AdditionalOperator;
   covenants: Covenant;
   equipment: Equipment;
   strategies: Strategy;
@@ -75,12 +79,21 @@ const GROUPS = [
   'strategies',
   'equipment',
   'operators',
+  'additionalOperators',
   'rules',
   'leaders',
   'bounties',
 ] as const satisfies readonly SeasonEntityGroup[];
 
 export const GLOBAL_RULES_NAME = '全局赛制与调度中心规则';
+
+const ADDITIONAL_SOURCE_LABEL: Readonly<
+  Record<AdditionalOperator['source'], string>
+> = {
+  operator: '自选六星',
+  system: '系统特派原型',
+  reserve: '罗德岛预备干员（仅替补）',
+};
 
 const list = (items?: readonly string[]) => items?.join(' / ') ?? '';
 
@@ -103,21 +116,40 @@ function recipesByResult(season: SeasonDefinition): Map<string, string[]> {
   return recipes;
 }
 
-// 函数可能来自不同模块或捕获不同参数。在支持的整数层数范围内寻找首个数值差异，
-// 双方都展示该层的实际值，避免使用函数字符串或只比较固定采样点。
+/** 按名称与单位优先匹配两条盟约成长曲线，避免因增删曲线导致按数组下标错位。 */
+export function matchScalingMetric(
+  candidates: readonly CovenantScaling[],
+  target: CovenantScaling,
+): CovenantScaling | undefined {
+  return (
+    candidates.find(
+      (item) => item.label === target.label && item.unit === target.unit,
+    ) ?? candidates.find((item) => item.label === target.label)
+  );
+}
+
+// 函数可能来自不同模块或捕获不同参数。按指标名称对称匹配并在支持的整数层数范围内
+// 寻找首个数值差异，确保左右两侧采样层数集合完全一致，不会因增删条目产生错位或虚假差异。
 function curveLayers(a: Covenant, b?: Covenant): number[] {
   const layers = new Set([0, 100]);
   if (b) {
-    a.scaling.forEach((metric, i) => {
-      const other = b.scaling[i];
-      if (!other || metric.at === other.at) return;
-      for (let n = 0; n <= MAX_LAYERS; n++) {
-        if (metric.at(n) !== other.at(n)) {
-          layers.add(n);
-          break;
+    const collect = (
+      left: readonly CovenantScaling[],
+      right: readonly CovenantScaling[],
+    ) => {
+      for (const metric of left) {
+        const other = matchScalingMetric(right, metric);
+        if (!other || metric.at === other.at) continue;
+        for (let n = 0; n <= MAX_LAYERS; n++) {
+          if (metric.at(n) !== other.at(n)) {
+            layers.add(n);
+            break;
+          }
         }
       }
-    });
+    };
+    collect(a.scaling, b.scaling);
+    collect(b.scaling, a.scaling);
   }
   return [...layers].sort((x, y) => x - y);
 }
@@ -263,6 +295,13 @@ function inventory(
         combatAction: op.combatAction ?? '攻击',
         borrowable: op.borrowable ? '可借用' : '',
         backupOperator: op.backupOperator ?? '',
+      },
+    })),
+    additionalOperators: named(season.additionalOperators ?? [], (op) => ({
+      source: {group: 'additionalOperators', item: op},
+      fields: {
+        source: ADDITIONAL_SOURCE_LABEL[op.source],
+        covenants: list(op.covenants),
       },
     })),
     covenants: new Map(

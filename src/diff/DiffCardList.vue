@@ -1,8 +1,14 @@
 <script setup lang="ts">
-import {computed, onBeforeUnmount, onMounted, shallowReactive, watch} from 'vue';
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  shallowReactive,
+  watch,
+} from 'vue';
 import type {ObjectDirective} from 'vue';
 import type {Covenant} from '../../data/index.ts';
-import type {VisualDiffEntry} from './comparison.ts';
+import type {DiffCategory, VisualDiffEntry} from './comparison.ts';
 import DiffCard from './DiffCard.vue';
 
 const props = defineProps<{
@@ -11,6 +17,11 @@ const props = defineProps<{
   toLabel: string;
   viewMode: 'split' | 'unified';
   covenants: Readonly<Record<string, Covenant>>;
+  reversedNotes?: boolean;
+}>();
+
+const emit = defineEmits<{
+  inspectEntity: [category: DiffCategory, name: string, key: string];
 }>();
 
 const chunkSize = 4;
@@ -22,10 +33,19 @@ const chunks = computed(() => {
   for (let i = 0; i < props.entries.length; i += chunkSize) {
     const items = props.entries.slice(i, i + chunkSize);
     const estimatedHeight = items.reduce((height, item) => {
+      if (item.strategyChangeKind === 'hp-only' && !item.notes.length) {
+        return height + 108;
+      }
+      if (item.noteOnly) {
+        return height + 120 + item.notes.length * 46;
+      }
       let fields = item.rows.length;
       if (item.status === 'unchanged') fields = 0;
-      if (item.status === 'modified') fields = item.changedCount;
-      return height + 102 + fields * 52;
+      else if (item.status === 'modified') fields = item.changedCount;
+      else {
+        fields = item.rows.filter((r) => r.importance === 'primary').length;
+      }
+      return height + 102 + fields * 52 + item.notes.length * 42;
     }, 0);
     result.push({key: items[0].key, items, estimatedHeight});
   }
@@ -92,7 +112,6 @@ function fillInBackground(): void {
     fillInBackground();
   };
   if (document.body.classList.contains('is-loading')) {
-    // 首屏已经挂载附近卡片。等遮罩撤掉后再逐批补齐可供浏览器查找的正文。
     const frame = requestAnimationFrame(fill);
     cancelFill = () => cancelAnimationFrame(frame);
   } else if (typeof window.requestIdleCallback === 'function') {
@@ -111,7 +130,6 @@ function setExpanded(key: string, open: boolean): void {
 
 onMounted(() => {
   fillInBackground();
-  // 离屏补齐让位给正在滚动的页面，靠近视口的卡片仍由观察器立即挂载。
   window.addEventListener('scroll', waitForScrollIdle, {passive: true});
 });
 watch(chunks, fillInBackground, {flush: 'post'});
@@ -138,7 +156,9 @@ onBeforeUnmount(() => {
       :style="{'--df-chunk-height': chunk.estimatedHeight + 'px'}"
       :tabindex="mountedChunks.has(chunk.key) ? undefined : 0"
       :aria-label="
-        mountedChunks.has(chunk.key) ? undefined : `第 ${index * chunkSize + 1} 项起的比较结果`
+        mountedChunks.has(chunk.key)
+          ? undefined
+          : `第 ${index * chunkSize + 1} 项起的比较结果`
       "
       :role="mountedChunks.has(chunk.key) ? undefined : 'group'"
       @focus="mountChunk(chunk.key)">
@@ -151,8 +171,12 @@ onBeforeUnmount(() => {
           :to-label="toLabel"
           :view-mode="viewMode"
           :covenants="covenants"
+          :reversed-notes="reversedNotes"
           :expanded-context="expanded.has(entry.key)"
-          @update:expanded-context="setExpanded(entry.key, $event)" />
+          @update:expanded-context="setExpanded(entry.key, $event)"
+          @inspect-entity="
+            (cat, name, key) => emit('inspectEntity', cat, name, key)
+          " />
       </template>
     </div>
   </div>

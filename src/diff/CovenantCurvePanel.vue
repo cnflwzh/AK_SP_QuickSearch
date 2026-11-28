@@ -14,24 +14,32 @@ const props = defineProps<{
   fromLabel: string;
   toLabel: string;
 }>();
-const activeCurveName = defineModel<string>({required: true});
+const activeCurveKey = defineModel<string>({required: true});
 const emit = defineEmits<{inspect: [name: string]}>();
 
 const curveSelectOptions = computed<readonly SelectOption<string>[]>(() =>
   props.curves.map((c) => {
-    const deltaTag =
-      c.deltaAt100 === 0
-        ? '100层持平'
-        : `100层 ${c.deltaAt100 > 0 ? '+' : ''}${c.deltaAt100}${c.unit}`;
+    let tag: string;
+    if (c.mode === 'added') {
+      tag = `新增曲线 · 100层 ${c.afterAt100}${c.unit}`;
+    } else if (c.mode === 'removed') {
+      tag = `移除曲线 · 原100层 ${c.beforeAt100}${c.unit}`;
+    } else if (c.deltaAt100 === null) {
+      tag = '公式调整';
+    } else if (c.deltaAt100 === 0) {
+      tag = '100层持平';
+    } else {
+      tag = `100层 ${c.deltaAt100 > 0 ? '+' : ''}${c.deltaAt100}${c.unit}`;
+    }
     return {
-      value: c.name,
-      label: `${c.name} · ${c.metricLabel}（${deltaTag}）`,
+      value: c.key,
+      label: `${c.name} · ${c.metricLabel}（${tag}）`,
     };
   }),
 );
 
 const activeCurveIndex = computed(() => {
-  const idx = props.curves.findIndex((c) => c.name === activeCurveName.value);
+  const idx = props.curves.findIndex((c) => c.key === activeCurveKey.value);
   return idx >= 0 ? idx : 0;
 });
 
@@ -43,38 +51,50 @@ function stepCurve(delta: -1 | 1): void {
   const list = props.curves;
   if (list.length <= 1) return;
   const nextIdx = (activeCurveIndex.value + delta + list.length) % list.length;
-  activeCurveName.value = list[nextIdx].name;
+  activeCurveKey.value = list[nextIdx].key;
 }
 
 const activeCurveDatasets = computed<readonly LineChartDataset[]>(() => {
   const c = activeCurve.value;
   if (!c) return [];
-  return [
-    {
-      label: `${props.fromLabel}（原来）`,
+  const datasets: LineChartDataset[] = [];
+  if (c.beforeValues) {
+    datasets.push({
+      label:
+        c.mode === 'removed'
+          ? `${props.fromLabel}（已移除）`
+          : `${props.fromLabel}（原来）`,
       data: c.beforeValues,
-      color: 'var(--ink3)',
+      color: c.mode === 'removed' ? 'var(--red)' : 'var(--ink3)',
       dashed: true,
-    },
-    {
-      label: `${props.toLabel}（更新后）`,
+    });
+  }
+  if (c.afterValues) {
+    datasets.push({
+      label:
+        c.mode === 'added'
+          ? `${props.toLabel}（新增曲线）`
+          : `${props.toLabel}（更新后）`,
       data: c.afterValues,
       color: c.color,
-      fillToIndex: 0,
-    },
-  ];
+      fillToIndex: c.beforeValues ? 0 : undefined,
+    });
+  }
+  return datasets;
 });
 
 const curveRows = computed(() => {
   const c = activeCurve.value;
   if (!c) return [];
   return c.layers.map((layer, index) => {
-    const before = c.beforeValues[index];
-    const after = c.afterValues[index];
-    const delta = round1(after - before);
+    const before = c.beforeValues ? c.beforeValues[index] : null;
+    const after = c.afterValues ? c.afterValues[index] : null;
+    const delta =
+      before !== null && after !== null ? round1(after - before) : null;
     return {layer, before, after, delta};
   });
 });
+
 const curveSnapshots = computed(() =>
   curveRows.value.filter(
     ({layer}) => layer === 0 || layer === 100 || layer === 200,
@@ -85,6 +105,13 @@ const curveMilestoneNotes = computed<readonly string[]>(() => {
   const c = activeCurve.value;
   if (!c) return [];
   const notes: string[] = [];
+  if (c.mode === 'added') {
+    notes.push(`新增层数成长项${c.condition ? `（${c.condition}）` : ''}`);
+  } else if (c.mode === 'removed') {
+    notes.push(`已移除该层数成长项${c.condition ? `（${c.condition}）` : ''}`);
+  } else if (c.condition) {
+    notes.push(`触发条件：${c.condition}`);
+  }
   if (c.beforeCycleEvery !== c.afterCycleEvery) {
     const cycle = (every: number | null) =>
       every === null ? '无' : `每 ${every} 层`;
@@ -108,7 +135,7 @@ const curveMilestoneNotes = computed<readonly string[]>(() => {
   <div v-if="activeCurve" class="ig-curve-box">
     <div class="ig-curve-head">
       <SelectInput
-        v-model="activeCurveName"
+        v-model="activeCurveKey"
         class="ig-curve-select"
         :options="curveSelectOptions"
         aria-label="选择盟约查看叠层折线对比" />
@@ -153,14 +180,30 @@ const curveMilestoneNotes = computed<readonly string[]>(() => {
         class="ig-snap-pill">
         <span class="ig-snap-lv">{{ snap.layer }}层</span>
         <span class="ig-snap-val">
-          <em>{{ snap.before }}</em>
-          →
-          <b>{{ snap.after }}{{ activeCurve.unit }}</b>
+          <template v-if="snap.before !== null && snap.after !== null">
+            <em>{{ snap.before }}</em>
+            →
+            <b>{{ snap.after }}{{ activeCurve.unit }}</b>
+          </template>
+          <template v-else-if="snap.after !== null">
+            <b>{{ snap.after }}{{ activeCurve.unit }}</b>
+          </template>
+          <template v-else-if="snap.before !== null">
+            <em>{{ snap.before }}{{ activeCurve.unit }}</em>
+          </template>
         </span>
         <span
-          v-if="snap.delta !== 0"
+          v-if="snap.delta !== null && snap.delta !== 0"
           :class="['ig-delta-chip', snap.delta > 0 ? 'up' : 'down']">
           {{ snap.delta > 0 ? '+' : '' }}{{ snap.delta }}{{ activeCurve.unit }}
+        </span>
+        <span v-else-if="activeCurve.mode === 'added'" class="ig-delta-chip up">
+          新增
+        </span>
+        <span
+          v-else-if="activeCurve.mode === 'removed'"
+          class="ig-delta-chip down">
+          移除
         </span>
       </div>
     </div>
@@ -186,18 +229,31 @@ const curveMilestoneNotes = computed<readonly string[]>(() => {
         <thead>
           <tr>
             <th scope="col">层数</th>
-            <th scope="col">{{ fromLabel }}（原来）</th>
-            <th scope="col">{{ toLabel }}（更新后）</th>
-            <th scope="col">差值</th>
+            <th v-if="activeCurve.beforeValues" scope="col">
+              {{ fromLabel }}（原来）
+            </th>
+            <th v-if="activeCurve.afterValues" scope="col">
+              {{ toLabel }}（更新后）
+            </th>
+            <th
+              v-if="activeCurve.beforeValues && activeCurve.afterValues"
+              scope="col">
+              差值
+            </th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="row in curveRows" :key="row.layer">
             <th scope="row">{{ row.layer }} 层</th>
-            <td>{{ row.before }}{{ activeCurve.unit }}</td>
-            <td>{{ row.after }}{{ activeCurve.unit }}</td>
-            <td>
-              {{ row.delta > 0 ? '+' : '' }}{{ row.delta }}{{ activeCurve.unit }}
+            <td v-if="activeCurve.beforeValues">
+              {{ row.before }}{{ activeCurve.unit }}
+            </td>
+            <td v-if="activeCurve.afterValues">
+              {{ row.after }}{{ activeCurve.unit }}
+            </td>
+            <td v-if="activeCurve.beforeValues && activeCurve.afterValues">
+              {{ row.delta && row.delta > 0 ? '+' : '' }}{{ row.delta ?? 0
+              }}{{ activeCurve.unit }}
             </td>
           </tr>
         </tbody>

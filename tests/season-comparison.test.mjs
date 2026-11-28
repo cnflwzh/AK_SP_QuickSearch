@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {SEASONS} from '../data/seasons/registry.ts';
+import {
+  buildComparisonVersions,
+  collectRangePatchNotes,
+  collectRangeReplacements,
+} from '../data/comparison/index.ts';
 import {diffSeasons} from '../src/lib/season/diff.ts';
 import {buildSeasonVisualComparison} from '../src/diff/comparison.ts';
 import {buildSeasonDiffInfographic} from '../src/diff/infographic.ts';
+import {diffText, formatDiffSegmentsHtml} from '../src/diff/tokenDiff.ts';
 
 test('同季修订保留实际数值差异，材料换序不产生配方变动', () => {
   const season = SEASONS[0];
@@ -53,4 +59,306 @@ test('跨季互换交换增删方向，统计与所选两版的明细一致', ()
   assert.equal(forward.totals.removed, 1);
   const same = buildSeasonVisualComparison(after, after);
   assert.equal(same.totals.totalChanges, 0);
+});
+
+test('季中平衡补丁：支持替换配对、自选池联动、多曲线盟约、补充修正与自适应图解', () => {
+  const base = SEASONS[0];
+  const lessingAdditional = (base.additionalOperators ?? []).find(
+    (op) => op.name === '止颂',
+  );
+  assert.ok(lessingAdditional, 'S1 自选池应包含止颂');
+
+  const next = {
+    ...base,
+    meta: {...base.meta, ruleVersion: 'act3autochess.V3_2 / CN 2.8.0'},
+    operators: [
+      ...base.operators
+        .filter((op) => op.name !== '地灵')
+        .map((op) => {
+          if (op.name === '极光') {
+            return {
+              ...op,
+              trait: '<获得时>【谢拉格】层数+4（每次触发后升级，至多叠加16层）',
+              elite: '<获得时>【谢拉格】层数+4（每次触发后升级，至多叠加16层）',
+            };
+          }
+          if (op.name === '锡人') {
+            return {
+              ...op,
+              covenants: ['投资人', '迅捷'],
+              trait: '<获得时>使【投资人】【迅捷】层数+2',
+              elite: '<获得时>使【投资人】【迅捷】层数+4',
+            };
+          }
+          return op;
+        }),
+      {
+        name: '止颂',
+        tier: 1,
+        stars: 6,
+        covenants: ['莱塔尼亚', '不屈'],
+        type: '作战能力',
+        avatar: lessingAdditional.avatar,
+        trait: '<战斗中>若【不屈】已激活，本场战斗首次阵亡必定触发【不屈】',
+        elite: '<战斗中>若【不屈】已激活，本场战斗前两次阵亡必定触发【不屈】',
+        borrowable: true,
+        backupOperator: '预备干员-近卫',
+        melee: true,
+      },
+    ],
+    additionalOperators: (base.additionalOperators ?? []).filter(
+      (op) => op.name !== '止颂',
+    ),
+    covenants: {
+      ...base.covenants,
+      炎: {
+        ...base.covenants['炎'],
+        bonus:
+          base.covenants['炎'].bonus +
+          '；敌人元素损伤爆发时额外造成全员攻击力一定比例的同类型元素伤害',
+        scaling: [
+          ...base.covenants['炎'].scaling,
+          {
+            label: '元素爆发追伤比例(6人)',
+            unit: '%',
+            at: (L) => 20 + 0.5 * L,
+            condition: '6 名不同炎',
+          },
+        ],
+      },
+      萨尔贡: {
+        ...base.covenants['萨尔贡'],
+        bonus:
+          '6名不同【萨尔贡】：开技能生成流沙，萨尔贡干员攻击流沙上的敌人时附加额外真实伤害',
+        scaling: [
+          base.covenants['萨尔贡'].scaling[0],
+          {
+            label: '流沙额外真伤(6人)',
+            unit: '%攻',
+            at: (L) => 15 + 0.2 * L,
+            condition: '6 名不同萨尔贡',
+          },
+        ],
+      },
+    },
+    strategies: base.strategies.map((st) => {
+      if (st.name === '阿米娅') {
+        return {
+          ...st,
+          effect:
+            '场上存在3/4/5种以上激活盟约时，所有干员攻击力、生命上限+30%/40%/50%',
+        };
+      }
+      if (st.name === '芬') return {...st, hp: 27};
+      if (st.name === '复奏') return {...st, hp: 20};
+      if (st.name === '森蚺') {
+        return {
+          ...st,
+          hp: 20,
+          effect: st.effect + '；第8回合开始时获得<简易通讯机>',
+        };
+      }
+      return st;
+    }),
+  };
+
+  const patchNotes = [
+    {
+      id: 'fix-strategy-owner-only',
+      category: 'strategies',
+      kind: 'fix',
+      entities: ['阿米娅', '伊奥莱塔·罗素', '大帝', '卡莱莎', '陈'],
+      summary: '联机仅对选择者生效',
+      text: '阿米娅、伊奥莱塔·罗素、大帝、卡莱莎、陈现在会正确地仅为选择者提供增益。',
+    },
+    {
+      id: 'tune-snow-giant',
+      category: 'covenants',
+      kind: 'tuning',
+      entities: ['谢拉格'],
+      summary: '雪山巨人 AI 与属性优化',
+      text: '优化了雪山巨人的索敌逻辑，并增加了移动速度与技能施法时长。',
+    },
+    {
+      id: 'fix-iberia-alchemy',
+      category: 'covenants',
+      kind: 'fix',
+      entities: ['伊比利亚'],
+      summary: '炼金单元联动修复',
+      text: '【伊比利亚】干员的炼金单元现在能够正确地受益于【精准】与【奥术】。',
+    },
+  ];
+
+  const versions = buildComparisonVersions([
+    {season: base},
+    {season: next, patchNotes},
+  ]);
+
+  // 同季多修订自动区分标签
+  assert.notEqual(versions[0].label, versions[1].label);
+
+  const forwardNotes = collectRangePatchNotes(
+    versions,
+    versions[0].id,
+    versions[1].id,
+  );
+  assert.equal(forwardNotes.reversed, false);
+  assert.equal(forwardNotes.notes.length, 3);
+
+  const reverseNotes = collectRangePatchNotes(
+    versions,
+    versions[1].id,
+    versions[0].id,
+  );
+  assert.equal(reverseNotes.reversed, true);
+  assert.equal(reverseNotes.notes.length, 3);
+
+  const forwardReps = collectRangeReplacements(
+    versions,
+    versions[0].id,
+    versions[1].id,
+  );
+  const comparison = buildSeasonVisualComparison(base, next, {
+    patchNotes: forwardNotes.notes,
+    replacements: forwardReps.replacements,
+    reversedNotes: forwardNotes.reversed,
+  });
+
+  // 1. 自选池变动与跨池流转联动
+  const extraLessing = comparison.entries.find(
+    (e) => e.subKind === 'additional-operator' && e.name === '止颂',
+  );
+  const fixedLessing = comparison.entries.find(
+    (e) => e.subKind === 'operator' && e.name === '止颂',
+  );
+  const removedEarthspirit = comparison.entries.find(
+    (e) => e.subKind === 'operator' && e.name === '地灵',
+  );
+  assert.equal(extraLessing?.status, 'removed');
+  assert.equal(fixedLessing?.status, 'added');
+  assert.equal(removedEarthspirit?.status, 'removed');
+  assert.ok(
+    fixedLessing.links.some(
+      (l) => l.kind === 'replaces' && l.targetName === '地灵',
+    ),
+  );
+  assert.ok(
+    fixedLessing.links.some(
+      (l) => l.kind === 'pool-transfer' && l.targetKey === extraLessing.key,
+    ),
+  );
+  // 对位替换的地灵应紧随止颂之后，不被调整干员拆散
+  const fixedIdx = comparison.entries.indexOf(fixedLessing);
+  const removedIdx = comparison.entries.indexOf(removedEarthspirit);
+  assert.equal(removedIdx, fixedIdx + 1);
+
+  // 新增干员的默认字段与诊断标记降级为 secondary/meta，核心特质保持 primary
+  assert.equal(
+    fixedLessing.rows.find((r) => r.key === 'sellMechanics')?.importance,
+    'secondary',
+  );
+  assert.equal(
+    fixedLessing.rows.find((r) => r.key === 'melee')?.importance,
+    'meta',
+  );
+  assert.equal(
+    fixedLessing.rows.find((r) => r.key === 'trait')?.importance,
+    'primary',
+  );
+
+  // 2. 初始与精锐特质完全一致的干员合并单行
+  const aurora = comparison.entries.find(
+    (e) => e.subKind === 'operator' && e.name === '极光',
+  );
+  assert.equal(
+    aurora?.rows.some((r) => r.key === 'elite'),
+    false,
+  );
+  assert.equal(
+    aurora?.rows.find((r) => r.key === 'trait')?.label,
+    '初始 / 精锐特质（相同）',
+  );
+
+  // 3. 纯机制修复实体自动唤醒为 modified + noteOnly
+  const emperor = comparison.entries.find(
+    (e) => e.category === 'strategies' && e.name === '大帝',
+  );
+  const iberia = comparison.entries.find(
+    (e) => e.category === 'covenants' && e.name === '伊比利亚',
+  );
+  assert.equal(emperor?.status, 'modified');
+  assert.equal(emperor?.noteOnly, true);
+  assert.equal(iberia?.status, 'modified');
+  assert.equal(iberia?.noteOnly, true);
+
+  // 4. 图解模型：平衡补丁 KPI、多曲线、同阶调整、策略拆组、零变动模块收起
+  const ig = buildSeasonDiffInfographic(comparison);
+  assert.equal(ig.kpiMode, 'patch');
+  assert.equal(ig.hasDispatchChanges, false);
+  assert.ok(
+    ig.unchangedModules.some((m) => m.id === 'equipment') &&
+      ig.unchangedModules.some((m) => m.id === 'rules'),
+  );
+  // 盟约多曲线：炎新增 1 条、萨尔贡新增 1 条 + 移除 2 条
+  assert.ok(
+    ig.covenantCurves.some(
+      (c) => c.name === '炎' && c.mode === 'added' && c.afterAt100 === 70,
+    ),
+  );
+  assert.ok(
+    ig.covenantCurves.some(
+      (c) => c.name === '萨尔贡' && c.mode === 'added' && c.afterAt100 === 35,
+    ),
+  );
+  assert.equal(
+    ig.covenantCurves.filter((c) => c.name === '萨尔贡' && c.mode === 'removed')
+      .length,
+    2,
+  );
+  // 干员等阶分布应包含 Ⅰ 阶对位替换 + Ⅱ/Ⅲ 阶同阶调整 + 自选池变动
+  const tier1 = ig.operatorTiers.find((t) => t.tier === 1);
+  const tier2 = ig.operatorTiers.find((t) => t.tier === 2);
+  const tier3 = ig.operatorTiers.find((t) => t.tier === 3);
+  assert.equal(tier1?.replacements.length, 1);
+  assert.ok(tier2?.modifiedOps.some((op) => op.name === '锡人'));
+  assert.ok(tier3?.modifiedOps.some((op) => op.name === '极光'));
+  assert.equal(ig.additionalOperatorChanges.length, 1);
+
+  // 策略拆组：生命变动按增减幅降序（芬 +3 在 复奏 -4 之前），技能/修复独立成组
+  assert.deepEqual(
+    ig.strategyHpChanges.map((s) => s.name),
+    ['芬', '复奏', '森蚺'],
+  );
+  assert.ok(ig.strategySkillOnlyChanges.some((s) => s.name === '阿米娅'));
+  assert.ok(ig.strategySkillOnlyChanges.some((s) => s.name === '大帝'));
+  assert.equal(ig.patchNoteItems.length, 3);
+});
+
+test('词级与多行 Diff：斜杠分档整体对比、多行结构化按行对齐且保留换行', () => {
+  const tierNums = diffText(
+    '所有干员攻击力、生命上限+20%/30%/40%',
+    '所有干员攻击力、生命上限+30%/40%/50%',
+  );
+  assert.deepEqual(
+    tierNums.left.filter((s) => s.kind === 'del').map((s) => s.text),
+    ['+20%/30%/40%'],
+  );
+  assert.deepEqual(
+    tierNums.right.filter((s) => s.kind === 'add').map((s) => s.text),
+    ['+30%/40%/50%'],
+  );
+
+  const multiline = diffText(
+    '攻速增益持续 · 0 层 5秒 / 100 层 27秒\n流沙每5秒法伤(6人) · 0 层 5000 / 100 层 7500',
+    '攻速增益持续 · 0 层 5秒 / 100 层 27秒\n流沙额外真伤(6人) · 0 层 15%攻 / 100 层 35%攻',
+  );
+  const leftHtml = formatDiffSegmentsHtml(multiline.left);
+  const rightHtml = formatDiffSegmentsHtml(multiline.right);
+  assert.ok(leftHtml.includes('<br>'));
+  assert.ok(rightHtml.includes('<br>'));
+  // 第一行未变不应被包进 <del>/<ins>
+  assert.ok(leftHtml.startsWith('攻速增益持续'));
+  assert.ok(rightHtml.startsWith('攻速增益持续'));
+  assert.ok(leftHtml.includes('<del class="df-tok-del">流沙每'));
+  assert.ok(rightHtml.includes('<ins class="df-tok-add">流沙额外真伤'));
 });
