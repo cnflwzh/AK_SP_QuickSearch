@@ -113,7 +113,7 @@ export interface StrategyHpDeltaItem {
   readonly noteSummary?: string;
 }
 
-/** 5. 调度中心升本费用与栏位阶梯对比 + 新增合成线 */
+/** 5. 调度中心升本费用与栏位阶梯对比 + 合成线 + 单件装备调整 */
 export interface DispatchStepDiff {
   readonly level: number;
   readonly beforeCost: number | null;
@@ -133,7 +133,16 @@ export interface ComboRecipeDiff {
   readonly result: {name: string; iconSrc: string; tier: number};
 }
 
-/** 6. Boss 领袖血量涨跌幅与隐秘核心变化 */
+export interface EquipmentDiffChip {
+  readonly key: string;
+  readonly name: string;
+  readonly iconSrc: string;
+  readonly tier: number;
+  readonly status: 'added' | 'modified' | 'removed';
+  readonly summary: string;
+}
+
+/** 6. Boss 领袖血量涨跌 + 悬赏敌人 + 全局规则变动 */
 export interface LeaderHpDeltaBar {
   readonly key: string;
   readonly name: string;
@@ -146,6 +155,21 @@ export interface LeaderHpDeltaBar {
   readonly deltaPercent: number | null;
   readonly addedHiddenCore: boolean;
   readonly note: string;
+}
+
+export interface BountyDiffChip {
+  readonly key: string;
+  readonly name: string;
+  readonly iconSrc: string;
+  readonly status: 'added' | 'modified' | 'removed';
+  readonly fundsText: string;
+  readonly when: string;
+  readonly summary: string;
+}
+
+export interface GlobalRuleChangeTag {
+  readonly key: string;
+  readonly label: string;
 }
 
 /** 顶层赛制 / 补丁核心 KPI 指标卡 */
@@ -188,7 +212,10 @@ export interface SeasonDiffInfographic {
   readonly totalUpgradeCostBefore: number;
   readonly totalUpgradeCostAfter: number;
   readonly comboDiffs: readonly ComboRecipeDiff[];
+  readonly equipmentChanges: readonly EquipmentDiffChip[];
   readonly leaderDeltas: readonly LeaderHpDeltaBar[];
+  readonly bountyChanges: readonly BountyDiffChip[];
+  readonly ruleChanges: readonly GlobalRuleChangeTag[];
   readonly patchNoteItems: readonly PatchNoteShowcaseItem[];
   readonly reversedNotes: boolean;
   readonly unchangedModules: readonly {
@@ -338,7 +365,6 @@ function summarizeCovenantBrief(
   const tags: string[] = [];
   if (prev.need !== next.need) tags.push(`${prev.need}→${next.need}人`);
 
-  // 扫描全部曲线变化，不再局限首条 scaling[0]
   for (const nextMetric of next.scaling) {
     const prevMetric = matchScalingMetric(prev.scaling, nextMetric);
     if (!prevMetric) {
@@ -374,9 +400,10 @@ function summarizeCovenantBrief(
     tags.push(next.restrictedModeAbsent ? '受限缺席' : '解禁受限池');
   }
   if (prev.bonus !== next.bonus) {
-    const isSix =
-      /^(6名|6人)/.test(next.bonus) || /^(6名|6人)/.test(prev.bonus);
-    tags.push(isSix ? '6人强化调整' : '强化效果调整');
+    const tierPrefix =
+      next.bonus.match(/^(\d+[名人])/)?.[1] ??
+      prev.bonus.match(/^(\d+[名人])/)?.[1];
+    tags.push(tierPrefix ? `${tierPrefix}强化调整` : '强化效果调整');
   }
   if (prev.effect !== next.effect && tags.length < 2) {
     tags.push('基础效果调整');
@@ -544,6 +571,90 @@ function buildComboDiffs(
   return out;
 }
 
+function buildEquipmentChanges(
+  entries: readonly VisualDiffEntry[],
+): EquipmentDiffChip[] {
+  const out: EquipmentDiffChip[] = [];
+  for (const entry of entries) {
+    if (entry.subKind !== 'equipment' || entry.status === 'unchanged') continue;
+    const side = entry.right ?? entry.left;
+    let summary: string;
+    if (entry.status === 'added') summary = '新增装备';
+    else if (entry.status === 'removed') summary = '移出装备';
+    else {
+      const changed = new Map(
+        entry.rows.filter((r) => r.changed).map((r) => [r.key, r] as const),
+      );
+      const parts: string[] = [];
+      const priceRow = changed.get('price');
+      if (priceRow?.before && priceRow.after) {
+        parts.push(`价格 ${priceRow.before}→${priceRow.after}`);
+      }
+      const tierRow = changed.get('tier');
+      if (tierRow?.before && tierRow.after) {
+        parts.push(`${tierRow.before}→${tierRow.after}`);
+      }
+      if (changed.has('effect')) parts.push('基础效果');
+      if (changed.has('advanced')) parts.push('进阶效果');
+      if (changed.has('recipe')) parts.push('合成配方');
+      if (changed.has('covenant')) parts.push('所属盟约');
+      if (!parts.length && entry.notes.length) {
+        parts.push(entry.notes[0].summary || '机制修正');
+      }
+      summary = parts.slice(0, 2).join(' · ') || '属性调整';
+    }
+    out.push({
+      key: entry.key,
+      name: entry.name,
+      iconSrc: side?.iconSrc ?? '',
+      tier: entry.tier ?? 1,
+      status: entry.status,
+      summary,
+    });
+  }
+  return out;
+}
+
+function buildBountyChanges(
+  from: SeasonDefinition,
+  to: SeasonDefinition,
+  entries: readonly VisualDiffEntry[],
+): BountyDiffChip[] {
+  const prevMap = new Map(from.rules.bounties.map((b) => [b.name, b] as const));
+  const nextMap = new Map(to.rules.bounties.map((b) => [b.name, b] as const));
+  const out: BountyDiffChip[] = [];
+  for (const entry of entries) {
+    if (entry.subKind !== 'bounty' || entry.status === 'unchanged') continue;
+    const prev = prevMap.get(entry.name);
+    const next = nextMap.get(entry.name);
+    const ref = next ?? prev;
+    if (!ref) continue;
+    const fundsText =
+      prev && next && prev.funds !== next.funds
+        ? `+${prev.funds}→+${next.funds} 资金`
+        : `+${ref.funds} 资金`;
+    let summary: string;
+    if (entry.status === 'added') summary = '新增悬赏';
+    else if (entry.status === 'removed') summary = '移出悬赏';
+    else {
+      const changedKeys = entry.rows
+        .filter((r) => r.changed)
+        .map((r) => r.label);
+      summary = changedKeys.slice(0, 2).join(' · ') || '机制修正';
+    }
+    out.push({
+      key: entry.key,
+      name: entry.name,
+      iconSrc: `${IMG}/enemies/${ref.enemyId}.webp`,
+      status: entry.status,
+      fundsText,
+      when: ref.when,
+      summary,
+    });
+  }
+  return out;
+}
+
 function buildPatchNoteShowcase(
   comparison: SeasonVisualComparison,
 ): PatchNoteShowcaseItem[] {
@@ -585,7 +696,7 @@ function buildPatchNoteShowcase(
 
 /**
  * 从任意两个版本及其 VisualComparison 中提炼供图表直接渲染的可视化聚合数据。
- * 自动适配「跨大赛季轮换」与「季中平衡性补丁」两种形态。
+ * 自动适配「跨大赛季换代」「季中平衡补丁」「装备/Boss 专项补丁」等任意更新形态。
  */
 export function buildSeasonDiffInfographic(
   comparison: SeasonVisualComparison,
@@ -699,7 +810,7 @@ export function buildSeasonDiffInfographic(
       s.beforeHp === s.afterHp,
   );
 
-  // 5. 调度中心升本阶梯 & 合成配方
+  // 5. 调度中心升本阶梯、合成配方与单件装备调整
   const oldLevels = new Map(
     from.rules.dispatchLevels.map((step) => [step.level, step]),
   );
@@ -734,10 +845,23 @@ export function buildSeasonDiffInfographic(
       changed,
     });
   }
-  const hasDispatchChanges = dispatchSteps.some((step) => step.changed);
-  const comboDiffs = buildComboDiffs(from, to);
 
-  // 6. Boss 领袖血量与隐秘核心变化
+  const globalRuleEntry = comparison.entries.find(
+    (e) => e.subKind === 'global-rule',
+  );
+  const ruleChanges: GlobalRuleChangeTag[] = (globalRuleEntry?.rows ?? [])
+    .filter((r) => r.changed)
+    .map((r) => ({key: r.key, label: r.label}));
+
+  const hasDispatchChanges =
+    dispatchSteps.some((step) => step.changed) ||
+    ruleChanges.some(
+      (r) => r.key === 'dispatchLevels' || r.key === 'dispatchByMode',
+    );
+  const comboDiffs = buildComboDiffs(from, to);
+  const equipmentChanges = buildEquipmentChanges(comparison.entries);
+
+  // 6. Boss 领袖血量、隐秘核心与悬赏敌人变化
   const prevLdMap = new Map(from.leaders.map((l) => [l.name, l]));
   const nextLdMap = new Map(to.leaders.map((l) => [l.name, l]));
   const leaderDeltas: LeaderHpDeltaBar[] = [];
@@ -773,8 +897,9 @@ export function buildSeasonDiffInfographic(
       note: notes.join(' · ') || refLd.profile.summary,
     });
   }
+  const bountyChanges = buildBountyChanges(from, to, comparison.entries);
 
-  // 7. 顶层核心 KPI（按大赛季结构变更 vs 季中平衡性补丁自适应切换）
+  // 7. 顶层核心 KPI（大赛季结构型 / 数据驱动动态补丁型，不再写死特定模块）
   const costDelta = totalUpgradeCostAfter - totalUpgradeCostBefore;
   const opPoolDelta = to.operators.length - from.operators.length;
   const borrowDelta = to.rules.borrowLimit - from.rules.borrowLimit;
@@ -822,6 +947,157 @@ export function buildSeasonDiffInfographic(
     hasStructuralShift || comparison.totals.totalChanges === 0
       ? 'season'
       : 'patch';
+
+  const buildDynamicPatchKpis = (): MacroRuleKpi[] => {
+    const candidates: {priority: number; kpi: MacroRuleKpi}[] = [];
+
+    if (fixedOpsChanged.length > 0 || additionalOperatorChanges.length > 0) {
+      const total = fixedOpsChanged.length + additionalOperatorChanges.length;
+      const parts: string[] = [];
+      if (opRepCount > 0) parts.push(`${opRepCount} 组替换`);
+      if (fixedOpsModified > 0) parts.push(`${fixedOpsModified} 调整`);
+      if (additionalOperatorChanges.length > 0) {
+        parts.push(`${additionalOperatorChanges.length} 自选池`);
+      }
+      candidates.push({
+        priority: total * 10 + 4,
+        kpi: {
+          label: '干员卡池改动',
+          before: `${from.operators.length} 固定`,
+          after: `${fixedOpsChanged.length} 项`,
+          deltaText: parts.join(' · ') || '干员调整',
+          changed: true,
+          tone: 'up',
+        },
+      });
+    }
+
+    if (strategyHpChanges.length > 0) {
+      candidates.push({
+        priority: strategyHpChanges.length * 10 + 3,
+        kpi: {
+          label: '策略生命值调整',
+          before: `${from.strategies.length} 策略`,
+          after: `${strategyHpChanges.length} 项`,
+          deltaText:
+            hpUpCount || hpDownCount
+              ? `↑${hpUpCount} 上调 · ↓${hpDownCount} 下调`
+              : `${strategyHpChanges.length} 项增删`,
+          changed: true,
+          tone:
+            hpUpCount > hpDownCount
+              ? 'up'
+              : hpDownCount > hpUpCount
+                ? 'down'
+                : 'neutral',
+        },
+      });
+    }
+
+    if (strategySkillTouchedCount > 0) {
+      candidates.push({
+        priority: strategySkillTouchedCount * 10 + 2,
+        kpi: {
+          label: '策略机制与修复',
+          before: '技能 / 规则',
+          after: `${strategySkillTouchedCount} 项`,
+          deltaText:
+            strategySkillOnlyChanges.length > 0
+              ? `含 ${strategySkillOnlyChanges.length} 项纯技能/修复`
+              : '均伴随生命调整',
+          changed: true,
+          tone: 'up',
+        },
+      });
+    }
+
+    if (equipmentChanges.length > 0 || comboDiffs.length > 0) {
+      const addedEq = equipmentChanges.filter(
+        (e) => e.status === 'added',
+      ).length;
+      const modEq = equipmentChanges.filter(
+        (e) => e.status === 'modified',
+      ).length;
+      const delEq = equipmentChanges.filter(
+        (e) => e.status === 'removed',
+      ).length;
+      const parts: string[] = [];
+      if (addedEq) parts.push(`+${addedEq} 新`);
+      if (modEq) parts.push(`~${modEq} 改`);
+      if (delEq) parts.push(`−${delEq} 移`);
+      if (comboDiffs.length) parts.push(`${comboDiffs.length} 合成配方`);
+      candidates.push({
+        priority: (equipmentChanges.length + comboDiffs.length) * 10 + 3,
+        kpi: {
+          label: '装备与合成改动',
+          before: `${from.equipment.length} 件`,
+          after: `${equipmentChanges.length} 项`,
+          deltaText: parts.join(' · ') || '装备调整',
+          changed: true,
+          tone: 'up',
+        },
+      });
+    }
+
+    if (covenantNodes.length > 0) {
+      candidates.push({
+        priority: covenantNodes.length * 10 + 1,
+        kpi: {
+          label: '盟约效果与曲线',
+          before: `${Object.keys(from.covenants).length} 盟约`,
+          after: `${covenantNodes.length} 个`,
+          deltaText: covenantCurves.length
+            ? `含 ${covenantCurves.length} 条曲线变动`
+            : '词条与机制修正',
+          changed: true,
+          tone: 'up',
+        },
+      });
+    }
+
+    const enemyAndRuleTotal =
+      leaderDeltas.length + bountyChanges.length + ruleChanges.length;
+    if (enemyAndRuleTotal > 0) {
+      const parts: string[] = [];
+      if (leaderDeltas.length) parts.push(`${leaderDeltas.length} 领袖`);
+      if (bountyChanges.length) parts.push(`${bountyChanges.length} 悬赏`);
+      if (ruleChanges.length) parts.push(`${ruleChanges.length} 规则`);
+      candidates.push({
+        priority: enemyAndRuleTotal * 10 + 2,
+        kpi: {
+          label: 'Boss / 悬赏与规则',
+          before: '关卡环境',
+          after: `${enemyAndRuleTotal} 项`,
+          deltaText: parts.join(' · '),
+          changed: true,
+          tone: 'up',
+        },
+      });
+    }
+
+    if (comparison.patchNotes.length > 0 && candidates.length < 4) {
+      const fixCount = comparison.patchNotes.filter(
+        (n) => n.kind === 'fix',
+      ).length;
+      candidates.push({
+        priority: comparison.patchNotes.length * 8,
+        kpi: {
+          label: '机制修正与修复',
+          before: '补充日志',
+          after: `${comparison.patchNotes.length} 条`,
+          deltaText:
+            fixCount > 0 ? `含 ${fixCount} 项 Bug 修复` : '底层机制调优',
+          changed: true,
+          tone: 'up',
+        },
+      });
+    }
+
+    return candidates
+      .sort((a, b) => b.priority - a.priority)
+      .slice(0, 4)
+      .map((item) => item.kpi);
+  };
 
   const macroKpis: MacroRuleKpi[] =
     kpiMode === 'season'
@@ -873,64 +1149,9 @@ export function buildSeasonDiffInfographic(
             tone: borrowDelta > 0 ? 'up' : borrowDelta < 0 ? 'down' : 'neutral',
           },
         ]
-      : [
-          {
-            label: '固定干员改动',
-            before: `${from.operators.length} 名池`,
-            after: `${fixedOpsChanged.length} 项`,
-            deltaText:
-              opRepCount > 0
-                ? `${opRepCount} 组替换 · ${fixedOpsModified} 调整`
-                : `${fixedOpsModified} 名特质/盟约调整`,
-            changed: fixedOpsChanged.length > 0,
-            tone: fixedOpsChanged.length > 0 ? 'up' : 'neutral',
-          },
-          {
-            label: '策略生命值调整',
-            before: `${from.strategies.length} 策略`,
-            after: `${strategyHpChanges.length} 项`,
-            deltaText:
-              hpUpCount || hpDownCount
-                ? `↑${hpUpCount} 上调 · ↓${hpDownCount} 下调`
-                : '血量无变动',
-            changed: strategyHpChanges.length > 0,
-            tone:
-              hpUpCount > hpDownCount
-                ? 'up'
-                : hpDownCount > hpUpCount
-                  ? 'down'
-                  : 'neutral',
-          },
-          {
-            label: '策略机制与修复',
-            before: '技能 / 规则',
-            after: `${strategySkillTouchedCount} 项`,
-            deltaText:
-              strategySkillOnlyChanges.length > 0
-                ? `含 ${strategySkillOnlyChanges.length} 项纯技能/修复`
-                : '均伴随生命调整',
-            changed: strategySkillTouchedCount > 0,
-            tone: strategySkillTouchedCount > 0 ? 'up' : 'neutral',
-          },
-          {
-            label: '盟约与补充修正',
-            before: `${Object.keys(from.covenants).length} 盟约`,
-            after: `${covenantNodes.length} 盟约`,
-            deltaText: comparison.patchNotes.length
-              ? `另含 ${comparison.patchNotes.length} 条机制修正`
-              : covenantNodes.length
-                ? '效果/曲线调整'
-                : '无变动',
-            changed:
-              covenantNodes.length > 0 || comparison.patchNotes.length > 0,
-            tone:
-              covenantNodes.length > 0 || comparison.patchNotes.length > 0
-                ? 'up'
-                : 'neutral',
-          },
-        ];
+      : buildDynamicPatchKpis();
 
-  // 8. 自动提炼 3–4 条人话速读结论
+  // 8. 自动提炼人话速读结论
   const headlines: string[] = [];
   if (addedCovs.length || removedCovs.length) {
     const parts: string[] = [];
@@ -975,7 +1196,7 @@ export function buildSeasonDiffInfographic(
   if (
     costDelta !== 0 ||
     comboDiffs.length > 0 ||
-    byCategory.equipment.totalChanges > 0 ||
+    equipmentChanges.length > 0 ||
     strategyDeltas.length > 0
   ) {
     const econParts: string[] = [];
@@ -992,8 +1213,8 @@ export function buildSeasonDiffInfographic(
         econParts.push(`新增合成配方「${addedCombos.join('」「')}」`);
       }
     }
-    if (byCategory.equipment.totalChanges > 0) {
-      econParts.push(`装备变动 ${byCategory.equipment.totalChanges} 项`);
+    if (equipmentChanges.length > 0) {
+      econParts.push(`装备变动 ${equipmentChanges.length} 项`);
     }
     if (strategyDeltas.length > 0) {
       const stDetail: string[] = [];
@@ -1018,12 +1239,15 @@ export function buildSeasonDiffInfographic(
     const parts: string[] = [];
     if (fixCount) parts.push(`${fixCount} 项 Bug 修复`);
     if (otherCount) parts.push(`${otherCount} 项底层机制/AI 调优`);
-    headlines.push(
-      `补充修正：收录 ${parts.join('、')}，均已关联至对应盟约或策略。`,
-    );
+    headlines.push(`补充修正：收录 ${parts.join('、')}，均已关联至对应实体。`);
   }
 
-  if (leaderDeltas.length > 0 || deployDelta !== 0) {
+  if (
+    leaderDeltas.length > 0 ||
+    bountyChanges.length > 0 ||
+    ruleChanges.length > 0 ||
+    deployDelta !== 0
+  ) {
     const bossParts: string[] = [];
     if (deployDelta !== 0) {
       bossParts.push(
@@ -1042,7 +1266,20 @@ export function buildSeasonDiffInfographic(
       });
       bossParts.push(leaders.join('、'));
     }
-    headlines.push(`关底环境：${bossParts.join('；')}。`);
+    if (bountyChanges.length > 0) {
+      bossParts.push(`悬赏敌人变动 ${bountyChanges.length} 项`);
+    }
+    if (ruleChanges.length > 0 && !deployDelta) {
+      bossParts.push(
+        `赛制规则调整（${ruleChanges
+          .slice(0, 2)
+          .map((r) => r.label)
+          .join('、')}）`,
+      );
+    }
+    if (bossParts.length) {
+      headlines.push(`关卡与规则：${bossParts.join('；')}。`);
+    }
   }
 
   const unchangedModules = moduleBars
@@ -1066,7 +1303,10 @@ export function buildSeasonDiffInfographic(
     totalUpgradeCostBefore,
     totalUpgradeCostAfter,
     comboDiffs,
+    equipmentChanges,
     leaderDeltas,
+    bountyChanges,
+    ruleChanges,
     patchNoteItems: buildPatchNoteShowcase(comparison),
     reversedNotes: comparison.reversedNotes,
     unchangedModules,

@@ -709,6 +709,8 @@ export interface PatchNote {
   readonly id: string;
   readonly category: PatchNoteCategory;
   readonly kind: PatchNoteKind;
+  /** 默认 'season' 仅在停留在所属赛季的修订对比时生效；跨赛季延续的说明可标为 'global'。 */
+  readonly scope?: 'season' | 'global';
   /** 关联实体名（可多个）；缺省时作为分类级或全局修正展示。 */
   readonly entities?: readonly string[];
   /** 简短要点标签，用于图解摘要与角标。 */

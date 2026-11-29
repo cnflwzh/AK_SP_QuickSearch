@@ -106,6 +106,8 @@ export interface VisualDiffEntry {
   readonly covenants: readonly string[];
   readonly tier: number | null;
   readonly strategyCategory?: string;
+  /** 对应 SeasonFilter.id 的稳定分类标识（阵营策略统一归为 'faction'）。 */
+  readonly strategyCategoryId?: string;
   readonly strategyChangeKind?: StrategyChangeKind;
   readonly hpDelta?: {
     readonly before: number;
@@ -682,6 +684,7 @@ interface MutableEntry {
   readonly covenants: readonly string[];
   readonly tier: number | null;
   readonly strategyCategory?: string;
+  readonly strategyCategoryId?: string;
   readonly hpDelta?: VisualDiffEntry['hpDelta'];
   readonly notes: PatchNote[];
   noteOnly: boolean;
@@ -735,6 +738,25 @@ function createMutableEntry(
       : entry.before?.source.group === 'strategies'
         ? entry.before.source.item
         : undefined;
+  const refSeason = entry.after ? to : from;
+  let strategyCategoryId: string | undefined;
+  if (refStrategy) {
+    if (
+      Object.hasOwn(to.covenants, refStrategy.category) ||
+      Object.hasOwn(from.covenants, refStrategy.category)
+    ) {
+      strategyCategoryId = 'faction';
+    } else {
+      strategyCategoryId =
+        refSeason.strategyCategories.find(
+          (cat) => cat.id && cat.label === refStrategy.category,
+        )?.id ??
+        [...to.strategyCategories, ...from.strategyCategories].find(
+          (cat) => cat.id && cat.label === refStrategy.category,
+        )?.id ??
+        refStrategy.category;
+    }
+  }
   const beforeHp =
     entry.before?.source.group === 'strategies'
       ? entry.before.source.item.hp
@@ -757,6 +779,7 @@ function createMutableEntry(
     covenants,
     tier: right?.tier ?? left?.tier ?? null,
     strategyCategory: refStrategy?.category,
+    strategyCategoryId,
     hpDelta,
     notes: [],
     noteOnly: false,
@@ -774,8 +797,9 @@ function createMutableEntry(
 function attachPatchNotes(
   entries: MutableEntry[],
   notes: readonly PatchNote[],
-): void {
-  if (!notes.length) return;
+  reversedNotes: boolean,
+): readonly PatchNote[] {
+  if (!notes.length) return [];
   const findTarget = (
     category: DiffCategory,
     entityName: string,
@@ -788,13 +812,21 @@ function attachPatchNotes(
     ) ?? entries.find((e) => e.category === category && e.name === entityName);
 
   const globalRules = entries.find((e) => e.key === 'global:rules');
+  const activeNotes: PatchNote[] = [];
 
   for (const note of notes) {
     if (note.entities?.length) {
       let matched = 0;
+      let existedButRetired = 0;
       for (const entityName of note.entities) {
         const target = findTarget(note.category, entityName);
         if (!target) continue;
+        // 顺向对比中已被移出目标版本的实体（或反向对比中较新版不存在的实体）不挂载过期修正说明。
+        const activeSide = reversedNotes ? target.left : target.right;
+        if (!activeSide) {
+          existedButRetired++;
+          continue;
+        }
         matched++;
         target.notes.push(note);
         if (target.status === 'unchanged') {
@@ -802,9 +834,14 @@ function attachPatchNotes(
           target.noteOnly = true;
         }
       }
-      if (matched > 0) continue;
+      if (matched > 0) {
+        activeNotes.push(note);
+        continue;
+      }
+      if (existedButRetired > 0) continue;
     }
 
+    activeNotes.push(note);
     if (note.category === 'rules' && globalRules) {
       globalRules.notes.push(note);
       if (globalRules.status === 'unchanged') {
@@ -851,6 +888,7 @@ function attachPatchNotes(
       unchangedCount: 0,
     });
   }
+  return activeNotes;
 }
 
 function linkReplacementsAndTransfers(
@@ -917,27 +955,29 @@ function linkReplacementsAndTransfers(
     if (removed && added) registerPair(removed, added, rep.note);
   }
 
-  // 自动识别固定干员同阶恰好 1 进 1 出的对位替换（如 Ⅰ 阶 地灵 → 止颂）
-  const tiers = [...new Set([...from.rules.tiers, ...to.rules.tiers])].sort(
-    (a, b) => a - b,
-  );
-  for (const tier of tiers) {
-    const addedInTier = entries.filter(
-      (e) =>
-        e.subKind === 'operator' &&
-        e.status === 'added' &&
-        e.tier === tier &&
-        !pairedKeys.has(e.key),
+  // 自动识别仅限于同赛季修订中固定干员同阶恰好 1 进 1 出的对位替换；跨大赛季换代只认显式声明，避免误判。
+  if (from.meta.id === to.meta.id) {
+    const tiers = [...new Set([...from.rules.tiers, ...to.rules.tiers])].sort(
+      (a, b) => a - b,
     );
-    const removedInTier = entries.filter(
-      (e) =>
-        e.subKind === 'operator' &&
-        e.status === 'removed' &&
-        e.tier === tier &&
-        !pairedKeys.has(e.key),
-    );
-    if (addedInTier.length === 1 && removedInTier.length === 1) {
-      registerPair(removedInTier[0], addedInTier[0]);
+    for (const tier of tiers) {
+      const addedInTier = entries.filter(
+        (e) =>
+          e.subKind === 'operator' &&
+          e.status === 'added' &&
+          e.tier === tier &&
+          !pairedKeys.has(e.key),
+      );
+      const removedInTier = entries.filter(
+        (e) =>
+          e.subKind === 'operator' &&
+          e.status === 'removed' &&
+          e.tier === tier &&
+          !pairedKeys.has(e.key),
+      );
+      if (addedInTier.length === 1 && removedInTier.length === 1) {
+        registerPair(removedInTier[0], addedInTier[0]);
+      }
     }
   }
 
@@ -1048,13 +1088,13 @@ export function buildSeasonVisualComparison(
   to: SeasonDefinition,
   options?: BuildVisualComparisonOptions,
 ): SeasonVisualComparison {
-  const patchNotes = options?.patchNotes ?? [];
+  const rawPatchNotes = options?.patchNotes ?? [];
   const reversedNotes = Boolean(options?.reversedNotes);
   const mutable = diffSeasons(from, to, {details: true}).entries.map((entry) =>
     createMutableEntry(entry, from, to),
   );
 
-  attachPatchNotes(mutable, patchNotes);
+  const patchNotes = attachPatchNotes(mutable, rawPatchNotes, reversedNotes);
   const replacements = linkReplacementsAndTransfers(
     mutable,
     options?.replacements ?? [],
@@ -1107,6 +1147,7 @@ export function buildSeasonVisualComparison(
       covenants: item.covenants,
       tier: item.tier,
       strategyCategory: item.strategyCategory,
+      strategyCategoryId: item.strategyCategoryId,
       strategyChangeKind,
       hpDelta: item.hpDelta,
       changeTags,

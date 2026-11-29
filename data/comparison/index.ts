@@ -71,8 +71,9 @@ export function buildComparisonVersions(
 
 /**
  * 收集两个版本之间的补充修正说明（patchNotes）。
- * 顺向比较（from 早于 to）时汇总 (from, to] 内所有版本的 patchNotes；
+ * 顺向比较（from 早于 to）时汇总 (from, to] 内适用于目标赛季的 patchNotes；
  * 反向比较（from 晚于 to）时收集 (to, from] 并标注 reversed = true，便于界面提示方向。
+ * 默认 scope = 'season' 的说明仅在目标端仍属于同一赛季时纳入，防止跨大赛季对比串入上一季的过时热修。
  */
 export function collectRangePatchNotes(
   versions: readonly ComparisonVersion[],
@@ -85,12 +86,20 @@ export function collectRangePatchNotes(
     return {notes: [], reversed: false};
   }
   const reversed = fromIdx > toIdx;
+  const newerSeasonId = versions[Math.max(fromIdx, toIdx)].season.meta.id;
   const start = Math.min(fromIdx, toIdx) + 1;
   const end = Math.max(fromIdx, toIdx);
   const seen = new Set<string>();
   const notes: PatchNote[] = [];
   for (let i = start; i <= end; i++) {
+    const verSeasonId = versions[i].season.meta.id;
     for (const note of versions[i].patchNotes ?? []) {
+      if (
+        (note.scope ?? 'season') === 'season' &&
+        verSeasonId !== newerSeasonId
+      ) {
+        continue;
+      }
       if (seen.has(note.id)) continue;
       seen.add(note.id);
       notes.push(note);

@@ -362,3 +362,134 @@ test('词级与多行 Diff：斜杠分档整体对比、多行结构化按行对
   assert.ok(leftHtml.includes('<del class="df-tok-del">流沙每'));
   assert.ok(rightHtml.includes('<ins class="df-tok-add">流沙额外真伤'));
 });
+
+test('装备与悬赏/规则专项补丁：动态 KPI 自动切换至真实变动模块并产出装备与悬赏摘要', () => {
+  const base = SEASONS[0];
+  const next = {
+    ...base,
+    meta: {...base.meta, ruleVersion: 'act3autochess.V3_3 / CN 2.8.5'},
+    equipment: base.equipment.map((eq, idx) =>
+      idx === 0
+        ? {...eq, price: eq.price + 1, effect: '攻击力+20%'}
+        : idx === 1
+          ? {...eq, advanced: '防御力+45%'}
+          : eq,
+    ),
+    rules: {
+      ...base.rules,
+      bounties: base.rules.bounties.map((b, idx) =>
+        idx === 1 ? {...b, funds: b.funds + 1} : b,
+      ),
+      dispatchByMode: base.rules.dispatchByMode.map((table, i) =>
+        i === 2
+          ? table.map((row) =>
+              row.level === 3 ? {...row, upgradeCost: 4} : row,
+            )
+          : table,
+      ),
+    },
+  };
+
+  const comparison = buildSeasonVisualComparison(base, next);
+  const ig = buildSeasonDiffInfographic(comparison);
+
+  assert.equal(ig.kpiMode, 'patch');
+  // 动态 KPI 不应包含 0 变动的干员或策略，只展示真实发生变化的模块
+  assert.ok(ig.macroKpis.length >= 2);
+  assert.ok(ig.macroKpis.every((kpi) => kpi.changed));
+  assert.ok(ig.macroKpis.some((kpi) => kpi.label.includes('装备')));
+  assert.ok(ig.macroKpis.some((kpi) => kpi.label.includes('悬赏')));
+  assert.equal(ig.equipmentChanges.length, 2);
+  assert.equal(ig.bountyChanges.length, 1);
+  assert.equal(ig.hasDispatchChanges, true);
+  assert.ok(ig.ruleChanges.some((r) => r.key === 'dispatchByMode'));
+  assert.equal(ig.strategyDeltas.length, 0);
+});
+
+test('三版本链式跨季对比：不串入上季季中热修、跨季不误判自动替换、支持非6人强化与稳定分类ID', () => {
+  const s1Base = SEASONS[0];
+  const s1Mid = {
+    ...s1Base,
+    meta: {...s1Base.meta, ruleVersion: 's1.mid'},
+  };
+  const s2Base = {
+    ...s1Base,
+    meta: {
+      ...s1Base.meta,
+      id: 's2',
+      guideSubtitle: '序列Ⅱ',
+      ruleVersion: 's2.0',
+    },
+    strategyCategories: s1Base.strategyCategories.map((cat) =>
+      cat.id === 'faction' ? {...cat, label: '盟约专属'} : cat,
+    ),
+    operators: [
+      ...s1Base.operators.filter((op) => op.name !== '地灵'),
+      {
+        ...s1Base.operators[0],
+        name: 'S2新干员',
+        tier: 1,
+      },
+    ],
+    covenants: {
+      ...s1Base.covenants,
+      炎: {
+        ...s1Base.covenants['炎'],
+        bonus: '4名不同【炎】：全新四炎机制效果',
+      },
+    },
+  };
+
+  const versions = buildComparisonVersions([
+    {season: s1Base},
+    {
+      season: s1Mid,
+      patchNotes: [
+        {
+          id: 's1-hotfix',
+          category: 'covenants',
+          kind: 'fix',
+          entities: ['伊比利亚'],
+          summary: 'S1季中热修',
+          text: '仅属于 S1 的热修说明。',
+        },
+        {
+          id: 'global-rule-note',
+          category: 'rules',
+          kind: 'mechanic',
+          scope: 'global',
+          summary: '跨季通用说明',
+          text: '跨赛季延续生效的规则说明。',
+        },
+      ],
+    },
+    {season: s2Base},
+  ]);
+
+  // S1初版 -> S2初版 跨季时自动过滤 S1 季中热修，但保留 scope: 'global'
+  const crossNotes = collectRangePatchNotes(
+    versions,
+    versions[0].id,
+    versions[2].id,
+  );
+  assert.deepEqual(
+    crossNotes.notes.map((n) => n.id),
+    ['global-rule-note'],
+  );
+
+  const crossComparison = buildSeasonVisualComparison(s1Base, s2Base, {
+    patchNotes: crossNotes.notes,
+  });
+  // 跨大赛季 Ⅰ 阶 1 进 1 出不应自动误判为对位替换
+  assert.equal(crossComparison.replacements.length, 0);
+  // 策略分类仍保留稳定 ID 'faction'，即便展示标签已改名“盟约专属”
+  const yanStrategy = crossComparison.entries.find(
+    (e) => e.category === 'strategies' && e.name === '望',
+  );
+  assert.equal(yanStrategy?.strategyCategoryId, 'faction');
+
+  // 非 6 人强化（4名）动态识别摘要
+  const ig = buildSeasonDiffInfographic(crossComparison);
+  const yanNode = ig.covenantNodes.find((c) => c.name === '炎');
+  assert.ok(yanNode?.brief.includes('4名强化调整'));
+});

@@ -161,6 +161,62 @@
   border-radius: 9px;
 }
 
+/* ---------- 图解看板共享卡片、按钮与涨跌角标（供全部子面板复用） ---------- */
+.ig-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ig-more-link {
+  flex: none;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line2);
+  background: var(--surface);
+  color: var(--teal);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ig-more-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ig-delta-chip {
+  font-style: normal;
+  font-family: var(--fn);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 0 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.ig-delta-chip.up {
+  background: var(--df-add-bg-strong);
+  color: var(--df-add-ink);
+}
+.ig-delta-chip.down {
+  background: var(--df-del-bg-strong);
+  color: var(--df-del-ink);
+}
+
+@media (max-height: 600px) {
+  .ig-card {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+}
+
 /* ---------- Git 分支/版本对比面板 ---------- */
 .df-rev-card {
   background: var(--surface);

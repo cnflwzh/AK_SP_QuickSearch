@@ -409,9 +409,9 @@ const strategyCategoryOptions = computed<readonly SelectOption<string>[]>(
       {value: '', label: '全部策略分类'},
     ];
     for (const item of raw) {
-      if (!item.id || seen.has(item.label)) continue;
-      seen.add(item.label);
-      options.push({value: item.label, label: item.label});
+      if (!item.id || seen.has(item.id)) continue;
+      seen.add(item.id);
+      options.push({value: item.id, label: item.label});
     }
     return options;
   },
@@ -453,12 +453,10 @@ function matchesQuery(
 function matchesStrategyFilters(entry: VisualDiffEntry): boolean {
   if (!showStrategySelects.value) return true;
   if (strategyCatFilter.value) {
-    const isFaction =
-      entry.strategyCategory &&
-      Object.hasOwn(comparison.value.mergedCovenants, entry.strategyCategory);
-    if (strategyCatFilter.value === '阵营') {
-      if (!isFaction) return false;
-    } else if (entry.strategyCategory !== strategyCatFilter.value) {
+    if (
+      entry.strategyCategoryId !== strategyCatFilter.value &&
+      entry.strategyCategory !== strategyCatFilter.value
+    ) {
       return false;
     }
   }
