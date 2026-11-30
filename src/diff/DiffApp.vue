@@ -268,7 +268,7 @@ const categoryTabs = computed<readonly SubTabItem<DiffTab>[]>(() => {
     {id: 'strategies', label: '策略', count: countOf(byCategory.strategies)},
     {id: 'equipment', label: '装备', count: countOf(byCategory.equipment)},
     {id: 'operators', label: '干员', count: countOf(byCategory.operators)},
-    {id: 'rules', label: '敌人与规则', count: countOf(byCategory.rules)},
+    {id: 'rules', label: '敌人规则', count: countOf(byCategory.rules)},
   ];
 });
 
@@ -620,9 +620,7 @@ watch(
     }
     const latest = DIFF_LATEST_PATHS.includes(location.pathname);
     const keepLatest =
-      latest &&
-      fromId.value === defaultFrom.id &&
-      toId.value === defaultTo.id;
+      latest && fromId.value === defaultFrom.id && toId.value === defaultTo.id;
     const params = new URLSearchParams();
     if (!keepLatest) {
       params.set('from', fromId.value);
@@ -741,7 +739,7 @@ onUnmounted(() => {
           <div class="df-rev-label-row">
             <span class="df-git-ref">
               <i class="df-git-sign" aria-hidden="true">−</i>
-              BASE · 更新前（原来）
+              BASE · 更新前
             </span>
             <span class="df-rev-ver">
               {{ fromVersion.season.meta.ruleVersion }}
@@ -760,7 +758,8 @@ onUnmounted(() => {
             title="互换左右对比版本"
             aria-label="互换基准版本与目标版本"
             @click="swapSeasons">
-            ⇄
+            <span aria-hidden="true">⇄</span>
+            <span class="df-swap-label">互换方向</span>
           </button>
         </div>
 
@@ -768,7 +767,7 @@ onUnmounted(() => {
           <div class="df-rev-label-row">
             <span class="df-git-ref">
               <i class="df-git-sign" aria-hidden="true">+</i>
-              HEAD · 更新后（目标）
+              HEAD · 更新后
             </span>
             <span class="df-rev-ver">
               {{ toVersion.season.meta.ruleVersion }}
@@ -966,6 +965,26 @@ onUnmounted(() => {
         </div>
       </div>
 
+      <div
+        v-else-if="
+          viewMode === 'unified' &&
+          filteredEntries.length > 0 &&
+          hasVersionPair &&
+          fromId !== toId
+        "
+        class="df-uni-banner"
+        aria-hidden="true">
+        <span class="df-uni-legend is-del">
+          <i class="df-uni-sign">−</i>
+          <span>{{ fromShortLabel }}</span>
+        </span>
+        <span class="df-uni-legend-arr">→</span>
+        <span class="df-uni-legend is-add">
+          <i class="df-uni-sign">+</i>
+          <span>{{ toShortLabel }}</span>
+        </span>
+      </div>
+
       <EmptyState
         v-if="filteredEntries.length === 0"
         card
@@ -1014,6 +1033,7 @@ onUnmounted(() => {
             :view-mode="viewMode"
             :covenants="comparison.mergedCovenants"
             :reversed-notes="comparison.reversedNotes"
+            show-subkind
             @inspect-entity="handleInspectEntity" />
         </section>
       </div>
@@ -1030,6 +1050,7 @@ onUnmounted(() => {
         :view-mode="viewMode"
         :covenants="comparison.mergedCovenants"
         :reversed-notes="comparison.reversedNotes"
+        :show-subkind="activeTab === 'rules'"
         @inspect-entity="handleInspectEntity" />
     </div>
   </main>

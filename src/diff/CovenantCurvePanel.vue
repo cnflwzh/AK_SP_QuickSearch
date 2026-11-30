@@ -326,6 +326,7 @@ const curveMilestoneNotes = computed<readonly string[]>(() => {
 @container diff-view (max-width: 460px) {
   .ig-curve-head {
     flex-wrap: wrap;
+    justify-content: space-between;
   }
   .ig-curve-select {
     flex-basis: 100%;

@@ -18,6 +18,7 @@ const props = defineProps<{
   viewMode: 'split' | 'unified';
   covenants: Readonly<Record<string, Covenant>>;
   reversedNotes?: boolean;
+  showSubkind?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -172,6 +173,7 @@ onBeforeUnmount(() => {
           :view-mode="viewMode"
           :covenants="covenants"
           :reversed-notes="reversedNotes"
+          :show-subkind="showSubkind"
           :expanded-context="expanded.has(entry.key)"
           @update:expanded-context="setExpanded(entry.key, $event)"
           @inspect-entity="

@@ -81,9 +81,9 @@
   position: sticky;
   top: 0;
   z-index: 30;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--bg) 96%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
 }
 @media (display-mode: standalone) {
@@ -110,8 +110,8 @@
   margin: 0;
   font-family: var(--fd);
   font-weight: 400;
-  font-size: clamp(22px, 3.6vw, 30px);
-  line-height: 1.05;
+  font-size: clamp(19px, 4.4vw, 29px);
+  line-height: 1.08;
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
@@ -121,6 +121,7 @@
   align-items: center;
   gap: 6px;
   flex-wrap: nowrap;
+  flex: none;
 }
 
 .df-peer-link {
@@ -130,7 +131,7 @@
   min-height: 34px;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--teal) 48%, var(--line2));
+  border: 1px solid color-mix(in srgb, var(--teal) 36%, var(--line2));
   background: var(--surface);
   color: var(--teal);
   font-size: 12.5px;
@@ -258,18 +259,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .df-git-ref {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  flex: none;
   font-family: var(--fn);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 
 .df-rev-box.is-base .df-git-ref {
@@ -306,6 +310,7 @@
   font-family: var(--fn);
   font-size: 11.5px;
   color: var(--ink3);
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -332,9 +337,18 @@
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.df-swap-label {
+  display: none;
+  font-family: var(--fb);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .df-swap-btn:hover {
@@ -510,33 +524,142 @@ body[data-page='diff'] :is(.df-toolbar-view button, .subtabs.is-l3 .subtabs-btn,
 }
 
 @container diff-view (max-width: 520px) {
-  .df-toolbar { flex-wrap: wrap; }
+  .df-rev-card {
+    padding: 10px;
+    gap: 8px;
+  }
+  .df-rev-box {
+    padding: 7px 9px;
+    gap: 5px;
+  }
   .df-rev-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
   .df-swap-col {
     flex-direction: row;
+    gap: 8px;
+  }
+  .df-swap-col::before,
+  .df-swap-col::after {
+    content: '';
+    flex: 1 1 0;
+    height: 1px;
+    background: var(--line);
+  }
+  .df-swap-btn {
+    min-height: 34px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    font-size: 14px;
+  }
+  .df-swap-label {
+    display: inline;
+  }
+  .df-rev-foot {
+    gap: 6px 10px;
+    padding-top: 7px;
+  }
+  .df-diffstat {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .df-toolbar {
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .df-toolbar-search {
     flex: 1 1 100%;
   }
+  .df-toolbar-select {
+    flex: 1 1 108px;
+    min-width: 0;
+    max-width: none;
+  }
+  .df-toolbar-view {
+    margin-left: auto;
+  }
+  .ig-card {
+    padding: 12px;
+    gap: 10px;
+  }
 }
 
-/* ---------- 左右双栏吸顶列头 ---------- */
+/* ---------- 左右双栏 / 上下合并吸顶图例列头 ---------- */
 .df-col-banner {
   position: sticky;
   top: 47px;
   z-index: 18;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin-bottom: 10px;
   border: 1px solid var(--line2);
   border-radius: 8px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 2px 10px -6px rgba(0, 0, 0, 0.18);
+  background: var(--surface);
+  box-shadow: 0 4px 12px -6px rgba(18, 34, 32, 0.22);
+}
+
+.df-uni-banner {
+  position: sticky;
+  top: 47px;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 5px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px -6px rgba(18, 34, 32, 0.2);
+  min-width: 0;
+}
+
+.df-uni-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 0;
+}
+.df-uni-legend span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.df-uni-sign {
+  font-style: normal;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  flex: none;
+}
+.df-uni-legend.is-del {
+  color: var(--df-del-ink);
+}
+.df-uni-legend.is-del .df-uni-sign {
+  background: var(--df-del-bg-strong);
+  color: var(--df-del-ink);
+}
+.df-uni-legend.is-add {
+  color: var(--df-add-ink);
+}
+.df-uni-legend.is-add .df-uni-sign {
+  background: var(--df-add-bg-strong);
+  color: var(--df-add-ink);
+}
+.df-uni-legend-arr {
+  color: var(--ink3);
+  font-size: 12px;
+  flex: none;
 }
 
 .df-col-side {
@@ -586,7 +709,7 @@ body[data-page='diff'] :is(.df-toolbar-view button, .subtabs.is-l3 .subtabs-btn,
 
 .df-list {
   display: grid;
-  gap: 10px;
+  gap: 11px;
 }
 
 /* ---------- 富文本高亮词条（供 DiffCard 内部 v-html 共用） ---------- */
@@ -602,30 +725,65 @@ body[data-page='diff'] :is(.df-toolbar-view button, .subtabs.is-l3 .subtabs-btn,
   color: var(--ink);
   border-bottom: 2px solid var(--c, var(--teal));
   padding-inline: 1px;
+  margin-inline: 1px;
 }
 
 del.df-tok-del {
   text-decoration: line-through;
   text-decoration-thickness: 1.5px;
-  text-decoration-color: color-mix(in srgb, var(--df-del-ink) 72%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--df-del-ink) 75%, transparent);
   background: var(--df-del-bg-strong);
   color: var(--ink);
   border-radius: 3px;
-  padding: 0 2px;
+  padding: 0 3px;
 }
 
 ins.df-tok-add {
   text-decoration: none;
+  font-weight: 600;
   background: var(--df-add-bg-strong);
   color: var(--ink);
   border-radius: 3px;
-  padding: 0 2px;
+  padding: 0 3px;
   border-bottom: 1.5px solid var(--df-add-ink);
 }
 
 /* ---------- 大字号适配 ---------- */
 :root[data-font="large"] .df-col-side {
   font-size: 14px;
+}
+
+/* ---------- 窄屏手机紧凑优化 ---------- */
+@media (max-width: 480px) {
+  .df-top-inner,
+  .df-main {
+    padding-inline: max(12px, env(safe-area-inset-left));
+  }
+  .df-top-inner {
+    gap: 6px;
+    min-height: 44px;
+    padding-block: 5px;
+  }
+  .df-main {
+    padding-block: 10px 36px;
+    gap: 10px;
+  }
+  .df-peer-nav {
+    gap: 4px;
+  }
+  .df-peer-link {
+    padding: 3px 8px;
+    font-size: 12px;
+    gap: 2px;
+  }
+  body[data-page='diff'] .df-peer-nav .copy-btn.is-compact {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+  .df-col-banner,
+  .df-uni-banner {
+    top: 45px;
+  }
 }
 
 /* ---------- 安卓横屏小窗（max-height: 600px）紧凑优化 ---------- */
@@ -663,8 +821,10 @@ ins.df-tok-add {
     padding-top: 6px;
     gap: 6px;
   }
-  .df-col-banner {
-    top: 39px;
+  .df-col-banner,
+  .df-uni-banner {
+    position: static;
+    margin-bottom: 8px;
   }
   .df-col-side {
     padding: 4px 8px;

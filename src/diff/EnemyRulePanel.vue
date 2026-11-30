@@ -317,6 +317,20 @@ const totalCount = computed(
   background: var(--red);
 }
 
+@container diff-view (max-width: 480px) {
+  .er-diverge-wrap {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 5px 8px;
+  }
+  .er-diverge-track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+  .er-div-num:last-child {
+    text-align: right;
+  }
+}
+
 .er-sub-block {
   display: grid;
   gap: 6px;

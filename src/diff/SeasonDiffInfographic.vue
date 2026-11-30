@@ -496,11 +496,6 @@ const showEnemyRuleSection = computed(
   grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   gap: 8px;
 }
-@container diff-view (max-width: 520px) {
-  .ig-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 
 .ig-kpi {
   padding: 9px 11px;
@@ -853,6 +848,63 @@ const showEnemyRuleSection = computed(
   background: color-mix(in srgb, var(--accent) 6%, var(--surface));
   font-size: 13.5px;
   color: var(--ink);
+}
+
+/* 单栏与窄屏移动端适配（置于基础规则之后以保持层叠优先级） */
+@container diff-view (max-width: 820px) {
+  .ig-cov-matrix {
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+}
+
+@container diff-view (max-width: 520px) {
+  .ig-hero-head {
+    align-items: stretch;
+  }
+  .ig-hero-head .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .ig-headlines {
+    padding: 9px 10px 9px 22px;
+    font-size: 12.5px;
+    gap: 4px;
+  }
+  .ig-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .ig-kpi {
+    padding: 8px 9px;
+  }
+  .ig-kpi-new {
+    font-size: 18px;
+  }
+  .ig-mod-row {
+    min-height: 44px;
+    padding: 7px 9px;
+  }
+  .ig-mod-top {
+    gap: 4px 6px;
+    font-size: 12.5px;
+  }
+  .ig-mod-counts {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .ig-mod-pct {
+    font-size: 11.5px;
+  }
+  .ig-foot-cta {
+    padding: 11px 12px;
+    font-size: 13px;
+  }
+  .ig-foot-cta .btn {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 /* 矮窗紧凑适配 */

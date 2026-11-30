@@ -60,8 +60,12 @@ const visibleItems = computed(() =>
       variant="bar"
       :level="3" />
 
-    <div :class="['pn-list', {'is-grid': layout === 'grid'}]">
-      <div v-for="item in visibleItems" :key="item.id" class="pn-item">
+    <div
+      :class="['pn-list', {'is-grid': layout === 'grid', 'is-open': expanded}]">
+      <div
+        v-for="item in visibleItems"
+        :key="item.id"
+        :class="['pn-item', NOTE_KIND_META[item.kind].cls]">
         <div class="pn-head">
           <span :class="['pn-kind', NOTE_KIND_META[item.kind].cls]">
             {{ NOTE_KIND_META[item.kind].label }}
@@ -115,6 +119,17 @@ const visibleItems = computed(() =>
   max-height: none;
   overflow-y: visible;
 }
+.pn-list.is-open {
+  max-height: none;
+  overflow-y: visible;
+}
+@container diff-view (max-width: 820px) {
+  .pn-list {
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+}
 
 .pn-item {
   display: grid;
@@ -122,7 +137,17 @@ const visibleItems = computed(() =>
   padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
+  border-left-width: 3px;
   background: var(--surface2);
+}
+.pn-item.is-fix {
+  border-left-color: var(--teal);
+}
+.pn-item.is-tuning {
+  border-left-color: var(--accent);
+}
+.pn-item.is-mechanic {
+  border-left-color: var(--green);
 }
 .pn-head {
   display: flex;

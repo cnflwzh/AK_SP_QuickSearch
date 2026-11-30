@@ -173,7 +173,7 @@ const tierRows = computed(() =>
             <div
               class="op-vbar is-old"
               :style="{
-                height: `${(t.beforeCount / maxTierCount) * 72}px`,
+                height: `calc(${t.beforeCount / maxTierCount} * var(--bar-max, 70px))`,
               }"></div>
             <small>原</small>
           </div>
@@ -182,7 +182,7 @@ const tierRows = computed(() =>
             <div
               class="op-vbar is-new"
               :style="{
-                height: `${(t.afterCount / maxTierCount) * 72}px`,
+                height: `calc(${t.afterCount / maxTierCount} * var(--bar-max, 70px))`,
               }"></div>
             <small>新</small>
           </div>
@@ -321,6 +321,7 @@ const tierRows = computed(() =>
 @container diff-view (max-width: 460px) {
   .op-tier-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
   }
 }
 
@@ -328,6 +329,7 @@ const tierRows = computed(() =>
   padding: 9px 8px;
   border-radius: 8px;
   border: 1px solid var(--line);
+  border-top: 2.5px solid var(--tc, var(--line2));
   background: var(--surface2);
   display: flex;
   flex-direction: column;
@@ -359,12 +361,13 @@ const tierRows = computed(() =>
 }
 
 .op-bars-pair {
+  --bar-max: 68px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   gap: 12px;
-  height: 106px;
-  padding-top: 12px;
+  min-height: 110px;
+  padding: 6px 0 4px;
   border-bottom: 1px solid var(--line);
 }
 .op-vbar-wrap {
@@ -540,9 +543,27 @@ const tierRows = computed(() =>
   background: var(--df-del-bg);
 }
 
+@container diff-view (max-width: 460px) {
+  .op-tier-col {
+    padding: 7px 6px;
+    gap: 6px;
+  }
+  .op-bars-pair {
+    --bar-max: 48px;
+    min-height: 88px;
+    padding: 4px 0 3px;
+    gap: 10px;
+  }
+  .op-chip {
+    gap: 4px;
+    padding: 2px 5px 2px 3px;
+  }
+}
+
 @media (max-height: 600px) {
   .op-bars-pair {
-    height: 84px;
+    --bar-max: 46px;
+    min-height: 84px;
   }
 }
 </style>

@@ -519,3 +519,28 @@ test('三版本链式跨季对比：不串入上季季中热修、跨季不误�
   const yanNode = ig.covenantNodes.find((c) => c.name === '炎');
   assert.ok(yanNode?.brief.includes('4名强化调整'));
 });
+
+test('同季多修订自动派生紧凑 shortLabel，并在主版本号冲突时回退到次级版本标识', () => {
+  const base = SEASONS[0];
+  const s1Hotfix = {
+    ...base,
+    meta: {...base.meta, ruleVersion: 'act3autochess.V3_1 / CN 2.7.99'},
+  };
+  const s1Next = {
+    ...base,
+    meta: {...base.meta, ruleVersion: 'act3autochess.V3_2 / CN 2.8.0'},
+  };
+
+  // 不同主版本号：提取紧凑 V3.1 / V3.2
+  const distinct = buildComparisonVersions([{season: base}, {season: s1Next}]);
+  assert.equal(distinct[0].shortLabel, 'S1 · V3.1');
+  assert.equal(distinct[1].shortLabel, 'S1 · V3.2');
+
+  // 相同 V3_1 但不同客户端版本：自动切换至 CN 2.7.91 / CN 2.7.99 防重名
+  const colliding = buildComparisonVersions([
+    {season: base},
+    {season: s1Hotfix},
+  ]);
+  assert.equal(colliding[0].shortLabel, 'S1 · CN 2.7.91');
+  assert.equal(colliding[1].shortLabel, 'S1 · CN 2.7.99');
+});

@@ -38,9 +38,29 @@ export interface RangeReplacementsResult {
   readonly reversed: boolean;
 }
 
+function compactRuleVersion(ruleVersion: string, preferAlt = false): string {
+  const trimmed = ruleVersion.trim();
+  if (trimmed.length <= 14) return trimmed;
+  const cnMatch = trimmed.match(/\bCN\s*([\d.]+)\b/i);
+  const vMatch = trimmed.match(/\bV(\d+(?:[._]\d+)*)\b/i);
+  if (preferAlt && cnMatch) return `CN ${cnMatch[1]}`;
+  if (vMatch) return `V${vMatch[1].replace(/_/g, '.')}`;
+  if (cnMatch) return `CN ${cnMatch[1]}`;
+  const parts = trimmed
+    .split('/')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length > 1) {
+    const shortest = parts.reduce((a, b) => (a.length <= b.length ? a : b));
+    if (shortest.length <= 16) return shortest;
+  }
+  return `${trimmed.slice(0, 14)}…`;
+}
+
 /**
  * 组装比较页版本目录。
- * 当同一赛季存在多个修订快照（季中更新）且未手工提供区分标签时，自动附加 ruleVersion 区分重名。
+ * 当同一赛季存在多个修订快照（季中更新）且未手工提供区分标签时，自动附加 ruleVersion 区分重名，
+ * 同时派生紧凑 shortLabel，避免超长版本串在窄屏对比列头与标题中溢出。
  */
 export function buildComparisonVersions(
   inputs: readonly (SeasonDefinition | ComparisonVersionInput)[],
@@ -49,23 +69,41 @@ export function buildComparisonVersions(
     'season' in item ? item : {season: item},
   );
   const seasonCounts = new Map<string, number>();
+  const compactCounts = new Map<string, number>();
   for (const {season} of normalized) {
     seasonCounts.set(
       season.meta.id,
       (seasonCounts.get(season.meta.id) ?? 0) + 1,
     );
+    const key = `${season.meta.id}:${compactRuleVersion(season.meta.ruleVersion)}`;
+    compactCounts.set(key, (compactCounts.get(key) ?? 0) + 1);
   }
   return normalized.map((entry) => {
     const {season} = entry;
-    const baseLabel = `${season.meta.id.toUpperCase()} · ${season.meta.guideSubtitle}`;
+    const prefix = season.meta.id.toUpperCase();
+    const baseLabel = `${prefix} · ${season.meta.guideSubtitle}`;
     const hasSiblingRevisions = (seasonCounts.get(season.meta.id) ?? 0) > 1;
     const defaultLabel = hasSiblingRevisions
       ? `${baseLabel}（${season.meta.ruleVersion}）`
       : baseLabel;
+    const primaryToken = compactRuleVersion(season.meta.ruleVersion);
+    const hasCompactCollision =
+      (compactCounts.get(`${season.meta.id}:${primaryToken}`) ?? 0) > 1;
+    const shortToken = hasCompactCollision
+      ? compactRuleVersion(season.meta.ruleVersion, true)
+      : primaryToken;
+    const defaultShortLabel = hasSiblingRevisions
+      ? `${prefix} · ${shortToken}`
+      : baseLabel;
+    const resolvedShortLabel =
+      entry.shortLabel ??
+      (entry.label && entry.label.length <= 16
+        ? entry.label
+        : defaultShortLabel);
     return {
       id: entry.id ?? `${season.meta.id}@${season.meta.ruleVersion}`,
       label: entry.label ?? defaultLabel,
-      shortLabel: entry.shortLabel,
+      shortLabel: resolvedShortLabel,
       preview: entry.preview,
       season,
       patchNotes: entry.patchNotes,
