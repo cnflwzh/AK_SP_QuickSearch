@@ -11,6 +11,11 @@ export const PAGE_PATHS = {
   se: '/settings',
 } as const;
 export const BOX_PATH = '/box';
+export const DIFF_LATEST_PATH = '/diff/latest';
+export const DIFF_LATEST_PATHS: readonly string[] = [
+  DIFF_LATEST_PATH,
+  `${DIFF_LATEST_PATH}/`,
+];
 export const BUILD_DETAIL_PATH = `${PAGE_PATHS.bd}/:id`;
 export const BUILD_EDIT_PATH = `${BUILD_DETAIL_PATH}/edit`;
 export const COVENANT_DETAIL_PATH = `${PAGE_PATHS.cv}/:id`;

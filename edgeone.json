@@ -20,6 +20,14 @@
       "destination": "/diff.html"
     },
     {
+      "source": "/diff/latest",
+      "destination": "/diff.html"
+    },
+    {
+      "source": "/diff/latest/",
+      "destination": "/diff.html"
+    },
+    {
       "source": "/index",
       "destination": "/index.html"
     },
@@ -313,6 +321,24 @@
     },
     {
       "source": "/box",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/diff/latest",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/diff/latest/",
       "headers": [
         {
           "key": "Cache-Control",

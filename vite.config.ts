@@ -1,16 +1,26 @@
 import { execFileSync } from 'node:child_process';
 import { realpathSync, existsSync, lstatSync, copyFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Connect } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { generateServiceWorker } from './scripts/build-sw.mjs';
 import { writeRouteEntries } from './scripts/build-route-entries.ts';
 import {publishStyles} from './scripts/build-styles.ts';
 import {checkHostingRules} from './scripts/sync-hosting.mjs';
+import {DIFF_LATEST_PATHS} from './src/router/paths.ts';
 
 const root = import.meta.dirname;
 const dist = resolve(root, 'dist');
 const edgeManifestName = 'manifest-edge.webmanifest';
+
+const serveLatestComparison: Connect.NextHandleFunction = (request, _response, next) => {
+  const url = request.url ?? '';
+  const [path = ''] = url.split('?', 1);
+  if (DIFF_LATEST_PATHS.includes(path)) {
+    request.url = '/diff.html' + url.slice(path.length);
+  }
+  next();
+};
 
 /** 桌面 Edge 使用系统标题栏。清单与原件同目录，保留已有安装的应用 ID、启动地址和图标。 */
 function edgeManifest(): string {
@@ -30,6 +40,14 @@ if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(commit)) throw new Error('Cannot de
 export default defineConfig({
   base: '/',
   plugins: [vue({ template: { compilerOptions: { whitespace: 'preserve' } } }), {
+    name: 'latest-comparison-route',
+    configureServer(server) {
+      server.middlewares.use(serveLatestComparison);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(serveLatestComparison);
+    },
+  }, {
     name: 'edge-pwa-native-titlebar',
     configureServer(server) {
       server.middlewares.use('/' + edgeManifestName, (_req, res) => {

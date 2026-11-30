@@ -7,7 +7,7 @@ import {
   MIXED_BUILD_IDS,
 } from '../data/index.ts';
 import {buildId} from '../src/router/entities.ts';
-import {BOX_PATH, PAGE_PATHS} from '../src/router/paths.ts';
+import {BOX_PATH, DIFF_LATEST_PATH, PAGE_PATHS} from '../src/router/paths.ts';
 
 /** Emit clean-URL and directory entries in the completed build for hosts without history rewrites. */
 export function writeRouteEntries(directory: string): void {
@@ -23,11 +23,13 @@ export function writeRouteEntries(directory: string): void {
     paths.add(`${PAGE_PATHS.bd}/${id}`);
     paths.add(`${PAGE_PATHS.bd}/${id}/edit`);
   }
-  const shell = join(directory, 'index.html');
-  for (const path of paths) {
+  const entries = new Map([...paths].map((path) => [path, 'index.html']));
+  entries.set(DIFF_LATEST_PATH, 'diff.html');
+  for (const [path, shell] of entries) {
     const entry = join(directory, path.slice(1));
+    const source = join(directory, shell);
     mkdirSync(entry, {recursive: true});
-    copyFileSync(shell, join(entry, 'index.html'));
-    copyFileSync(shell, `${entry}.html`);
+    copyFileSync(source, join(entry, 'index.html'));
+    copyFileSync(source, `${entry}.html`);
   }
 }

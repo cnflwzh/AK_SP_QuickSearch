@@ -22,6 +22,7 @@ const APP_SHELL = new URL('index.html', self.registration.scope).href;
 const GUIDE_SHELL = new URL('guide.html', self.registration.scope).href;
 const DIFF_SHELL = new URL('diff.html', self.registration.scope).href;
 const appPaths = /*APP_PATHS*/[];
+const diffLatestPaths = /*DIFF_LATEST_PATHS*/[];
 const appRoute = new RegExp('^(?:' + appPaths.map(path => path.replace(':id', '[^/]+')).join('|') + ')/?$');
 const isAppPath = path => path === '/' || path === '/index.html' || appRoute.test(path);
 const isGuidePath = path => /^\/guide(?:\.html)?\/?$/.test(path);
@@ -30,7 +31,7 @@ const isGuidePath = path => /^\/guide(?:\.html)?\/?$/.test(path);
 function navigationShell(url) {
   if (isAppPath(url.pathname)) return APP_SHELL;
   if (isGuidePath(url.pathname)) return GUIDE_SHELL;
-  if (/^\/diff(?:\.html)?\/?$/.test(url.pathname)) return DIFF_SHELL;
+  if (/^\/diff(?:\.html)?\/?$/.test(url.pathname) || diffLatestPaths.includes(url.pathname)) return DIFF_SHELL;
   return null;
 }
 

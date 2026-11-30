@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {APP_PATHS} from '../src/router/paths.ts';
+import {APP_PATHS, DIFF_LATEST_PATHS} from '../src/router/paths.ts';
 
 const root = resolve(import.meta.dirname, '..');
 function filesUnder(directory, prefix = '') {
@@ -25,7 +25,7 @@ export function generateServiceWorker(directory) {
   const images = files.filter(name => name.startsWith('assets/img/'));
   const fonts = files.filter(name => name.startsWith('assets/fonts/') && name.endsWith('.woff2'));
   const template = readFileSync(resolve(root, 'scripts/sw.template.js'), 'utf8');
-  const digest = createHash('sha1').update(template).update(JSON.stringify([APP_PATHS, fonts]));
+  const digest = createHash('sha1').update(template).update(JSON.stringify([APP_PATHS, DIFF_LATEST_PATHS, fonts]));
   const imageDigest = createHash('sha1');
   for (const name of core)
     digest.update(name).update(readFileSync(resolve(directory, name)));
@@ -38,6 +38,7 @@ export function generateServiceWorker(directory) {
   const output = template.replace('__VERSION__', version)
     .replace('__IMAGE_VERSION__', imageDigest.digest('hex').slice(0, 10))
     .replace('/*APP_PATHS*/[]', JSON.stringify(APP_PATHS))
+    .replace('/*DIFF_LATEST_PATHS*/[]', JSON.stringify(DIFF_LATEST_PATHS))
     .replace('/*FONT_PATHS*/[]', JSON.stringify(fonts))
     .replace('__CORE__', JSON.stringify(['./', ...core], null, 2))
     .replace('__IMAGES__', JSON.stringify(images, null, 2));

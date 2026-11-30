@@ -39,6 +39,10 @@
   Cache-Control: no-cache
 /box
   Cache-Control: no-cache
+/diff/latest
+  Cache-Control: no-cache
+/diff/latest/
+  Cache-Control: no-cache
 /guide
   Cache-Control: no-cache
 /diff

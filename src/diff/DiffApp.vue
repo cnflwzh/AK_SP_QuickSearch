@@ -25,6 +25,7 @@ import {useComponentErrorDiagnostics} from '../lib/runtime/diagnosticErrors.ts';
 import {prefersReducedMotion} from '../lib/ui/dom.ts';
 import {normalize} from '../lib/ui/match.ts';
 import {matchesComparisonName} from './search.ts';
+import {DIFF_LATEST_PATHS} from '../router/paths.ts';
 import SkipLink from '../lib/ui/SkipLink.vue';
 import PwaInstallNotice from '../lib/ui/PwaInstallNotice.vue';
 import ViewportSizeBadge from '../lib/ui/ViewportSizeBadge.vue';
@@ -83,7 +84,10 @@ const versions = new Map(
   COMPARISON_VERSIONS.map((version) => [version.id, version]),
 );
 const seasonAliases = new Map(
-  COMPARISON_VERSIONS.map((version) => [version.season.meta.id, version.id]),
+  COMPARISON_VERSIONS.filter((version) => !version.preview).map((version) => [
+    version.season.meta.id,
+    version.id,
+  ]),
 );
 const hasVersionPair = COMPARISON_VERSIONS.length > 1;
 const defaultStatus: StatusFilter = hasVersionPair ? 'changed' : 'all';
@@ -104,8 +108,9 @@ function resolveVersionId(value: string | null) {
 
 function parseInitialUrlState() {
   const params = new URLSearchParams(location.search);
-  const rawFrom = params.get('from');
-  const rawTo = params.get('to');
+  const latest = DIFF_LATEST_PATHS.includes(location.pathname);
+  const rawFrom = latest ? null : params.get('from');
+  const rawTo = latest ? null : params.get('to');
   const fromId = resolveVersionId(rawFrom);
   const toId = resolveVersionId(rawTo);
   const query = (params.get('q') ?? '').trim().slice(0, 80);
@@ -588,6 +593,7 @@ watch(
 function buildShareUrl(): string {
   if (typeof location === 'undefined') return '';
   const url = new URL(location.href);
+  if (DIFF_LATEST_PATHS.includes(url.pathname)) url.pathname = '/diff.html';
   url.searchParams.set('from', fromId.value);
   url.searchParams.set('to', toId.value);
   return url.href;
@@ -612,7 +618,16 @@ watch(
     if (typeof history === 'undefined' || typeof location === 'undefined') {
       return;
     }
-    const params = new URLSearchParams({from: fromId.value, to: toId.value});
+    const latest = DIFF_LATEST_PATHS.includes(location.pathname);
+    const keepLatest =
+      latest &&
+      fromId.value === defaultFrom.id &&
+      toId.value === defaultTo.id;
+    const params = new URLSearchParams();
+    if (!keepLatest) {
+      params.set('from', fromId.value);
+      params.set('to', toId.value);
+    }
     if (activeTab.value !== 'infographic') {
       params.set('cat', activeTab.value);
       if (statusFilter.value !== defaultStatus) {
@@ -636,8 +651,9 @@ watch(
       }
     }
     const nextSearch = params.toString();
+    const pathname = latest && !keepLatest ? '/diff.html' : location.pathname;
     const targetUrl =
-      location.pathname + (nextSearch ? `?${nextSearch}` : '') + location.hash;
+      pathname + (nextSearch ? `?${nextSearch}` : '') + location.hash;
     if (targetUrl !== location.pathname + location.search + location.hash) {
       history.replaceState(null, '', targetUrl);
     }

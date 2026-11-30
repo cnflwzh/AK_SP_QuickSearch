@@ -1,5 +1,6 @@
 import {SEASONS} from '../seasons/registry.ts';
 import type {EntityReplacement, PatchNote, SeasonDefinition} from '../types.ts';
+import {S1_DECEMBER_2_PREVIEW} from './s1-20261202.ts';
 
 /** 已收录版本的完整快照、修订标签、补充修正说明与分享链接使用的稳定 ID。 */
 export interface ComparisonVersion {
@@ -7,6 +8,8 @@ export interface ComparisonVersion {
   readonly label: string;
   /** 可选紧凑标签，供双栏列头与图解标题在窄屏下复用；缺省回退 label。 */
   readonly shortLabel?: string;
+  /** 待生效的公告预览可以显式选中，但不能接管已发布赛季的旧链接。 */
+  readonly preview?: true;
   readonly season: SeasonDefinition;
   /** 相对上一修订新增的机制修复 / AI 调优等补充说明（按发布顺序累积）。 */
   readonly patchNotes?: readonly PatchNote[];
@@ -19,6 +22,7 @@ export interface ComparisonVersionInput {
   readonly id?: string;
   readonly label?: string;
   readonly shortLabel?: string;
+  readonly preview?: true;
   readonly patchNotes?: readonly PatchNote[];
   readonly replacements?: readonly EntityReplacement[];
 }
@@ -62,6 +66,7 @@ export function buildComparisonVersions(
       id: entry.id ?? `${season.meta.id}@${season.meta.ruleVersion}`,
       label: entry.label ?? defaultLabel,
       shortLabel: entry.shortLabel,
+      preview: entry.preview,
       season,
       patchNotes: entry.patchNotes,
       replacements: entry.replacements,
@@ -148,4 +153,4 @@ export function collectRangeReplacements(
  * 若要归档一次季中更新，在此数组按发布时间从旧到新填入旧快照与当前版本，并可按需附带 patchNotes / replacements。
  */
 export const COMPARISON_VERSIONS: readonly ComparisonVersion[] =
-  buildComparisonVersions(SEASONS);
+  buildComparisonVersions([...SEASONS, S1_DECEMBER_2_PREVIEW]);

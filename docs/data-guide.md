@@ -116,6 +116,8 @@ npm run pinyin
 
 对比页从 `data/comparison/index.ts` 读取可选择的版本（通过 `buildComparisonVersions` 组装）。正式赛季注册到 `SEASONS` 后会自动出现在两个选择器中。比较任意两份完整的 `SeasonDefinition` 即可，两个版本之间可以跳过多个赛季或季中修订。
 
+维护前可把 `preview: true` 的公告预览加入对比目录。速查、教程和 Box 继续由 `data/season.ts` 的 `CURRENT_SEASON` 选取现行规则。`/diff/latest` 始终打开目录中最近两版。页面的分享链接使用完整版本 ID 来固定所选版本，旧链接里的裸赛季 ID 指向该赛季最近的正式修订。维护后核实正式数据再切换 `CURRENT_SEASON`。
+
 正式赛季的版本 ID 由赛季 ID 和 `meta.ruleVersion` 组成。需要给玩家保留一次季中更新时：
 1. 先保存更新前的独立快照，与当前版本按发布时间从旧到新一起传入 `buildComparisonVersions(...)`，并保留原版本 ID；同季出现多个修订时若未自定义 `label`，会自动附带 `ruleVersion` 区分重名（也推荐提供简洁的 `label` / `shortLabel`）。
 2. 对于静态快照无法表达的**纯 Bug 修复、召唤物 AI / 隐藏机制调优、跨盟约联动修正**（如仅修正联机生效范围、优化召唤物索敌等），不要强行写入速查主站词条，而是在目标修订上配置 `patchNotes?: PatchNote[]`，关联到对应 `category` 与 `entities`。对比页会自动将它们挂入对应实体卡片（包括面板零变动的实体）与图解看板。

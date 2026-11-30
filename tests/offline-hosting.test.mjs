@@ -80,7 +80,7 @@ function memoryCaches() {
   };
 }
 
-test('EdgeOne publishes settings handoff entries without adding route copies to the offline cache', (t) => {
+test('EdgeOne publishes direct HTML entries without adding route copies to the offline cache', (t) => {
   const edge = JSON.parse(readFileSync(join(root, 'edgeone.json'), 'utf8'));
   assert.match(edge.buildCommand, /\bWSQ_STATIC_ROUTES=1\b/);
   const directory = createSite(t);
@@ -90,9 +90,56 @@ test('EdgeOne publishes settings handoff entries without adding route copies to 
   writeRouteEntries(directory);
   for (const path of ['settings.html', 'settings/index.html', 'overview.html', 'builds/yan/index.html'])
     assert.deepEqual(readFileSync(join(directory, path)), shell, path);
+  const diffShell = readFileSync(join(directory, 'diff.html'));
+  for (const path of ['diff/latest.html', 'diff/latest/index.html'])
+    assert.deepEqual(readFileSync(join(directory, path)), diffShell, path);
   generateServiceWorker(directory);
   assert.equal(readFileSync(file, 'utf8'), canonical);
   assert.doesNotMatch(canonical, /builds\/yan(?:\.html|\/index\.html)/);
+  assert.doesNotMatch(canonical, /diff\/latest(?:\.html|\/index\.html)/);
+});
+
+test('a first visit to the latest comparison enables offline navigation through the shared comparison shell', async (t) => {
+  const directory = createSite(t);
+  const source = readFileSync(join(directory, 'sw.js'), 'utf8');
+  const diffShell = readFileSync(join(directory, 'diff.html'), 'utf8');
+  const listeners = new Map();
+  const caches = memoryCaches();
+  let online = true;
+  runInNewContext(source, {
+    self: {
+      registration: {scope: origin + '/'},
+      addEventListener: (name, fn) => listeners.set(name, fn),
+    },
+    URL,
+    Response,
+    caches,
+    location: new URL(origin),
+    fetch: async (request) => {
+      if (!online) throw new TypeError('Offline');
+      assert.equal(keyOf(request), origin + '/diff/latest');
+      return new Response(diffShell, {headers: {'Content-Type': 'text/html'}});
+    },
+  });
+
+  let backfill;
+  listeners.get('message')({
+    data: {type: 'CACHE_VISITED', urls: [origin + '/diff/latest']},
+    waitUntil: (promise) => { backfill = promise; },
+  });
+  await backfill;
+  assert.equal(await (await caches.match(origin + '/diff.html')).text(), diffShell);
+  assert.equal(await caches.match(origin + '/diff/latest'), undefined);
+
+  online = false;
+  for (const path of ['/diff/latest?cat=op', '/diff/latest/?q=example', '/diff?from=s0&to=s1']) {
+    let delivery;
+    listeners.get('fetch')({
+      request: {url: origin + path, method: 'GET', mode: 'navigate'},
+      respondWith: (promise) => { delivery = promise; },
+    });
+    assert.equal(await (await delivery).text(), diffShell, path);
+  }
 });
 
 test('a visited old chunk stays readable without renewing it and retired fonts expire on activation', async (t) => {
@@ -194,6 +241,18 @@ test('hosting rules preserve custom build links, real asset misses and immutable
     .split(/\r?\n/)
     .filter((line) => line.startsWith('/'))
     .map((line) => line.split(/\s+/));
+  for (const path of ['/diff/latest', '/diff/latest/']) {
+    assert.equal(
+      edge.rewrites.find((rule) => matches(rule.source, path))?.destination,
+      '/diff.html',
+      path,
+    );
+    assert.deepEqual(
+      cloud.find(([pattern]) => matches(pattern, path))?.slice(1),
+      ['/diff', '200'],
+      path,
+    );
+  }
   for (const path of [
     '/box',
     '/box/',
