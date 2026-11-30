@@ -2,8 +2,10 @@ import {S1_SEASON} from '../seasons/s1/index.ts';
 import type {PatchNote, Strategy} from '../types.ts';
 import type {ComparisonVersionInput} from './index.ts';
 import {
+  addedFixedOperators,
   operatorCovenants,
   operatorPatchNotes,
+  retiredFixedOperatorNames,
 } from './s1-20261202-operators.ts';
 
 const ruleSource = 'https://ak.hypergryph.com/news/6239';
@@ -177,17 +179,22 @@ export const S1_DECEMBER_2_PREVIEW: ComparisonVersionInput = {
   season: {
     ...S1_SEASON,
     meta: {...S1_SEASON.meta, ruleVersion: '2026-12-02', ruleSource},
-    operators: S1_SEASON.operators.map((op) => {
-      if (op.name === '凛御银灰') {
-        return {
-          ...op,
-          trait: op.trait.replace('身前一格', '自身及身前一格'),
-          elite: op.elite.replace('身前一格', '自身及身前一格'),
-        };
-      }
-      const covenants = operatorCovenants[op.name];
-      return covenants ? {...op, covenants} : op;
-    }),
+    operators: [
+      ...S1_SEASON.operators
+        .filter((op) => !retiredFixedOperatorNames.has(op.name))
+        .map((op) => {
+          if (op.name === '凛御银灰') {
+            return {
+              ...op,
+              trait: op.trait.replace('身前一格', '自身及身前一格'),
+              elite: op.elite.replace('身前一格', '自身及身前一格'),
+            };
+          }
+          const covenants = operatorCovenants[op.name];
+          return covenants ? {...op, covenants} : op;
+        }),
+      ...addedFixedOperators,
+    ].sort((a, b) => a.tier - b.tier),
     equipment: S1_SEASON.equipment.map((item) =>
       item.name === '定期存折'
         ? {...item, effect: '装备时销毁并获得1资金。持有时每回合增加资金。'}

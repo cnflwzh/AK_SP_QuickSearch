@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {CURRENT_SEASON} from '../data/season.ts';
 import {SEASONS} from '../data/seasons/registry.ts';
 import {
+  COMPARISON_VERSIONS,
   buildComparisonVersions,
   collectRangePatchNotes,
   collectRangeReplacements,
@@ -10,6 +12,30 @@ import {diffSeasons} from '../src/lib/season/diff.ts';
 import {buildSeasonVisualComparison} from '../src/diff/comparison.ts';
 import {buildSeasonDiffInfographic} from '../src/diff/infographic.ts';
 import {diffText, formatDiffSegmentsHtml} from '../src/diff/tokenDiff.ts';
+
+test('12 月 2 日预览按固定池实际增删干员，速查继续读取更新前阵容', () => {
+  const preview = COMPARISON_VERSIONS.find(
+    (version) => version.season.meta.ruleVersion === '2026-12-02',
+  );
+  assert.ok(preview?.preview);
+
+  const {operators} = diffSeasons(CURRENT_SEASON, preview.season);
+  assert.deepEqual(
+    new Set(operators.added),
+    new Set(['镜匠', '截云', '诗怀雅']),
+  );
+  assert.deepEqual(new Set(operators.removed), new Set(['矩', '乌有']));
+  assert.deepEqual(
+    preview.season.operators
+      .filter((op) => operators.added.includes(op.name))
+      .map((op) => [op.name, op.tier]),
+    [
+      ['镜匠', 1],
+      ['截云', 2],
+      ['诗怀雅', 3],
+    ],
+  );
+});
 
 test('同季修订保留实际数值差异，材料换序不产生配方变动', () => {
   const season = SEASONS[0];

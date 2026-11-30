@@ -1,4 +1,40 @@
-import type {PatchNote} from '../types.ts';
+import type {Operator, PatchNote} from '../types.ts';
+
+// 调整日志仅给出新干员的等阶与特质机制。未公布的所属盟约和精锐效果留空。
+export const addedFixedOperators: readonly Operator[] = [
+  {
+    name: '镜匠',
+    tier: 1,
+    stars: 5,
+    covenants: [],
+    type: '持续叠加',
+    avatar: 'char_4169_caledo',
+    trait: '<休整期结束时>为已激活的附加盟约叠层',
+    elite: '<休整期结束时>为已激活的附加盟约叠层，在整备区也能触发',
+  },
+  {
+    name: '截云',
+    tier: 2,
+    stars: 5,
+    covenants: [],
+    type: '单次叠加',
+    avatar: 'char_4078_bdhkgt',
+    trait: '<获得时>按调度中心等级的倍数叠加【炎】层数',
+    elite: '',
+  },
+  {
+    name: '诗怀雅',
+    tier: 3,
+    stars: 5,
+    covenants: [],
+    type: '整备能力',
+    avatar: 'char_308_swire',
+    trait: '<获得时>获得“盟约之币”',
+    elite: '',
+  },
+];
+
+export const retiredFixedOperatorNames = new Set(['矩', '乌有']);
 
 // 来源：游戏内卫戍协议「调整日志」2026.11.30。
 export const operatorCovenants: Readonly<Record<string, readonly string[]>> = {
@@ -32,8 +68,7 @@ const traitChanges: Readonly<Record<string, string>> = {
   折光: '<休整期结束时>为已激活的【莱塔尼亚】【精准】叠层。',
   黑键: '<战斗中>攻击范围内每有一名敌人被击倒，就给已激活的【莱塔尼亚】叠层，每回合上限提高。',
   艾丽妮: '<战斗中>【伊比利亚】每叠加一定层数，艾丽妮的攻击力按比例提升。',
-  蕾缪安:
-    '<战斗中>【精准】【迅捷】每叠加一定层数，蕾缪安的攻击力按比例提升。',
+  蕾缪安: '<战斗中>【精准】【迅捷】每叠加一定层数，蕾缪安的攻击力按比例提升。',
   老鲤: '<休整期结束时>为下一次休整期增加资金，在整备区也生效。',
   艾丝黛尔: '<战斗中>每次开启技能时为已激活【萨尔贡】增加的层数提高。',
   泡泡: '<战斗中>启动技能时给已激活的【萨尔贡】【坚守】叠更多层，每回合上限提高。',
@@ -48,7 +83,8 @@ const traitChanges: Readonly<Record<string, string>> = {
   奥斯塔:
     '<获得时>给1次免费刷新。触发达到指定次数后升级，可取得的刷新次数有上限。',
   忍冬: '<获得时>为所属盟约叠层，无需先激活。',
-  贝洛内: '<战斗中>【叙拉古】【突袭】每叠加一定层数，贝洛内的攻击力按比例提升。每次提升所需层数降低。',
+  贝洛内:
+    '<战斗中>【叙拉古】【突袭】每叠加一定层数，贝洛内的攻击力按比例提升。每次提升所需层数降低。',
   焰尾: '<休整期结束时>整备区每有一名干员，为已激活的【卡西米尔】【迅捷】叠层，其中【卡西米尔】每名干员提供的层数提高。',
   冻河: '<战斗中>攻击范围内每有一名敌人被击倒，就给已激活的【乌萨斯】【迅捷】叠层，两者均有单场上限，其中【迅捷】的上限调整。',
   深靛: '<休整期结束时>为已激活【伊比利亚】增加的层数提高。',
@@ -73,7 +109,7 @@ export const operatorPatchNotes: readonly PatchNote[] = [
     category: 'operators',
     kind: 'mechanic',
     summary: '固定池新增三人，矩和乌有轮替离池',
-    text: '新增Ⅰ阶镜匠、Ⅱ阶截云、Ⅲ阶诗怀雅。Ⅱ阶矩和Ⅲ阶乌有暂离固定池。',
+    text: '新增Ⅰ阶镜匠、Ⅱ阶截云、Ⅲ阶诗怀雅。Ⅱ阶矩和Ⅲ阶乌有暂离固定池。新干员的所属盟约、特质数值和其余精锐效果待正式数据确认。',
   },
   {
     id: 's1-20261202-mirror',
