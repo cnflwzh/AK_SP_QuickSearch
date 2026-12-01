@@ -262,7 +262,7 @@ function poolDetails(out: Record<string, string>) {
   out.rfChips = html`
     <div class="fxr">
       <span class="tag t">免费刷新</span>
-      <div class="row">${cv('奇迹')}${op('忍冬')}${op('奥斯塔')}</div>
+      <div class="row">${cv('奇迹')}${op('奥斯塔')}</div>
     </div>
     <div class="fxr">
       <span class="tag t">定向找牌</span>
@@ -272,9 +272,11 @@ function poolDetails(out: Record<string, string>) {
     </div>
     <div class="fxr">
       <span class="tag a">刷新叠层</span>
-      <div class="row">
-        ${op('复奏')}${op('安洁莉娜')}${st('裁度')}${st('贾维')}
-      </div>
+      <div class="row">${op('复奏')}${op('安洁莉娜')}</div>
+    </div>
+    <div class="fxr">
+      <span class="tag a">刷新奖励</span>
+      <div class="row">${st('裁度')}${st('贾维')}</div>
     </div>
   `;
 }

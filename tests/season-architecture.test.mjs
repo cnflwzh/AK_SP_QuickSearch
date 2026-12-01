@@ -235,13 +235,13 @@ test('generic mechanics helpers obey data contracts rather than hardcoded names'
 
   // covenantStats: grantsCompanionCovenant, countsReserve, addsCoreCount, maxCount, fieldElites
   const companionStats = covenantStats([
-    {...newSlot('拜松'), eq: ['变形同构体', '坚守盾牌']},
+    {...newSlot('诗怀雅'), eq: ['变形同构体', '坚守盾牌']},
   ]);
   const steadfast = companionStats.find((s) => s.name === '坚守');
   assert.ok(steadfast);
-  assert.deepEqual(steadfast.granted, ['拜松']);
+  assert.deepEqual(steadfast.granted, ['诗怀雅']);
   assert.equal(
-    covenantStats([{...newSlot('拜松'), eq: ['坚守盾牌']}]).some(
+    covenantStats([{...newSlot('诗怀雅'), eq: ['坚守盾牌']}]).some(
       (s) => s.name === '坚守',
     ),
     false,

@@ -1,4 +1,4 @@
-import {S1_SEASON} from '../seasons/s1/index.ts';
+import {FROZEN_SEASON as S1_SEASON} from './archive/s1-20261202/index.ts';
 import type {PatchNote, Strategy} from '../types.ts';
 import type {ComparisonVersionInput} from './index.ts';
 import update from '../updates/s1-20261202.json' with {type: 'json'};
@@ -172,7 +172,7 @@ const patchNotes: readonly PatchNote[] = [
   ...operatorPatchNotes,
 ];
 
-// 使用仍在运营的 S1 为底稿。正式数据到齐前只供版本对比，速查继续读取 CURRENT_SEASON。
+// 保留公告发布时的底稿和预览链接；已生效的公告链接由版本目录转到正式修订。
 export const S1_DECEMBER_2_PREVIEW: ComparisonVersionInput = {
   label: 'S1 · 规程 · 12 月 2 日调整预览',
   shortLabel: '12 月 2 日预览',

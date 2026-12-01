@@ -13,6 +13,7 @@ import {
   builtinPlan,
   covenantStats,
   createLineupEvaluator,
+  defaultLineupGoal,
   newSlot,
   suggestions,
 } from '../src/lib/plans/index.ts';
@@ -61,7 +62,7 @@ test('joint replacements preserve a six-person core when another covenant is ban
 });
 
 test('two automatic replacements can jointly restore an active covenant even when neither immediately activates it', () => {
-  const ops = ['维伊', '塔露拉', '波登可'].map(newSlot);
+  const ops = ['真理', '塔露拉', '卡达'].map(newSlot);
   const result = banReplace(ops, ['乌萨斯']);
   assert.equal(result.picks.length, 2);
   assert.ok(covenantStats(ops).find((stat) => stat.name === '奥术').active);
@@ -75,10 +76,16 @@ test('two automatic replacements can jointly restore an active covenant even whe
 test('a completed three-member goal only recommends another member for a real additional gain', () => {
   const ops = ['地灵', '折光', '复奏'].map(newSlot);
   const next = [...ops, newSlot('车尔尼')];
-  const mixed = createLineupEvaluator(ops)(next);
+  const mixed = createLineupEvaluator(ops, {}, {
+    goal: {covenant: '莱塔尼亚', target: 3},
+  })(next);
   assert.equal(mixed.improves, false);
   assert.ok(!mixed.changes.some((change) => change.covenant === '莱塔尼亚'));
-  assert.ok(!suggestions(ops, Infinity).some(({op}) => op.name === '车尔尼'));
+  // 流派待校订时默认追六人；只有明确的三人目标在此停下。
+  assert.equal(
+    suggestions(ops, Infinity).some(({op}) => op.name === '车尔尼'),
+    defaultLineupGoal('莱塔尼亚').target === 6,
+  );
 
   const full = createLineupEvaluator(
     ops,

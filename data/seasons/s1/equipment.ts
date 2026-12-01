@@ -348,7 +348,7 @@ export const S1_EQUIPMENT: readonly Equipment[] = [
     covenant: null,
     shareId: 32,
     icon: 'e31',
-    effect: '装备时销毁，获得X资金（持有时每回合+1）',
+    effect: '装备时销毁并获得资金：初始1资金，每持有一回合增加1资金',
     advanced: null,
   },
   {
@@ -523,7 +523,8 @@ export const S1_EQUIPMENT: readonly Equipment[] = [
     covenant: null,
     shareId: 49,
     icon: 'e48',
-    effect: '销毁携带干员，在2名同阶干员中免费选1。联机时下个休整期将原干员发给对应盟约人数最多的队友，并列时随机。不能用于自选干员。',
+    effect:
+      '销毁携带干员，在2名同阶干员中免费选1。联机时下个休整期将原干员发给对应盟约人数最多的队友，并列时随机。不能用于自选干员。',
     advanced: null,
   },
   {

@@ -1,14 +1,18 @@
 import type {LeaderBattlefield, MovementBranches} from '../../types.ts';
 
 /**
- * 游戏数据快照：Kengxxiao/ArknightsGameData @ 6f63c14e27b847ef74b53b00fe51fc322b3cd7ff。
+ * 游戏数据快照：Kengxxiao/ArknightsGameData @ 35949bf82406c91c122011149f099281104d4698。
  * 地形：levels/activities/act3autochess/level_act3autochess_mXX/*_sub_03.json，
  * 截取列 2–18、从上往下第 6–11 行；仅保留初始可见的工事和高台。
  * I 源石污染区，H 高台，M 沼泽，G 草丛，V 加速地板；其他图例与 LEADER_MAP 一致。
  */
-export const S1_LEADER_BATTLEFIELDS: readonly [LeaderBattlefield, ...LeaderBattlefield[]] = [
+export const S1_LEADER_BATTLEFIELDS: readonly [
+  LeaderBattlefield,
+  ...LeaderBattlefield[],
+] = [
   {
     id: '01',
+    selectionWeight: 50,
     name: '场地 01',
     grid: [
       '#################',
@@ -30,6 +34,7 @@ export const S1_LEADER_BATTLEFIELDS: readonly [LeaderBattlefield, ...LeaderBattl
   },
   {
     id: '02',
+    selectionWeight: 50,
     name: '场地 02',
     grid: [
       '#################',
@@ -44,6 +49,7 @@ export const S1_LEADER_BATTLEFIELDS: readonly [LeaderBattlefield, ...LeaderBattl
   },
   {
     id: '03',
+    selectionWeight: 50,
     name: '场地 03',
     grid: [
       '#################',
@@ -70,6 +76,7 @@ export const S1_LEADER_BATTLEFIELDS: readonly [LeaderBattlefield, ...LeaderBattl
   },
   {
     id: '04',
+    selectionWeight: 50,
     name: '场地 04',
     grid: [
       '#################',
@@ -91,6 +98,7 @@ export const S1_LEADER_BATTLEFIELDS: readonly [LeaderBattlefield, ...LeaderBattl
   },
   {
     id: '05',
+    selectionWeight: 50,
     name: '场地 05',
     grid: [
       '#################',
@@ -105,6 +113,7 @@ export const S1_LEADER_BATTLEFIELDS: readonly [LeaderBattlefield, ...LeaderBattl
   },
   {
     id: '06',
+    selectionWeight: 50,
     name: '场地 06',
     grid: [
       '#################',
@@ -119,6 +128,7 @@ export const S1_LEADER_BATTLEFIELDS: readonly [LeaderBattlefield, ...LeaderBattl
   },
   {
     id: '09',
+    selectionWeight: 10,
     name: '场地 09',
     grid: [
       '#################',
@@ -133,6 +143,7 @@ export const S1_LEADER_BATTLEFIELDS: readonly [LeaderBattlefield, ...LeaderBattl
   },
   {
     id: '10',
+    selectionWeight: 50,
     name: '场地 10',
     grid: [
       '#################',
@@ -147,6 +158,7 @@ export const S1_LEADER_BATTLEFIELDS: readonly [LeaderBattlefield, ...LeaderBattl
   },
   {
     id: '11',
+    selectionWeight: 50,
     name: '场地 11',
     grid: [
       '#################',
@@ -161,6 +173,7 @@ export const S1_LEADER_BATTLEFIELDS: readonly [LeaderBattlefield, ...LeaderBattl
   },
   {
     id: '12',
+    selectionWeight: 10,
     name: '场地 12',
     grid: [
       '#################',
@@ -182,237 +195,63 @@ export const S1_LEADER_BATTLEFIELDS: readonly [LeaderBattlefield, ...LeaderBattl
  * loopFrom=1：先走出生段，再重复巡逻段；没有 loopFrom 的路线到终点后结束。
  * 随从从自身入场开始演示，不重复整回合刷怪波次。
  */
+const lowerPatrolLeft = [
+  {
+    points: [
+      [8, 3],
+      [7, 4],
+    ],
+  },
+  {
+    points: [
+      [7, 4],
+      [1, 4],
+      [7, 4],
+    ],
+  },
+] as const;
+const lowerPatrolRight = [
+  {
+    points: [
+      [8, 3],
+      [9, 4],
+    ],
+  },
+  {
+    points: [
+      [9, 4],
+      [15, 4],
+      [9, 4],
+    ],
+  },
+] as const;
+
+// 铳、鳍（含核心）和矩兽共用下方两个巡逻点。出生段只走一次，两个半场分别计时。
+function lowerPatrol(speed: number, leftDelay = 0, rightDelay = 0) {
+  return {
+    left: {
+      speed,
+      flying: false,
+      delay: leftDelay,
+      legs: lowerPatrolLeft,
+      loopFrom: 1,
+    },
+    right: {
+      speed,
+      flying: false,
+      delay: rightDelay,
+      legs: lowerPatrolRight,
+      loopFrom: 1,
+    },
+  } as const satisfies MovementBranches;
+}
+
 export const S1_LEADER_MOVEMENTS = {
-  fin: {
-    left: {
-      speed: 0.8,
-      flying: false,
-      delay: 0,
-      legs: [
-        {
-          points: [
-            [8, 2],
-            [7, 1],
-          ],
-        },
-        {
-          points: [
-            [7, 1],
-            [1, 4],
-            [7, 3],
-            [7, 1],
-          ],
-        },
-      ],
-      loopFrom: 1,
-    },
-    right: {
-      speed: 0.8,
-      flying: false,
-      delay: 0,
-      legs: [
-        {
-          points: [
-            [8, 2],
-            [9, 3],
-          ],
-        },
-        {
-          points: [
-            [9, 3],
-            [15, 4],
-            [9, 1],
-            [9, 3],
-          ],
-        },
-      ],
-      loopFrom: 1,
-    },
-  },
-  finCore: {
-    left: {
-      speed: 0.8,
-      flying: false,
-      delay: 1,
-      legs: [
-        {
-          points: [
-            [8, 2],
-            [7, 1],
-          ],
-        },
-        {
-          points: [
-            [7, 1],
-            [1, 4],
-            [7, 3],
-            [7, 1],
-          ],
-        },
-      ],
-      loopFrom: 1,
-    },
-    right: {
-      speed: 0.8,
-      flying: false,
-      delay: 0.1,
-      legs: [
-        {
-          points: [
-            [8, 2],
-            [9, 3],
-          ],
-        },
-        {
-          points: [
-            [9, 3],
-            [15, 4],
-            [9, 1],
-            [9, 3],
-          ],
-        },
-      ],
-      loopFrom: 1,
-    },
-  },
-  gun: {
-    left: {
-      speed: 0.4,
-      flying: false,
-      delay: 0,
-      legs: [
-        {
-          points: [
-            [8, 2],
-            [7, 1],
-          ],
-        },
-        {
-          points: [
-            [7, 1],
-            [1, 4],
-            [7, 3],
-            [7, 1],
-          ],
-        },
-      ],
-      loopFrom: 1,
-    },
-    right: {
-      speed: 0.4,
-      flying: false,
-      delay: 0,
-      legs: [
-        {
-          points: [
-            [8, 2],
-            [9, 3],
-          ],
-        },
-        {
-          points: [
-            [9, 3],
-            [15, 4],
-            [9, 1],
-            [9, 3],
-          ],
-        },
-      ],
-      loopFrom: 1,
-    },
-  },
-  gunCore: {
-    left: {
-      speed: 0.4,
-      flying: false,
-      delay: 0.1,
-      legs: [
-        {
-          points: [
-            [8, 2],
-            [7, 1],
-          ],
-        },
-        {
-          points: [
-            [7, 1],
-            [1, 4],
-            [7, 3],
-            [7, 1],
-          ],
-        },
-      ],
-      loopFrom: 1,
-    },
-    right: {
-      speed: 0.4,
-      flying: false,
-      delay: 0.1,
-      legs: [
-        {
-          points: [
-            [8, 2],
-            [9, 3],
-          ],
-        },
-        {
-          points: [
-            [9, 3],
-            [15, 4],
-            [9, 1],
-            [9, 3],
-          ],
-        },
-      ],
-      loopFrom: 1,
-    },
-  },
-  beast: {
-    left: {
-      speed: 0.3,
-      flying: false,
-      delay: 0,
-      legs: [
-        {
-          points: [
-            [7.8, 2],
-            [7, 1],
-          ],
-        },
-        {
-          points: [
-            [7, 1],
-            [1, 4],
-            [7, 3],
-            [7, 1],
-          ],
-        },
-      ],
-      loopFrom: 1,
-    },
-    right: {
-      speed: 0.3,
-      flying: false,
-      delay: 0,
-      legs: [
-        {
-          points: [
-            [8.2, 2],
-            [9, 1],
-          ],
-        },
-        {
-          points: [
-            [9, 1],
-            [15, 4],
-            [9, 3],
-            [9, 1],
-          ],
-        },
-      ],
-      loopFrom: 1,
-    },
-  },
+  fin: lowerPatrol(0.8),
+  finCore: lowerPatrol(0.8, 1, 0.1),
+  gun: lowerPatrol(0.4),
+  gunCore: lowerPatrol(0.4, 0.1, 0.1),
+  beast: lowerPatrol(0.3),
   springA: {
     left: {
       speed: 0.3,

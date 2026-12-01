@@ -500,7 +500,7 @@ export const S1_STRATEGIES: readonly Strategy[] = [
   },
   {
     name: '复奏',
-    hp: 24,
+    hp: 18,
     category: '精锐',
     unlock: '结算阵容含2名【奇迹】',
     shareId: 44,
@@ -643,7 +643,8 @@ export const S1_STRATEGIES: readonly Strategy[] = [
     shareId: 55,
     portrait: 's54',
     skill: '不融信念',
-    effect: '第4/7/10/13回合获得<谢拉格不融冰>；6谢拉格时改为每25秒全场寒冷',
+    effect:
+      '第4/7/10/13回合进入休整期时各获得1名耶拉。场上6名不同【谢拉格】时，六人盟约改为开战召唤可自主行动的“不眠雪山”。雪山基础生命33000、攻击1500，可阻挡5个敌人；生命 +(2×层)%，攻击 +(50+层)%，吸引技能消耗14技力',
   },
   {
     name: '休露丝',
@@ -666,7 +667,8 @@ export const S1_STRATEGIES: readonly Strategy[] = [
     shareId: 57,
     portrait: 's56',
     skill: '量体裁衣',
-    effect: '每回合首次主动刷新后+1资金；6叙拉古时改为部署后隐匿、真伤+恐惧',
+    effect:
+      '每回合首次主动刷新后获得1资金。场上6名不同【叙拉古】时，六人盟约改为每次攻击有65%概率施加一种随机异常，持续 (1.5+0.003×层) 秒（上限100秒）；目标有至少2种异常时，每秒对自身及周围敌人造成 (1400+12×层) 真实伤害',
   },
   {
     name: '贾维',
@@ -707,6 +709,6 @@ export const S1_STRATEGIES: readonly Strategy[] = [
     portrait: 's60',
     skill: '出航时刻',
     effect:
-      '伊比利亚激活4人时解锁；拖拽（1）：把调度中心一名干员换成不高于其等阶的【伊比利亚】（每回合2次）',
+      '拖拽（1）：把调度中心一名干员换成不高于其等阶的【伊比利亚】干员（每回合2次）',
   },
 ];

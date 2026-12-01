@@ -19,7 +19,7 @@ import {
 } from './advisorLayerValue.ts';
 import {
   hasHighestLayerTarget,
-  isAcquisitionCountTrait,
+  hasCappedRestProduction,
 } from './advisorTraitText.ts';
 import {acquisitionValue, recurringValue} from './advisorTraits.ts';
 import type {
@@ -107,7 +107,7 @@ function restCommandTarget(
     : OPERATOR[slot.name]?.trait;
   // 每回合上限是否与额外触发共享尚未核实，不将计数型产层复制一遍。
   const gains =
-    text && isAcquisitionCountTrait(text)
+    text && hasCappedRestProduction(text)
       ? []
       : ((
           slotValue ??

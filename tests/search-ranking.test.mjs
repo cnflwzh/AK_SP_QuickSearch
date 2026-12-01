@@ -175,7 +175,7 @@ test('global search intersects words across fields and retains contiguous pinyin
 });
 
 test('the first displayed section and Enter share exact, related, and body ranking', () => {
-  for (const query of ['乌萨斯', '折桠 控制', '角峰 4秒寒冷', 'shuwang']) {
+  for (const query of ['乌萨斯', '折桠 控制', '极光 8秒寒冷', 'shuwang']) {
     const result = searchResults(prepareSearchQuery(query));
     const group = result.order[0];
     const first = result[group][0];
@@ -189,8 +189,8 @@ test('the first displayed section and Enter share exact, related, and body ranki
       query,
     );
   }
-  assert.equal(matchedOnlyElite(OPERATOR['角峰'], '角峰 4秒寒冷'), true);
-  assert.equal(matchedOnlyElite(OPERATOR['角峰'], '角峰 控制'), false);
+  assert.equal(matchedOnlyElite(OPERATOR['极光'], '极光 8秒寒冷'), true);
+  assert.equal(matchedOnlyElite(OPERATOR['极光'], '极光 4秒寒冷'), false);
 });
 
 test('search picks up live edits to a build and compares its old key with other names', () => {

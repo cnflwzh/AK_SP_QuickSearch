@@ -84,7 +84,8 @@ export const S1_LEADERS: readonly Leader[] = [
     damage: ['物理', '法术'],
     profile: {
       attackMode: '定点远程 · 物法混伤',
-      defense: '防御 1000 / 法抗 25；隐秘核心 1200 / 30。生命低于 20% 时物法减伤 50%',
+      defense:
+        '防御 1000 / 法抗 25；隐秘核心 1200 / 30。生命低于 20% 时物法减伤 50%',
       targeting: '随机射线；灭顶之灾锁最高攻；核心剑锤锁最低攻',
       blocking: '本体不可阻挡 · 常规地面杂兵与大量飞行妖怪',
       summary:
@@ -114,8 +115,8 @@ export const S1_LEADERS: readonly Leader[] = [
         desc: '隐秘核心随行远程精英（联合全场 ×6）：出场锁定生命值最高单位连续造成物理伤害，攻击数次后蓄力发动三连击。',
       },
     ],
-    hp: [283680, 945600, 2364000, 3940000],
-    hiddenCore: [1641600, 4104000, 6840000],
+    hp: [312048, 1040160, 2600400, 6501000],
+    hiddenCore: [1723680, 4309200, 10773000],
     abilities: [
       {text: '随机选择目标发射射线，造成法术伤害'},
       {
@@ -253,7 +254,8 @@ export const S1_LEADERS: readonly Leader[] = [
     profile: {
       attackMode: '巡逻远程 · 物理 + 侵蚀损伤',
       defense: '参考 防 1100 / 法抗 60（核心本体极大幅减伤）',
-      targeting: '普攻优先选范围内防御最高的单位，冲锋选全场防御最高的单位',
+      targeting:
+        '普攻优先选择 0.8 格内防御最高的单位，冲锋选全场防御最高的单位',
       blocking: '会巡逻进入半场，可用前排拦截；发动【最终之罚】冲锋时无法阻挡',
       summary:
         '巡逻路线放高防主坦配奶与元素回复清侵蚀，主坦与铳之间留空避免冲锋撞伤后排；优先击落分伤飞行圣杯。',
@@ -277,8 +279,8 @@ export const S1_LEADERS: readonly Leader[] = [
         desc: '隐秘核心地面随行（×2）：被阻挡时寄生目标，造成持续法术伤害并使目标受到的元素损伤增加，极易加速侵蚀爆发。',
       },
     ],
-    hp: [162000, 540000, 1350000, 2250000],
-    hiddenCore: [1435200, 3588000, 5980000],
+    hp: [145800, 486000, 1215000, 3037500],
+    hiddenCore: [1291680, 3229200, 8073000],
     abilities: [
       {text: '优先攻击防御力最高的单位，攻击附带{侵蚀损伤}'},
       {text: '持续攻击同一目标时攻击速度逐渐提升'},
@@ -393,12 +395,12 @@ export const S1_LEADERS: readonly Leader[] = [
     ],
     layout: {
       slots: [
-        {role: '坦', at: [6, 2], facing: 'right', mark: '防御最高'},
-        {role: '疗', at: [3, 1], facing: 'right'},
+        {role: '坦', at: [7, 4], facing: 'right', mark: '防御最高'},
+        {role: '疗', at: [5, 2], facing: 'right'},
         {role: '输', at: [2, 1], facing: 'right'},
         {role: '输', at: [2, 3], facing: 'up'},
-        {role: '空', at: [6, 4], facing: 'up'},
-        {role: '坦', at: [7, 4], facing: 'right'},
+        {role: '空', at: [7, 3], facing: 'up'},
+        {role: '坦', at: [2, 4], facing: 'right'},
       ],
       zones: [
         {
@@ -406,12 +408,12 @@ export const S1_LEADERS: readonly Leader[] = [
           shape: {
             kind: 'line',
             path: [
-              [8, 2],
-              [6, 2],
+              [8, 3],
+              [7, 4],
             ],
           },
           hint: '冲锋锁定最高防御单位；两者之间留出通道。',
-          targets: [[6, 2]],
+          targets: [[7, 4]],
         },
         {
           label: '巡逻路线',
@@ -419,25 +421,24 @@ export const S1_LEADERS: readonly Leader[] = [
             kind: 'line',
             route: 'boss',
             path: [
-              [8, 2],
-              [7, 1],
+              [8, 3],
+              [7, 4],
               [1, 4],
-              [7, 3],
-              [7, 1],
+              [7, 4],
             ],
           },
-          hint: '在巡逻经过的位置准备阻挡，后排与承伤位错开。',
+          hint: '领袖先走向本侧下方，再往返于下路两个检查点。可在靠近中央的检查点提前阻挡。',
         },
       ],
     },
     hiddenLayout: {
       slots: [
-        {role: '坦', at: [6, 2], facing: 'right', mark: '防御最高'},
-        {role: '疗', at: [3, 1], facing: 'right'},
+        {role: '坦', at: [7, 4], facing: 'right', mark: '防御最高'},
+        {role: '疗', at: [5, 2], facing: 'right'},
         {role: '输', at: [2, 1], facing: 'right'},
         {role: '输', at: [2, 3], facing: 'up'},
-        {role: '空', at: [6, 4], facing: 'up'},
-        {role: '坦', at: [7, 4], facing: 'right'},
+        {role: '空', at: [7, 3], facing: 'up'},
+        {role: '坦', at: [2, 4], facing: 'right'},
       ],
       zones: [
         {
@@ -445,12 +446,12 @@ export const S1_LEADERS: readonly Leader[] = [
           shape: {
             kind: 'line',
             path: [
-              [8, 2],
-              [6, 2],
+              [8, 3],
+              [7, 4],
             ],
           },
           hint: '冲锋锁定最高防御单位；两者之间留出通道。',
-          targets: [[6, 2]],
+          targets: [[7, 4]],
         },
         {
           label: '巡逻路线',
@@ -458,21 +459,20 @@ export const S1_LEADERS: readonly Leader[] = [
             kind: 'line',
             route: 'boss',
             path: [
-              [8, 2],
-              [7, 1],
+              [8, 3],
+              [7, 4],
               [1, 4],
-              [7, 3],
-              [7, 1],
+              [7, 4],
             ],
           },
-          hint: '在巡逻经过的位置准备阻挡，后排与承伤位错开。',
+          hint: '领袖先走向本侧下方，再往返于下路两个检查点。可在靠近中央的检查点提前阻挡。',
         },
         {
           label: '盲信之誓',
           shape: {
             kind: 'line',
             path: [
-              [8, 2],
+              [8, 3],
               [6, 1],
             ],
           },
@@ -482,14 +482,14 @@ export const S1_LEADERS: readonly Leader[] = [
             {
               kind: 'line',
               path: [
-                [8, 2],
+                [8, 3],
                 [2, 3],
               ],
             },
             {
               kind: 'line',
               path: [
-                [8, 2],
+                [8, 3],
                 [6, 3],
               ],
             },
@@ -507,7 +507,7 @@ export const S1_LEADERS: readonly Leader[] = [
             route: 'ground',
             path: [
               [6, 3],
-              [8, 2],
+              [8, 3],
             ],
           },
           hint: '簧回到本体途中免疫伤害；让开它们的移动路径。',
@@ -517,14 +517,14 @@ export const S1_LEADERS: readonly Leader[] = [
               kind: 'line',
               path: [
                 [2, 3],
-                [8, 2],
+                [8, 3],
               ],
             },
             {
               kind: 'line',
               path: [
                 [6, 1],
-                [8, 2],
+                [8, 3],
               ],
             },
           ],
@@ -578,8 +578,8 @@ export const S1_LEADERS: readonly Leader[] = [
         desc: '隐秘核心随行精英（×2）：首次被击倒后进入再生状态，给周围敌人套物法护盾，一段时间后复活，可用高频/控制处理。',
       },
     ],
-    hp: [302400, 1008000, 2520000, 4200000],
-    hiddenCore: [1732800, 4332000, 7220000],
+    hp: [317520, 1058400, 2646000, 6615000],
+    hiddenCore: [2252640, 5631600, 14079000],
     abilities: [
       {
         text: '在场时持续召唤【暗色的喟叹】形态<“余音”>，生命值低于一定比例后召唤间隔缩短',
@@ -736,7 +736,7 @@ export const S1_LEADERS: readonly Leader[] = [
         desc: '场上可被<复核洋流使者>吞噬的强化物体；若不尽快击杀洋流使者，会养出高攻高血的前排杀手。',
       },
     ],
-    hp: [314640, 1048800, 2622000, 4370000],
+    hp: [314640, 1048800, 2622000, 6555000],
     hiddenCore: null,
     abilities: [
       {text: '同时攻击防御力最高的两个单位，造成物理伤害和{神经损伤}'},
@@ -854,7 +854,7 @@ export const S1_LEADERS: readonly Leader[] = [
         desc: '【王权号令】会在十字落点生成随机装备，随后【莫非王土】将其活化：刀片攻击我方、背心给 Boss 提供屏障与方向减伤、施术单元生成占格<黄金回响>；半血后每次活化两件。',
       },
     ],
-    hp: [266400, 888000, 2220000, 3700000],
+    hp: [279720, 932400, 2331000, 5827500],
     hiddenCore: null,
     abilities: [
       {
@@ -956,7 +956,7 @@ export const S1_LEADERS: readonly Leader[] = [
         desc: '高防随行敌人（×4）：自带高嘲讽极易吸引我方单体输出火力，防止主力输出被吸走拖慢打 Boss 节奏。',
       },
     ],
-    hp: [290880, 969600, 2424000, 4040000],
+    hp: [319968, 1066560, 2666400, 6666000],
     hiddenCore: null,
     abilities: [
       {skill: '冰凌', text: '攻击时对整列我方单位造成物理伤害'},
@@ -1039,7 +1039,7 @@ export const S1_LEADERS: readonly Leader[] = [
       targeting: '普攻命中点刷杂兵；【洪流攻势】锁定阻挡数最高单位刷兵',
       blocking: '本体不可阻挡 · 持续刷新大量地面【量变之械】极度考验阻挡与清场',
       summary:
-        '最高阻挡坦身边铺满群攻持续清【量变之械】，半血后绕开【冲击之械】减伤方向输出，优先处理提供减伤光环的【搏命享受者】。',
+        '给阻挡数最高的干员配群攻清理【量变之械】，并留阻挡数至少 2 的干员接随行的【乌萨斯突击者队长】。半血后，从【冲击之械】的另一侧攻击本体。',
       hiddenSummary:
         '普攻在多目标间跳跃且登场即召【冲击之械】；飞出砸地并在两部件之间大幅降攻速，集火攻击部件可将其推回本体全部销毁。',
     },
@@ -1055,13 +1055,13 @@ export const S1_LEADERS: readonly Leader[] = [
         desc: '半血/隐秘核心召唤的巨型部件：为械提供来自部件方向的减伤；核心形态下向两侧飞出砸伤我方并令两部件之间攻速暴跌，对其造成伤害会反向推回，撞上械时全部销毁。',
       },
       {
-        term: '搏命享受者',
+        term: '乌萨斯突击者队长',
         kind: 'unit',
-        desc: '本场随行敌人（×6）：光环使周围敌人受到的物理与法术伤害降低，建议用群攻尽早清除以免拖慢清杂。',
+        desc: '联合全场共 6 只。关卡基础生命 24000、攻击 700、防御 500、法抗 50。只能被阻挡数至少为 2 的单位阻挡。',
       },
     ],
-    hp: [239400, 798000, 1995000, 3325000],
-    hiddenCore: [1254000, 3135000, 5225000],
+    hp: [191520, 638400, 1596000, 3990000],
+    hiddenCore: [1316700, 3291750, 8229375],
     abilities: [
       {text: '攻击命中时，在目标位置或周围召唤<量变之械>'},
       {skill: '洪流攻势', text: '在阻挡数最高的我方单位周围召唤<量变之械>'},
@@ -1084,9 +1084,9 @@ export const S1_LEADERS: readonly Leader[] = [
       marks: [{name: '械', kind: 'boss', at: [8, 3]}],
       escorts: [
         {
-          name: '搏命享受者',
+          name: '乌萨斯突击者队长',
           count: 6,
-          note: '周围敌人受到的物理和法术伤害降低',
+          note: '基础生命 24000，只能被阻挡数至少为 2 的单位阻挡',
         },
       ],
     },
@@ -1094,9 +1094,9 @@ export const S1_LEADERS: readonly Leader[] = [
       marks: [{name: '械', kind: 'boss', at: [8, 3]}],
       escorts: [
         {
-          name: '搏命享受者',
+          name: '乌萨斯突击者队长',
           count: 6,
-          note: '周围敌人受到的物理和法术伤害降低',
+          note: '基础生命 24000，只能被阻挡数至少为 2 的单位阻挡',
         },
       ],
     },
@@ -1235,8 +1235,8 @@ export const S1_LEADERS: readonly Leader[] = [
         desc: '隐秘核心随行精英（×6）：对每个目标的首次攻击伤害大幅提升，并令目标一段时间内无法被治疗（禁疗），极易配合酸雨造成减员。',
       },
     ],
-    hp: [298800, 996000, 2490000, 4150000],
-    hiddenCore: [1892400, 4731000, 7885000],
+    hp: [298800, 996000, 2490000, 6225000],
+    hiddenCore: [1703160, 4257900, 10644750],
     abilities: [
       {text: '对每个场地当前生命值最高的 3 个我方单位造成远程物理伤害'},
       {text: '每损失 25% 生命值进入 15 秒伪装，物理和法术闪避 50%'},
@@ -1432,8 +1432,8 @@ export const S1_LEADERS: readonly Leader[] = [
         desc: '隐秘核心阶段常驻天气：周期性对站位最密集的我方区域降下雷击，搭配核心链式跳跃普攻，必须将后排拉散。',
       },
     ],
-    hp: [151200, 504000, 1260000, 2100000],
-    hiddenCore: [1482000, 3705000, 6175000],
+    hp: [166320, 554400, 1386000, 3465000],
+    hiddenCore: [1311500, 3278750, 8196875],
     abilities: [
       {text: '攻击附带{神经损伤}'},
       {
@@ -1525,9 +1525,9 @@ export const S1_LEADERS: readonly Leader[] = [
     ],
     layout: {
       slots: [
-        {role: '坦', at: [6, 2], facing: 'right', mark: '法抗承伤'},
-        {role: '坦', at: [7, 4], facing: 'right'},
-        {role: '疗', at: [3, 1], facing: 'right'},
+        {role: '坦', at: [7, 4], facing: 'right', mark: '法抗承伤'},
+        {role: '坦', at: [2, 4], facing: 'right'},
+        {role: '疗', at: [5, 2], facing: 'right'},
         {role: '输', at: [2, 1], facing: 'right'},
         {role: '输', at: [1, 3], facing: 'right'},
         {role: '空', at: [4, 2], facing: 'up'},
@@ -1535,10 +1535,10 @@ export const S1_LEADERS: readonly Leader[] = [
       zones: [
         {
           label: '离子环波',
-          shape: {kind: 'circle', at: [6.9, 2], radius: 1.5},
+          shape: {kind: 'circle', at: [7.6, 3.6], radius: 1.5},
           hint: '以鳍为中心的半径 1.5 格；后排离开承伤位周围，可用沉默处理环波。',
-          targets: [[6, 2]],
-          bossAt: [6.9, 2],
+          targets: [[7, 4]],
+          bossAt: [7.6, 3.6],
         },
         {
           label: '巡逻路线',
@@ -1546,22 +1546,21 @@ export const S1_LEADERS: readonly Leader[] = [
             kind: 'line',
             route: 'boss',
             path: [
-              [8, 2],
-              [7, 1],
+              [8, 3],
+              [7, 4],
               [1, 4],
-              [7, 3],
-              [7, 1],
+              [7, 4],
             ],
           },
-          hint: '在巡逻经过的位置准备阻挡，后排与承伤位错开。',
+          hint: '领袖先走向本侧下方，再往返于下路两个检查点。可在靠近中央的检查点提前阻挡。',
         },
       ],
     },
     hiddenLayout: {
       slots: [
-        {role: '坦', at: [6, 2], facing: 'right', mark: '法抗承伤'},
-        {role: '坦', at: [7, 4], facing: 'right'},
-        {role: '疗', at: [3, 1], facing: 'right'},
+        {role: '坦', at: [7, 4], facing: 'right', mark: '法抗承伤'},
+        {role: '坦', at: [2, 4], facing: 'right'},
+        {role: '疗', at: [5, 2], facing: 'right'},
         {role: '输', at: [2, 1], facing: 'right'},
         {role: '输', at: [1, 3], facing: 'right'},
         {role: '空', at: [4, 2], facing: 'up'},
@@ -1569,10 +1568,10 @@ export const S1_LEADERS: readonly Leader[] = [
       zones: [
         {
           label: '离子环波',
-          shape: {kind: 'circle', at: [6.9, 2], radius: 1.5},
+          shape: {kind: 'circle', at: [7.6, 3.6], radius: 1.5},
           hint: '以鳍为中心的半径 1.5 格；后排离开承伤位周围，可用沉默处理环波。',
-          targets: [[6, 2]],
-          bossAt: [6.9, 2],
+          targets: [[7, 4]],
+          bossAt: [7.6, 3.6],
         },
         {
           label: '巡逻路线',
@@ -1580,28 +1579,27 @@ export const S1_LEADERS: readonly Leader[] = [
             kind: 'line',
             route: 'boss',
             path: [
-              [8, 2],
-              [7, 1],
+              [8, 3],
+              [7, 4],
               [1, 4],
-              [7, 3],
-              [7, 1],
+              [7, 4],
             ],
           },
-          hint: '在巡逻经过的位置准备阻挡，后排与承伤位错开。',
+          hint: '领袖先走向本侧下方，再往返于下路两个检查点。可在靠近中央的检查点提前阻挡。',
         },
         {
           label: '连锁攻击',
           shape: {
             kind: 'line',
             path: [
-              [6.9, 2],
-              [6, 2],
+              [7.6, 3.6],
+              [7, 4],
             ],
           },
           hint: '连续攻击同一目标会增加伤害和跳跃数；后排保持间距。',
           tone: 'hc',
-          targets: [[6, 2]],
-          bossAt: [6.9, 2],
+          targets: [[7, 4]],
+          bossAt: [7.6, 3.6],
         },
       ],
     },
@@ -1612,7 +1610,8 @@ export const S1_LEADERS: readonly Leader[] = [
     damage: ['物理'],
     profile: {
       attackMode: '巡逻范围 · 不常规普攻，持续对周围 1.6 格造成物理伤害',
-      defense: '基础防御 1000 / 法抗 10；移动时物法减伤 50%，被阻挡或停下时减伤降至 20%',
+      defense:
+        '基础防御 1000 / 法抗 10；移动时物法减伤 50%，被阻挡或停下时减伤降至 20%',
       targeting:
         '无视单点仇恨，伤害覆盖自身 1.6 格；每次被阻挡触发高额冲击；亡语打全场',
       blocking: '必须阻挡以削减减伤！初始占阻挡 2，首次半血后升至占阻挡 3',
@@ -1631,7 +1630,7 @@ export const S1_LEADERS: readonly Leader[] = [
         desc: '本场随行敌人（×4）：自带隐匿，且隐匿失效后的下一次攻击伤害极高；建议携带反隐提前击杀或避免脆皮接敌。',
       },
     ],
-    hp: [140400, 468000, 1170000, 1950000],
+    hp: [119340, 397800, 994500, 2486250],
     hiddenCore: null,
     abilities: [
       {
@@ -1703,20 +1702,20 @@ export const S1_LEADERS: readonly Leader[] = [
     ],
     layout: {
       slots: [
-        {role: '坦', at: [6, 2], facing: 'right', mark: '半血后阻挡≥3'},
-        {role: '坦', at: [7, 4], facing: 'right'},
-        {role: '疗', at: [4, 2], facing: 'right'},
+        {role: '坦', at: [7, 4], facing: 'right', mark: '半血后阻挡≥3'},
+        {role: '坦', at: [2, 4], facing: 'right'},
+        {role: '疗', at: [5, 2], facing: 'right'},
         {role: '输', at: [2, 1], facing: 'right'},
-        {role: '输', at: [2, 4], facing: 'right'},
-        {role: '空', at: [6, 4], facing: 'up'},
+        {role: '输', at: [2, 3], facing: 'right'},
+        {role: '空', at: [7, 3], facing: 'up'},
       ],
       zones: [
         {
           label: '尚同',
-          shape: {kind: 'circle', at: [6.9, 2], radius: 1.6},
+          shape: {kind: 'circle', at: [7.6, 3.6], radius: 1.6},
           hint: '初始占用阻挡 2，半血后 3；近身范围持续伤害，后排离开承伤圈。',
-          targets: [[6, 2]],
-          bossAt: [6.9, 2],
+          targets: [[7, 4]],
+          bossAt: [7.6, 3.6],
         },
         {
           label: '巡逻路线',
@@ -1724,14 +1723,13 @@ export const S1_LEADERS: readonly Leader[] = [
             kind: 'line',
             route: 'boss',
             path: [
-              [8, 2],
-              [7, 1],
+              [8, 3],
+              [7, 4],
               [1, 4],
-              [7, 3],
-              [7, 1],
+              [7, 4],
             ],
           },
-          hint: '在巡逻经过的位置准备阻挡，后排与承伤位错开。',
+          hint: '领袖先走向本侧下方，再往返于下路两个检查点。可在靠近中央的检查点提前阻挡。',
         },
         {
           label: '兼爱',

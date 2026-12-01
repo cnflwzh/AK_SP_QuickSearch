@@ -17,7 +17,8 @@ const dispatchRows = (
 ): DispatchLevel[] =>
   costs.map((upgradeCost, i) => {
     const operatorSlots = slots[i];
-    if (operatorSlots === undefined) throw new Error('缺少调度中心栏位：' + (i + 1));
+    if (operatorSlots === undefined)
+      throw new Error('缺少调度中心栏位：' + (i + 1));
     return {level: i + 1, upgradeCost, operatorSlots, equipmentSlots: 1};
   });
 
@@ -158,6 +159,7 @@ export const S1_RULES: SeasonRules = {
   training: [
     {
       name: '特异',
+      battleFactors: [['拳师囚犯', 0.8]],
       randomCandidate: false,
       desc: '输出与承伤都高',
       attackStyle:
@@ -169,6 +171,10 @@ export const S1_RULES: SeasonRules = {
     },
     {
       name: '飞行',
+      battleFactors: [
+        ['妖怪MKII', 0.47],
+        ['御4', 0.55],
+      ],
       randomCandidate: true,
       desc: '大量空中单位',
       attackStyle:
@@ -180,6 +186,11 @@ export const S1_RULES: SeasonRules = {
     },
     {
       name: '频次',
+      battleFactors: [
+        ['明鉴', 0.55],
+        ['身观', 0.3],
+        ['雅气', 0.45],
+      ],
       randomCandidate: true,
       desc: '需要一定攻击次数击破',
       attackStyle:
@@ -191,6 +202,7 @@ export const S1_RULES: SeasonRules = {
     },
     {
       name: '元素',
+      battleFactors: [['骨海漂流体', 0.7]],
       randomCandidate: true,
       desc: '造成元素损伤',
       attackStyle:
@@ -213,6 +225,7 @@ export const S1_RULES: SeasonRules = {
     },
     {
       name: '隐匿',
+      poolNote: '假想敌：影役携带宿主士兵。',
       randomCandidate: true,
       desc: '拥有隐匿',
       attackStyle:
@@ -224,6 +237,16 @@ export const S1_RULES: SeasonRules = {
     },
     {
       name: '折射',
+      battleFactors: [
+        ['深池伙友卫队', 0.6],
+        ['深池重甲卫士', 1],
+        ['深池暗影术师', 0.7],
+        ['深池方阵战士', 0.7],
+        ['深池侦察队长', 0.86],
+        ['深池重甲卫士队长', 0.95],
+        ['假想敌：镜膜', 0.75],
+        ['深池伙友影刃精英', 0.5],
+      ],
       randomCandidate: true,
       desc: '拥有折射',
       attackStyle:
@@ -235,6 +258,8 @@ export const S1_RULES: SeasonRules = {
     },
     {
       name: '致命',
+      poolNote:
+        '马特奥的近卫和假想敌：丛生均会携带联合政府军犬pro（基础生命 3500、攻击 380、防御 100、法抗 20）。丛生还会携带狂暴凶豕兽。注能魂灵法骸在后半场出场，粹影魂灵法骸的抽取权重为 0。无畏掷弹兵和神勇的帕拉杜利斯已移出本组。',
       randomCandidate: true,
       desc: '特定条件下高额伤害',
       attackStyle:
@@ -246,6 +271,7 @@ export const S1_RULES: SeasonRules = {
     },
     {
       name: '复苏',
+      poolNote: '“左手”泰特斯·白杨的随机抽取权重为 0。',
       randomCandidate: true,
       desc: '首次倒下后重生',
       attackStyle:
@@ -903,8 +929,28 @@ export const S1_RULES: SeasonRules = {
     kept: ['炎', '维多利亚', '阿戈尔', '卡西米尔', '伊比利亚'],
     keptOperators: ['斯卡蒂', '玛恩纳', '黍'],
     removedOperators: ['塔露拉', '真言', '锏'],
-    lineup: ['折桠', '烈夏', '乌啾', '奥尔佳', '赫拉格', '维伊', '冻河', '塔露拉'],
-    bench: ['真理', '慕斯', '深靛', '卡达', '灰喉', '夏栎', '星源', '淬羽赫默', '焰尾', '历阵锐枪芬'],
+    lineup: [
+      '折桠',
+      '烈夏',
+      '乌啾',
+      '奥尔佳',
+      '赫拉格',
+      '维伊',
+      '冻河',
+      '塔露拉',
+    ],
+    bench: [
+      '真理',
+      '慕斯',
+      '深靛',
+      '卡达',
+      '灰喉',
+      '夏栎',
+      '星源',
+      '淬羽赫默',
+      '焰尾',
+      '历阵锐枪芬',
+    ],
   },
   /** 显示名称与原始特质标签；两种休整期开始写法归为同一时机。 */
   operatorTriggers: [

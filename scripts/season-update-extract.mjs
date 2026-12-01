@@ -376,6 +376,7 @@ export function extractSnapshot(tables, activity, version) {
     'modeFactorInfo',
     'specialEnemyInfoDict',
     'enemyInfoDict',
+    'effectInfoDataDict',
     'effectDescParamDataDict',
     'effectBuffInfoDataDict',
     'skillInfoDataDict',
@@ -392,6 +393,18 @@ export function extractSnapshot(tables, activity, version) {
     common.enemyTypeDatas,
     'autoChessData.enemyTypeDatas',
   );
+  const {bosses, enemies} = enemyRows(
+    config,
+    common,
+    tables.enemy_handbook_table.enemyData,
+  );
+  // 作战难度预算、变体和随行敌人取自公共随机敌人表；单看关卡攻防属性会漏掉这些变动。
+  rules.randomEnemyAttributes = Object.fromEntries(
+    Object.entries(common.randomEnemyAttributeDict ?? {}).filter(
+      ([key, row]) =>
+        Object.hasOwn(enemies, key) || Object.hasOwn(enemies, row.enemyKey),
+    ),
+  );
   return {
     version,
     ...operatorRows(config, tables),
@@ -403,7 +416,8 @@ export function extractSnapshot(tables, activity, version) {
     covenants,
     equipment: equipmentRows(config, tables.character_table),
     strategies,
-    ...enemyRows(config, common, tables.enemy_handbook_table.enemyData),
+    bosses,
+    enemies,
     rules,
   };
 }

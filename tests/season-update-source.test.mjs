@@ -62,6 +62,8 @@ async function fixture(
     attack = 10,
     otherMode = 1,
     mapWeight = 1,
+    enemyFactor = 1,
+    effectPower = 1,
     missingSkill = false,
   },
 ) {
@@ -115,7 +117,10 @@ async function fixture(
     },
     trapChessDataDict: {item: {purchasePrice: 2, effectId: 'effect'}},
     bandDataListDict: {band: {bandDesc: '说明', effectId: 'effect'}},
-    effectInfoDataDict: {effect: {effectDesc: '效果'}},
+    effectInfoDataDict: {
+      effect: {effectDesc: '效果'},
+      battleEffect: {power: effectPower},
+    },
     bossInfoDict: {boss: {bloodDataDict: {mode: 100}}},
     enemyInfoDict: {G: ['enemy']},
     shopLevelDataDict: {m: {1: {initialUpgradePrice: 1}}},
@@ -155,6 +160,10 @@ async function fixture(
         bossInfoDict: {boss: {enemyId: 'enemy', handbookEnemyId: 'enemy'}},
         roundScoreDataList: [],
         enemyTypeDatas: {},
+        randomEnemyAttributeDict: {
+          wave: {enemyKey: 'enemy', enemyBattleEffectivenessFactor: enemyFactor},
+          other: {enemyKey: 'unrelated', enemyBattleEffectivenessFactor: otherMode},
+        },
       },
     },
     character_table: {...characters, trap_x: {name: '装备'}},
@@ -257,6 +266,15 @@ test('同版、无关提交、分批与完整更新分别核对，缺表与错�
     def: 0,
   });
   assert.equal(Object.keys(unchanged.snapshot.levels).length, 3);
+  for (const [overrides, key] of [
+    [{enemyFactor: 2}, 'randomEnemyAttributes'],
+    [{effectPower: 2}, 'effectInfoDataDict'],
+  ]) {
+    const rulesOnly = await run({members: ['甲'], ...overrides});
+    assert.equal(rulesOnly.status, 'changed');
+    assert.deepEqual(rulesOnly.diff.sections, ['rules']);
+    assert.deepEqual(rulesOnly.diff.sectionChanges.rules.changed, [key]);
+  }
   const partial = await run({members: ['乙'], attack: 20});
   assert.equal(partial.status, 'changed');
   assert.equal(partial.checks.updateMatched, false);

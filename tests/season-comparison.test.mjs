@@ -19,26 +19,23 @@ const originalS1 = COMPARISON_VERSIONS.find(({season, preview}) => !preview &&
   season.meta.id === decemberUpdate.seasonId && season.meta.ruleVersion === decemberUpdate.fromRuleVersion)?.season;
 assert.ok(originalS1, '12 月 2 日更新的原正式快照必须保留');
 
-test('12 月 2 日公告期使用详细预览，正式发布后原预览链接转到实装修订', () => {
+test('12 月 2 日预览链接转到正式修订，卡池差异使用独立的旧版快照', () => {
   const previewId = 's1@2026-12-02';
-  if (decemberUpdate.publication) {
-    const resolved = COMPARISON_VERSIONS.find(({id, preview}) =>
-      !preview && id === resolveComparisonAlias(previewId));
-    assert.equal(resolved?.season.meta.ruleVersion, decemberUpdate.publication.ruleVersion);
-    return;
-  }
-  const preview = COMPARISON_VERSIONS.find((version) => version.id === previewId);
-  assert.ok(preview?.preview);
+  const published = COMPARISON_VERSIONS.find(({id}) => id === resolveComparisonAlias(previewId));
+  assert.ok(published && !published.preview);
+  assert.equal(published.season.meta.ruleVersion, decemberUpdate.publication.ruleVersion);
+  assert.notEqual(published.season.meta.ruleVersion, originalS1.meta.ruleVersion);
 
-  const {operators} = diffSeasons(originalS1, preview.season);
+  const {operators} = diffSeasons(originalS1, published.season);
   assert.deepEqual(
     new Set(operators.added),
     new Set(['镜匠', '截云', '诗怀雅']),
   );
   assert.deepEqual(new Set(operators.removed), new Set(['矩', '乌有']));
   assert.deepEqual(
-    preview.season.operators
+    published.season.operators
       .filter((op) => operators.added.includes(op.name))
+      .sort((a, b) => a.tier - b.tier)
       .map((op) => [op.name, op.tier]),
     [
       ['镜匠', 1],

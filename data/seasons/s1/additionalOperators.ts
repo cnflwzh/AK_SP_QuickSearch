@@ -1,6 +1,6 @@
 import type {AdditionalOperator} from '../../types.ts';
 
-// 国服 V3_1 · ArknightsGameData 7e560050，activity_table.json 与 character_table.json。
+// 国服 V3_1 · ArknightsGameData 35949bf8，activity_table.json 与 character_table.json。
 // 自有六星排除固定棋子。主、副势力匹配本季 powerIdList，无匹配时取 fallbackBondId。
 // systemCustomChar 指定可主动自选的原型；仅能替补的预备干员没有自己的入池盟约。
 export const S1_ADDITIONAL_OPERATORS: readonly AdditionalOperator[] = [
@@ -37,6 +37,7 @@ export const S1_ADDITIONAL_OPERATORS: readonly AdditionalOperator[] = [
   {name: '麦哲伦', avatar: 'char_248_mgllan', source: 'operator', covenants: ['协防干员']},
   {name: '玛露西尔', avatar: 'char_4141_marcil', source: 'operator', covenants: ['协防干员']},
   {name: '谬因', avatar: 'char_4229_aphris', source: 'operator', covenants: ['协防干员']},
+  {name: '莫菲丝', avatar: 'char_4152_morphs', source: 'operator', covenants: ['维多利亚']},
   {name: '莫斯提马', avatar: 'char_213_mostma', source: 'operator', covenants: ['炎']},
   {name: '娜仁图亚', avatar: 'char_4138_narant', source: 'operator', covenants: ['萨尔贡']},
   {name: '娜斯提', avatar: 'char_4212_nasti', source: 'operator', covenants: ['协防干员']},

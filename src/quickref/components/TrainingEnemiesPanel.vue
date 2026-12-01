@@ -132,6 +132,25 @@ const activeRoleNotes = computed(() =>
         </div>
       </div>
 
+      <div
+        v-if="activeItem.poolNote || activeItem.battleFactors?.length"
+        class="tr-intel-box">
+        <template v-if="activeItem.poolNote">
+          <small>特训敌人组合</small>
+          <p>{{ activeItem.poolNote }}</p>
+        </template>
+        <template v-if="activeItem.battleFactors?.length">
+          <small>本次调整后的战斗力系数</small>
+          <div class="tr-examples">
+            <span
+              v-for="[enemy, factor] in activeItem.battleFactors"
+              :key="enemy">
+              {{ enemy }} {{ factor }}
+            </span>
+          </div>
+        </template>
+      </div>
+
       <!-- 对策实战职能细筛 -->
       <div class="tr-solution">
         <div
@@ -178,7 +197,8 @@ const activeRoleNotes = computed(() =>
 </template>
 
 <style scoped>
-.tr-item, .tr-detail {
+.tr-item,
+.tr-detail {
   --tr-text: color-mix(in srgb, var(--tr-c, var(--teal)) 42%, var(--ink));
 }
 .tr-shell {
@@ -441,7 +461,9 @@ const activeRoleNotes = computed(() =>
   font-weight: 700;
 }
 @media (pointer: coarse) {
-  .tr-role-btn { min-height: 34px; }
+  .tr-role-btn {
+    min-height: 34px;
+  }
 }
 
 /* 手机与窄栏：顶部紧凑 3×3 直选格（~112px），对策内容紧贴下方一屏可见 */

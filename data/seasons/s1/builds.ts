@@ -20,9 +20,9 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
     addons: ['投资人', '奥术', '远见'],
     strategies: ['杜遥夜', '望', '阿米娅'],
     equipment: ['炎国短刀', '瓶装烈性反应', '随身身份牌'],
-    alternatives: {余: ['拜松', '矩'], 黍: ['风絮']},
+    alternatives: {余: ['拜松'], 黍: ['风絮']},
     tips: [
-      '拜松、矩、风絮开 3 炎；拿仇白、黍触发获得时叠层',
+      '拜松、截云、风絮可开 3 炎；获得截云时，按调度中心等级叠炎',
       '老鲤、山、可露希尔开 3 投资人；过渡用铃兰时朝向仇白或黍',
       '6 炎：攻击附带随机元素损伤，余 / 烛煌 吃元素爆发叠层',
     ],
@@ -75,7 +75,7 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
     ],
   },
   谢拉格: {
-    tagline: '寒冷冻结 · 雪山巨人',
+    tagline: '冻结叠层 · 寒风控场',
     lineup: [
       '锏',
       '圣聆初雪',
@@ -92,9 +92,9 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
     equipment: ['谢拉格不融冰', '雪祀之衣'],
     alternatives: {极光: ['角峰']},
     tips: [
-      '先用 3 谢配治疗过渡，角峰或不融冰制造寒冷',
+      '先用 3 谢配治疗过渡；获得角峰叠谢拉格，极光首次打中每名敌人时施加寒冷',
       '初雪、圣聆初雪按冻结叠层；凛御银灰放在叠层手身后抬高上限',
-      '叠层稳定后再开 6 谢，避免巨人提前清场；4 本合成可找 5 阶核心',
+      '6 谢每 25 秒吹寒风，使全场敌人寒冷；选耶拉策略时，战斗开始还会召唤不眠雪山',
     ],
   },
   // 聚合与灵巧搭配参考 BV1k8WL63EeU 及小黑盒 196514413 的实战讨论。
@@ -122,7 +122,7 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
     ],
   },
   叙拉古: {
-    tagline: '刷新叠层 · 双异常真伤',
+    tagline: '刷新叠层 · 隐匿追击',
     lineup: [
       '荒芜拉普兰德',
       '贝洛内',
@@ -139,9 +139,9 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
     equipment: ['叙拉古正装', '驱逐者防暴装备'],
     alternatives: {伺夜: ['拉普兰德'], 忍冬: ['奥斯塔']},
     tips: [
-      '复奏、安洁莉娜按刷新叠层，忍冬、奥斯塔送刷新；过渡可用塞雷娅复制安洁莉娜',
-      '铃兰朝向有获得时特质的干员；中期伺夜输出，后期补荒芜拉普兰德',
-      '6 叙拉古：攻击附随机异常，双异常每秒真伤',
+      '复奏、安洁莉娜靠刷新叠层；奥斯塔给免费刷新，忍冬在获得时叠层',
+      '铃兰朝向有获得时特质的干员；6 叙拉古部署后获得与攻速加成等时长的隐匿',
+      '隐匿期间及脱离后 10 秒内攻击有 3% 概率造成真伤并恐惧 3 秒；选裁度还可对双异常敌人造成持续真伤',
     ],
   },
   // 砾—风丸—瑕光及后期史尔特尔：小红书 6af43dda000000002b02aceb。
@@ -170,7 +170,7 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
   },
   // BV1CwWW6aEjh：六乌 + 霍尔海雅 + 青枳，避免八乌挤掉叠层位。
   乌萨斯: {
-    tagline: '6 乌萨斯 · 3 奥术 · 2 迅捷',
+    tagline: '6 乌萨斯 · 2 奥术 · 2 迅捷',
     lineup: [
       '塔露拉',
       '冻河',
@@ -189,7 +189,7 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
     tips: [
       '折桠、烈夏、乌啾开 3 乌，陨星与青枳先叠迅捷',
       '4 本找维伊、霍尔海雅，碰 5 阶冻河；维伊放青枳身后一格',
-      '保留乌啾转化固定层；补塔露拉开 6 乌、3 奥术，青枳可换妮芙',
+      '保留乌啾转化固定层；补塔露拉开 6 乌，她与霍尔海雅组成 2 奥术',
     ],
   },
   // 小红书 6af3f3a8000000002b012298 与 NGA 47901793：低阶六伊 + 精准。
@@ -218,7 +218,7 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
   },
   // BV1FoWj6kEBs 的八人终盘；BV1SgWV6jEfJ 高赞反馈交叉核对升本时机。
   莱塔尼亚: {
-    tagline: '莱塔尼亚 · 3 精准 · 3 奥术 · 2 聚合',
+    tagline: '莱塔尼亚 · 2 精准 · 3 奥术 · 2 聚合',
     lineup: [
       '艾雅法拉',
       '黑键',
@@ -237,7 +237,7 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
     tips: [
       '地灵、折光、复奏过渡；3 本找空弦，碰 4 阶霍尔海雅、黑键',
       '4 本碰纯烬艾雅法拉、薇薇安娜，补齐叠层与治疗后再升 5 本',
-      '艾雅法拉用 3 技能，华法琳朝向 1 技能霍尔海雅；保 3 精准、3 奥术、2 聚合',
+      '华法琳朝向霍尔海雅，开技能时额外叠层；黑键只属莱塔尼亚，终盘由空弦和霍尔海雅开 2 精准',
     ],
   },
 };
@@ -317,7 +317,7 @@ export const S1_MIXED_BUILDS: readonly MixedBuild[] = [
     alternatives: {帕拉斯: ['隐德来希'], Mon3tr: ['塞雷娅']},
     tips: [
       '灰喉、卡达、褐果过渡，2 本补承曦格雷伊、云迹；3 本找空弦',
-      '4 本找霍尔海雅、华法琳、夜莺；华法琳朝向 1 技能霍尔海雅',
+      '4 本找霍尔海雅、华法琳、夜莺；华法琳朝向霍尔海雅，使其开技能时额外叠层',
       '保 3 精准、2 聚合，再补逻各斯、迷迭香；Mon3tr 覆盖叠层手',
     ],
   },

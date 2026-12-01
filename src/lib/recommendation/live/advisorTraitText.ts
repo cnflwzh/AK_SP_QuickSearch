@@ -2,7 +2,12 @@
  * 旧版展示文案适配层，仅识别已有模型支持的语句。
  * 当前客户端规则尚未全部结构化；这里的匹配不能作为新增游戏规则的证据。
  */
-import {EQUIPMENT, OPERATOR, type Operator} from '../../../../data/index.ts';
+import {
+  EQUIPMENT,
+  OPERATOR,
+  operatorSellPrice,
+  type Operator,
+} from '../../../../data/index.ts';
 import {covenantsOf, type CovenantStat} from '../../plans/covenants.ts';
 import {usesLayers, type PlanOp} from '../../plans/model.ts';
 import {FRONT_LAYER_PATTERN} from './advisorPosition.ts';
@@ -13,9 +18,7 @@ import type {
 } from './advisorValueTypes.ts';
 const ACQUISITION_COUNT_PATTERN =
   /^<休整期结束时>本回合每获得过一名干员，使已激活的((?:【[^】]+】)+)层数\+(\d+)（每回合至多(?:叠加)?(\d+)层）$/;
-const EQUIPMENT_BY_NAME_LENGTH = [...EQUIPMENT].sort(
-  (first, second) => second.name.length - first.name.length,
-);
+const EQUIPMENT_NAMES = new Set(EQUIPMENT.map((item) => item.name));
 export interface RestLayerEffects {
   gains: LayerGain[];
   reasons: string[];
@@ -109,7 +112,10 @@ function parseTraitText(text: string) {
     /^<休整期结束时>场上每有一名不同阶的【([^】]+)】干员，使已激活的((?:【[^】]+】)+)层数\+(\d+)/,
   );
   const benched = restText.match(
-    /^<休整期结束时>整备区每有一名干员，使已激活的((?:【[^】]+】)+)层数\+(\d+)/,
+    /^<休整期结束时>整备区每有一名干员，使已激活的(.+)$/,
+  );
+  const fieldSale = restText.match(
+    /^<休整期结束时>使已激活的((?:【[^】]+】)+)叠加等同于场上所有干员售出价格(?:(\d+)倍)?的层数（每回合至多(?:叠加)?(\d+)层）$/,
   );
   const direct = restText.match(
     /^<休整期结束时>使已激活的((?:【[^】]+】)+)层数\+(\d+)(?:$|（)/,
@@ -121,6 +127,8 @@ function parseTraitText(text: string) {
   const selfAndAdjacent = restText.match(FRONT_LAYER_PATTERN) ?? selfAndBack;
   const acquisitionCount = restText.match(ACQUISITION_COUNT_PATTERN);
   const allCore = /^<休整期结束时>使已激活的核心盟约层数\+/.test(restText);
+  const allAddons = /^<休整期结束时>使已激活的附加盟约层数\+/.test(restText);
+  const selfActive = /^<休整期结束时>使自身已激活的盟约层数\+/.test(restText);
   const highest = /^<休整期结束时>使当前已激活且层数最多的盟约层数\+/.test(
     restText,
   );
@@ -142,12 +150,15 @@ function parseTraitText(text: string) {
     equipped,
     tiers,
     benched,
+    fieldSale,
     direct,
     fixedAmount,
     selfAndBack,
     selfAndAdjacent,
     acquisitionCount,
     allCore,
+    allAddons,
+    selfActive,
     highest,
     temporary,
     cap,
@@ -211,11 +222,25 @@ function rosterLayerTargets(
   const {benched} = rules;
   if (benched) {
     return {
-      gains: layerGains(
-        covenantTags(benched[1]),
-        Number(benched[2]) * roster.reserve.length,
-      ),
+      gains: fixedLayers(benched[1]).map(({covenant, amount}) => ({
+        covenant,
+        amount: amount * roster.reserve.length,
+      })),
       reasons: [`按整备区${roster.reserve.length}名已记录干员计算`],
+    };
+  }
+  if (rules.fieldSale) {
+    const [, targets, multiplier, cap] = rules.fieldSale;
+    const total = roster.field.reduce(
+      (sum, member) => sum + operatorSellPrice(member.name, member.elite),
+      0,
+    );
+    return {
+      gains: layerGains(
+        covenantTags(targets),
+        Math.min(Number(cap), total * Number(multiplier ?? 1)),
+      ),
+      reasons: ['按场上已记录干员的基础售出价计算，成长售价取下限'],
     };
   }
   return undefined;
@@ -247,12 +272,16 @@ export function resolveRestLayerEffects(
     unknownHighestTarget: false,
   };
 
-  if (rules.allCore) {
+  if (rules.allCore || rules.allAddons) {
     effects.gains = layerGains(
-      active.filter((stat) => stat.core).map((stat) => stat.name),
+      active
+        .filter((stat) => Boolean(stat.core) === rules.allCore)
+        .map((stat) => stat.name),
       fixedAmount,
     );
   }
+  if (rules.selfActive)
+    effects.gains = layerGains(distinctCovenants(slot), fixedAmount);
   if (rules.highest && active.length) {
     const known = active.filter((stat) =>
       Object.hasOwn(context.layers, stat.name),
@@ -313,32 +342,29 @@ export interface AcquisitionEffects {
   growsWithTriggers: boolean;
   freeRefreshes: number;
   equipmentReward?: {
-    name: string;
+    names: readonly string[];
     count: number;
   };
 }
 function parseAcquisitionText(trait: string) {
   const text = trait.match(/<获得时>([^<]*)/)?.[1] ?? '';
   const gains = fixedLayers(text);
+  const ownAmount = Number(text.match(/自身所属盟约层数\+(\d+)/)?.[1] ?? 0);
   const levelScaling = text.match(
     /等同于当前调度中心等级(两倍)?的【([^】]+)】层数/,
   );
   const guaranteed = text.split(/[，；]/)[0];
-  const equipment = EQUIPMENT_BY_NAME_LENGTH.find((item) =>
-    guaranteed.includes(item.name),
-  );
-  const quotedReward = guaranteed.match(
-    /获得[一两12][件个枚][“"]([^”"]+)[”"]/,
-  )?.[1];
-  const rewardName =
-    quotedReward ??
-    guaranteed.match(/获得[一两12][件个枚][“"]?([^”"]+)/)?.[1] ??
-    equipment?.name;
+  const reward = guaranteed.match(/^获得([一两12])[件个枚](.+)$/);
+  const names = reward?.[2].replace(/[“”"]/g, '').split(/[、或]/) ?? [];
   const equipmentReward =
-    (equipment || quotedReward) && rewardName
+    reward &&
+    (names.every((name) => EQUIPMENT_NAMES.has(name.replace(/^特殊/, ''))) ||
+      (names.length === 1 && /^[“"][^”"]+[”"]$/.test(reward[2])))
       ? {
-          name: rewardName,
-          count: /获得(?:两|2)[件个枚]/.test(guaranteed) ? 2 : 1,
+          names,
+          count:
+            (/[两2]/.test(reward[1]) ? 2 : 1) *
+            (text.includes('，重复一次') ? 2 : 1),
         }
       : undefined;
   const freeRefreshes = /获得(?:一|1|两|2)次免费刷新/.test(text)
@@ -348,6 +374,7 @@ function parseAcquisitionText(trait: string) {
     : 0;
   return {
     levelScaling,
+    ownAmount,
     hasText: Boolean(text),
     gains,
     growsWithTriggers: /触发后升级|触发\d+次后升级/.test(text),
@@ -373,19 +400,20 @@ export function resolveAcquisitionEffects(
     if (acquisitionTexts.size >= 512) acquisitionTexts.clear();
     acquisitionTexts.set(trait, parsed);
   }
-  const {levelScaling, equipmentReward, gains, ...values} = parsed;
+  const {levelScaling, ownAmount, equipmentReward, gains, ...values} = parsed;
   return {
     ...values,
     gains: levelScaling
       ? [{covenant: levelScaling[2], amount: level * (levelScaling[1] ? 2 : 1)}]
-      : gains.map((gain) => ({...gain})),
+      : ownAmount
+        ? layerGains(operator.covenants.filter(usesLayers), ownAmount)
+        : gains.map((gain) => ({...gain})),
     equipmentReward: equipmentReward && {...equipmentReward},
   };
 }
 export interface BattleEffects {
   temporaryGains: LayerGain[];
-  conditionalCap: number;
-  conditionalCovenants: string[];
+  conditionalCaps: LayerGain[];
   convertsLayers: boolean;
   conversionCovenants: string[];
   attackConversion?: {
@@ -403,6 +431,16 @@ export function resolveBattleEffects(
   const {withoutAcquire, temporary, cap, conversion, convertsLayers, tags} =
     traitRules(text);
   const covenants = covenantsOf(slot);
+  const splitCaps = withoutAcquire.includes('，【')
+    ? [
+        ...withoutAcquire.matchAll(
+          /((?:【[^】]+】)+)层数\+\d+（每(?:回合|场战斗)至多(?:叠加)?(\d+)层）/g,
+        ),
+      ]
+    : [];
+  const conditionalTargets = withoutAcquire.includes('自身已激活')
+    ? [...covenants.own, ...covenants.granted]
+    : [...new Set(tags)];
   return {
     temporaryGains: temporary
       ? covenantTags(temporary[1]).map((covenant) => ({
@@ -410,10 +448,14 @@ export function resolveBattleEffects(
           amount: Number(temporary[2]),
         }))
       : [],
-    conditionalCap: withoutAcquire.includes('<战斗中>') ? cap : 0,
-    conditionalCovenants: withoutAcquire.includes('自身已激活')
-      ? [...covenants.own, ...covenants.granted]
-      : [...tags],
+    conditionalCaps:
+      withoutAcquire.includes('<战斗中>') && cap
+        ? splitCaps.length > 1
+          ? splitCaps.flatMap((match) =>
+              layerGains(covenantTags(match[1]), Number(match[2])),
+            )
+          : layerGains(conditionalTargets, cap)
+        : [],
     convertsLayers,
     conversionCovenants: [...new Set(tags)],
     attackConversion: conversion
@@ -429,8 +471,9 @@ export function resolveBattleEffects(
   };
 }
 /** 每回合上限是否与指令共享尚未确认，不能直接复制这类特质。 */
-export function isAcquisitionCountTrait(text: string): boolean {
-  return ACQUISITION_COUNT_PATTERN.test(text);
+export function hasCappedRestProduction(text: string): boolean {
+  const rules = traitRules(text);
+  return Boolean(rules.acquisitionCount || rules.fieldSale);
 }
 /** 动态目标的指令与自然结算顺序未知，禁止宣称确定的合计门槛。 */
 export function hasHighestLayerTarget(text: string): boolean {

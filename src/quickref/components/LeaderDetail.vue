@@ -35,7 +35,13 @@ import LeaderMap from './LeaderMap.vue';
 import CounterLookupPanel from './CounterLookupPanel.vue';
 
 const TERRAIN_OPTIONS: readonly SelectOption<string>[] =
-  LEADER_BATTLEFIELDS.map((option) => ({value: option.id, label: option.name}));
+  LEADER_BATTLEFIELDS.map((option) => ({
+    value: option.id,
+    label:
+      option.selectionWeight === undefined
+        ? option.name
+        : `${option.name} · 权重 ${option.selectionWeight}`,
+  }));
 
 const MAP_MODE_TABS: readonly SubTabItem<number>[] = [
   {id: 0, label: '部署站位'},
@@ -721,7 +727,11 @@ function leaderBriefText(): string {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lwb-btn { transition: none; }
+  .lwb-btn {
+    transition: none;
+  }
 }
-:global(:root[data-motion='reduce'] .lwb-btn) { transition: none; }
+:global(:root[data-motion='reduce'] .lwb-btn) {
+  transition: none;
+}
 </style>

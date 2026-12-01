@@ -53,6 +53,8 @@ npm run season:prepare -- --update <记录> --candidate <候选报告.json>
 
 `season:prepare` 返回独立的候选包。按 `prepare.json` 取建议的干员数据、固定分享槽、历史身份、流派影响及待核项，结合 `candidate.json` 将有出处的正式字段写入站内赛季数据。保留站内自选/替补身份、攻略校订、特殊规则和原编号。运行任务负责完成此步骤。缺少证据的数值可以标记待确认；关键卡池或规则仍缺证据时继续等待。
 
+Windows 上若项目盘在 `season:prepare` 的目录重命名步骤返回 `EPERM`，可在同一条命令末尾加 `--out-dir "$env:TEMP\aksp-season-prepared"`。使用命令返回的候选包路径继续归档。源报告里的完整提交号与校验要求保持一致。
+
 - **季中修订**。将包内 `previous/` 的独立快照归档到 `data/comparison/archive/<更新ID>/`，在 `data/comparison/archives.ts` 登记其默认导出。这样旧链接还能打开原值。正式数据沿用赛季 ID；保留离池干员在 `historicalOperators` 的身份，分享编号只在末尾追加。
 - **跨大赛季**。按[赛季数据维护约定](data-guide.md)建立目标赛季，在轻量目录和完整注册表登记，设置新的 `CURRENT_SEASON`。新赛季使用独立的流派、本局存档和分享编号。存档仍可在原赛季身份下解释。两季间的官方数据差异供对比与攻略校订使用。
 - **内置攻略**。检查建议的主力、备选和文本引用，无法证实替换时标为待校订。玩家保存的槽位保留原装备与备选。

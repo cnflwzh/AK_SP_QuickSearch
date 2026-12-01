@@ -83,11 +83,23 @@ export function acquisitionValue(
     reasons.push(`获得${count}次免费刷新${growthNote}，不是返还现金`);
   }
   if (effects.equipmentReward) {
-    const count = effects.equipmentReward.count * multiplier;
+    const reward = effects.equipmentReward;
+    const count = reward.count * multiplier;
     score += 10 * count;
     reasons.push(
-      `获得时提供${count}件${effects.equipmentReward.name}；未假定随机额外奖励或已装备`,
+      reward.names.length === 1
+        ? `获得时提供${count}件${reward.names[0]}；未假定随机额外奖励或已装备`
+        : `获得时提供${count}件装备，每件为${reward.names.join('、')}之一`,
     );
+  }
+  const saleBonus = (elite ? operator.elite : operator.trait).match(
+    /^<售出时>下回合额外获得(\d+)资金/,
+  );
+  if (
+    saleBonus &&
+    (context.round == null || context.round !== context.totalRounds)
+  ) {
+    reasons.push(`售出后下回合另得${saleBonus[1]}资金，购买时不会到账`);
   }
   return {
     score,
@@ -174,16 +186,18 @@ function evaluateBattleEffects(
       `下场战斗开始${covenant}临时+${amount}层；仅计一次战斗价值，不写入永久层数、不假定保存或实战伤害`,
     );
   }
-  if (effects.conditionalCap) {
-    const relevant = active.filter((stat) =>
-      effects.conditionalCovenants.includes(stat.name),
+  if (effects.conditionalCaps.length) {
+    const relevant = effects.conditionalCaps.filter(({covenant}) =>
+      isActive(covenant),
     );
     if (relevant.length) {
       score +=
-        Math.min(35, effects.conditionalCap * relevant.length * 0.65) *
-        Math.min(productionHorizon(context), 2);
+        Math.min(
+          35,
+          relevant.reduce((sum, gain) => sum + gain.amount, 0) * 0.65,
+        ) * Math.min(productionHorizon(context), 2);
       reasons.push(
-        `条件叠层支持${relevant.map((stat) => stat.name).join('、')}，单回合上限${effects.conditionalCap}层不等于实得`,
+        `条件叠层单回合上限：${relevant.map(({covenant, amount}) => `${covenant}${amount}层`).join('、')}；实际层数取决于战斗触发`,
       );
     }
   }
@@ -249,6 +263,15 @@ export function recurringValue(
     roster,
   );
   const rest = evaluateRestLayers(restEffects, deployed, stats, context);
+  const nextFunds = text.match(/^<休整期结束时>使下个休整期额外获得(\d+)资金/);
+  if (
+    nextFunds &&
+    (context.round == null || context.round !== context.totalRounds)
+  ) {
+    rest.reasons.push(
+      `下个休整期额外获得${nextFunds[1]}资金${deployed ? '' : '（整备区生效）'}`,
+    );
+  }
   const battle = evaluateBattleEffects(text, slot, stats, context, rest.score);
   return {
     score: Math.min(130, battle.score),

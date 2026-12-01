@@ -21,13 +21,13 @@ export const S1_COVENANTS: Readonly<Record<string, Covenant>> = {
     need: 3,
     effect: '【炎】攻击力 +(23+0.9×层)%',
     bonus:
-      '6名不同【炎】：攻击附带6%攻击力随机元素损伤；全场敌人元素损伤恢复速度 +(40+0.3×层)%',
+      '6名不同【炎】：战斗开始后，每次攻击附带20%攻击力的随机元素损伤；全场敌人元素损伤恢复速度 +(80+1.5×层)%（上限+3000%）',
     scaling: [
       {label: '攻击力', unit: '%', at: (L) => 23 + 0.9 * L},
       {
         label: '敌人元素恢复速度(6人)',
         unit: '%',
-        at: (L) => 40 + 0.3 * L,
+        at: (L) => Math.min(3000, 80 + 1.5 * L),
         condition: '6 名不同炎',
       },
     ],
@@ -41,19 +41,19 @@ export const S1_COVENANTS: Readonly<Record<string, Covenant>> = {
     need: 3,
     effect: '开技能时全体【萨尔贡】攻速+12（至多+300），持续 (5+0.22×层)秒',
     bonus:
-      '6名不同【萨尔贡】：开技能生成流沙，迟钝 (20+0.025×层)%，每5秒 (5000+25×层) 法伤并束缚；技能期间每秒 (800+4×层) 法伤',
+      '6名不同【萨尔贡】：开技能在攻击范围内生成流沙，迟钝 (20+0.025×层)%（上限60%），每5秒造成 (5000+25×层) 法伤并束缚1秒；技能期间范围内流沙迟钝翻倍，每秒造成 (1200+8×层) 法伤。两种法伤单次上限均为100000',
     scaling: [
       {label: '攻速增益持续', unit: '秒', at: (L) => 5 + 0.22 * L},
       {
         label: '流沙每5秒法伤(6人)',
         unit: '',
-        at: (L) => 5000 + 25 * L,
+        at: (L) => Math.min(100000, 5000 + 25 * L),
         condition: '6 名不同萨尔贡',
       },
       {
         label: '技能中流沙每秒法伤',
         unit: '',
-        at: (L) => 800 + 4 * L,
+        at: (L) => Math.min(100000, 1200 + 8 * L),
         condition: '6 名不同萨尔贡 · 技能期间',
       },
     ],
@@ -78,7 +78,7 @@ export const S1_COVENANTS: Readonly<Record<string, Covenant>> = {
     cycleReward: {every: 25, reward: '特效维式重锤 ×1'},
   },
   谢拉格: {
-    bonusRoles: ['阻挡', '群攻'],
+    bonusRoles: ['控制'],
     id: 'kjerag',
     kind: 'core',
     color: '#73bfdc',
@@ -86,7 +86,7 @@ export const S1_COVENANTS: Readonly<Record<string, Covenant>> = {
     effect:
       '【谢拉格】伤害125%，对寒冷/冻结敌人 (135+1×层)%；每100层得谢拉格不融冰',
     bonus:
-      '6名不同【谢拉格】：战斗开始召唤雪山巨人（攻击与生命随层数提升），雪山/巨人形态切换',
+      '6名不同【谢拉格】：每25秒吹过一阵寒风，使全场敌人寒冷 (20+0.1×层) 秒',
     scaling: [
       {
         label: '对寒冷冻结伤害',
@@ -95,6 +95,12 @@ export const S1_COVENANTS: Readonly<Record<string, Covenant>> = {
         condition: '谢拉格攻击寒冷 / 冻结敌人',
       },
       {label: '已得不融冰', unit: '块', at: (L) => Math.floor(L / 100)},
+      {
+        label: '寒风寒冷时长(6人)',
+        unit: '秒',
+        at: (L) => 20 + 0.1 * L,
+        condition: '6 名不同谢拉格',
+      },
     ],
     cycleReward: {every: 100, reward: '谢拉格不融冰 ×1'},
   },
@@ -111,22 +117,22 @@ export const S1_COVENANTS: Readonly<Record<string, Covenant>> = {
   },
   叙拉古: {
     roles: ['高频'],
-    bonusRoles: ['真伤', '控制', '群攻'],
+    bonusRoles: ['真伤', '控制'],
     id: 'siracusa',
     kind: 'core',
     color: '#8a68b8',
     need: 3,
     effect: '【叙拉古】部署后攻速 +(25+0.8×层)，持续 (32+0.4×层)秒',
     bonus:
-      '6名不同【叙拉古】：攻击30%概率附加随机异常，持续 (1+0.0018×层)秒；敌人有≥2种异常时每秒对自身及周围 (800+10×层) 真伤',
+      '6名不同【叙拉古】：部署后同时获得与攻速加成等时长的隐匿。隐匿期间及脱离隐匿后10秒内，每次攻击有3%概率造成 (5000+50×层) 真实伤害并恐惧目标3秒',
     scaling: [
       {label: '部署后攻速', unit: '', at: (L) => 25 + 0.8 * L},
-      {label: '持续时间', unit: '秒', at: (L) => 32 + 0.4 * L},
+      {label: '攻速时长（6人隐匿同长）', unit: '秒', at: (L) => 32 + 0.4 * L},
       {
-        label: '双异常每秒真伤(6人)',
+        label: '隐匿攻击触发真伤(6人)',
         unit: '',
-        at: (L) => 800 + 10 * L,
-        condition: '6 名不同叙拉古 · 敌人至少 2 种异常',
+        at: (L) => 5000 + 50 * L,
+        condition: '6 名不同叙拉古 · 隐匿中及脱离后 10 秒内',
       },
     ],
   },
@@ -138,7 +144,7 @@ export const S1_COVENANTS: Readonly<Record<string, Covenant>> = {
     need: 3,
     effect: '每有干员部署，【卡西米尔】攻击力+20%，上限 (50+1×层)%，持续整场',
     bonus:
-      '6名不同【卡西米尔】：地面卡西米尔倒下时离场并召唤整备区最右侧卡西米尔；开技能或部署后30秒内攻击附带65%攻击力真伤',
+      '6名不同【卡西米尔】：地面卡西米尔倒下时离场并召唤整备区最右侧卡西米尔（保留当前盟约激活状态）；开技能或部署后30秒内攻击附带55%攻击力真伤',
     scaling: [
       {label: '攻击力上限', unit: '%', at: (L) => 50 + L},
       {
@@ -192,7 +198,7 @@ export const S1_COVENANTS: Readonly<Record<string, Covenant>> = {
     color: '#c46cad',
     need: 3,
     effect:
-      '【莱塔尼亚】干员与召唤物攻击力 +(30+1×层)%；敌人倒下时召唤“一个小节”（上限10）',
+      '【莱塔尼亚】干员与召唤物攻击力 +(30+1×层)%；敌人倒下时召唤“一个小节”（上限10）。“一个小节”和“一个乐部”每秒流失15%生命',
     bonus:
       '6名不同【莱塔尼亚】：(30+0.1×层)% 概率改召“一个乐部”（莱塔尼亚攻速+20），召唤物上限20；我方倒下也召唤小节',
     scaling: [

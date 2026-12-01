@@ -72,7 +72,7 @@ export interface EquipmentMechanics {
   readonly deploymentSlotBonus?: number;
 }
 
-export type ElementalCondition = '凋亡' | '灼燃' | '神经' | '侵蚀' | '麻痹';
+export type ElementalCondition = '凋亡' | '灼燃' | '神经' | '侵蚀' | '麻痹' | '狂躁';
 export type EquipmentRoleTrigger =
   '攻击' | '伤害' | '法伤' | '地面' | '地面攻击';
 
@@ -495,6 +495,13 @@ export interface TrainingType {
   readonly attackStyle: string;
   /** 核心威胁点与实战应对思路 */
   readonly strategy: string;
+  /** 本赛季需说明的特训组合、出场时段或入池资格。 */
+  readonly poolNote?: string;
+  /** 此次更新有变动的随机敌人战斗力系数，用于展示现行配置。 */
+  readonly battleFactors?: readonly (readonly [
+    enemy: string,
+    factor: number,
+  ])[];
   /** 代表敌人或典型机制提示 */
   readonly examples: readonly string[];
   /** 关键机制标签 */
@@ -548,6 +555,8 @@ export type PinyinIndex = Readonly<Record<string, PinyinReadings>>;
 
 /** 领袖战场的实际地形；坐标与 MapPos 一致，crates/platforms 为初始可见设施。 */
 export interface LeaderBattlefield {
+  /** 该场地在符合条件的模式中的相对抽取权重。 */
+  readonly selectionWeight?: number;
   readonly id: string;
   readonly name: string;
   readonly grid: readonly string[];

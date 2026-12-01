@@ -133,8 +133,8 @@ test('acquisition traits distinguish base from elite and respect grouped layers'
     layers: {},
   };
   assert.match(
-    acquisitionValue(OPERATOR['矩'], true, [], context).reasons.join(' '),
-    /炎\+8层/,
+    acquisitionValue(OPERATOR['黍'], true, [], context).reasons.join(' '),
+    /炎\+16层/,
   );
   const logos = acquisitionValue(
     OPERATOR['逻各斯'],
@@ -148,7 +148,7 @@ test('acquisition traits distinguish base from elite and respect grouped layers'
 });
 
 test('known insufficient funds demote unaffordable cards without mutating snapshots', () => {
-  const run = runWith(['拜松', '矩', '风絮'], {funds: 0, shop: ['仇白']});
+  const run = runWith(['拜松', '诗怀雅', '风絮'], {funds: 0, shop: ['仇白']});
   const previous = structuredClone(run);
   assert.equal(recommendRecruits(run)[0].label, '资金不足');
   assert.deepEqual(run, previous);
@@ -164,15 +164,15 @@ test('investor multiplies acquisition only from the existing active state', asyn
     strategy: '',
     layers: {投资人: 100},
   };
-  const inactive = acquisitionValue(OPERATOR['矩'], false, [], context);
+  const inactive = acquisitionValue(OPERATOR['黍'], false, [], context);
   const active = acquisitionValue(
-    OPERATOR['矩'],
+    OPERATOR['黍'],
     false,
     [{name: '投资人', active: true}],
     context,
   );
-  assert.match(active.reasons.join(' '), /炎\+12层/);
-  assert.match(inactive.reasons.join(' '), /炎\+4层/);
+  assert.match(active.reasons.join(' '), /炎\+24层/);
+  assert.match(inactive.reasons.join(' '), /炎\+8层/);
 });
 
 test('guaranteed equipment acquisition preserves quantity and exact name, not random rewards', async () => {
@@ -185,23 +185,87 @@ test('guaranteed equipment acquisition preserves quantity and exact name, not ra
     strategy: '',
     layers: {},
   };
-  for (const name of ['承曦格雷伊', '缪尔赛思', '乌有']) {
+  for (const name of ['承曦格雷伊', '缪尔赛思', '车尔尼']) {
     const base = acquisitionValue(OPERATOR[name], false, [], context);
     const elite = acquisitionValue(OPERATOR[name], true, [], context);
     assert.equal(elite.score, base.score * 2, name);
   }
+  const greyy = acquisitionValue(OPERATOR['承曦格雷伊'], true, [], context);
+  assert.match(
+    greyy.reasons.join(' '),
+    /2件装备，每件为灵巧涡轮手套、精准狙击镜、随身身份牌之一/,
+  );
   const cathy = acquisitionValue(OPERATOR['凯瑟琳'], true, [], context);
   assert.match(cathy.reasons.join(' '), /1件特殊维式重锤/);
   assert.doesNotMatch(cathy.reasons.join(' '), /终极维式重锤/);
+});
+
+test('updated acquisition and rest traits use their actual targets, amounts and sale timing', async () => {
+  const {acquisitionValue, recurringValue} =
+    await import('../src/lib/recommendation/live/advisorValue.ts');
+  const context = {
+    round: 4,
+    totalRounds: 14,
+    level: 4,
+    layers: {},
+    strategy: '',
+  };
+  const stats = ['伊比利亚', '卡西米尔', '乌萨斯', '奥术', '迅捷'].map(
+    (name, index) => ({
+      name,
+      active: true,
+      core: index < 3,
+    }),
+  );
+  const gains = (name, roster, elite = false, deployed = true) =>
+    recurringValue({...newSlot(name), elite}, deployed, stats, context, roster);
+  assert.deepEqual(
+    acquisitionValue(OPERATOR['忍冬'], false, [], context).acquisitionGains,
+    [
+      {covenant: '叙拉古', amount: 6},
+      {covenant: '迅捷', amount: 6},
+    ],
+  );
+  assert.deepEqual(gains('镜匠', undefined, true, false).endOfRestGains, [
+    {covenant: '奥术', amount: 1},
+    {covenant: '迅捷', amount: 1},
+  ]);
+  assert.deepEqual(
+    gains('焰尾', {field: [newSlot('焰尾')], reserve: [newSlot('宴')]})
+      .endOfRestGains,
+    [
+      {covenant: '卡西米尔', amount: 2},
+      {covenant: '迅捷', amount: 1},
+    ],
+  );
+  const field = [
+    newSlot('棘刺'),
+    {...newSlot('铸铁'), elite: true},
+    newSlot('宴'),
+  ];
+  assert.deepEqual(gains('棘刺', {field, reserve: []}).endOfRestGains, [
+    {covenant: '伊比利亚', amount: 6},
+    {covenant: '奥术', amount: 6},
+  ]);
+  assert.match(gains('冻河').reasons.join(' '), /乌萨斯16层、迅捷8层/);
+  assert.match(
+    gains('老鲤', undefined, false, false).reasons.join(' '),
+    /下个休整期额外获得1资金/,
+  );
+  const sale = acquisitionValue(OPERATOR['褐果'], true, [], context);
+  assert.equal(sale.score, 0);
+  assert.match(sale.reasons.join(' '), /售出后下回合另得2资金/);
 });
 
 test('already owned reserve deployment is independent from acquisition and budget', async () => {
   const {recommendDeployments} =
     await import('../src/lib/recommendation/live/runAdvisor.ts');
   const run = runWith(['拜松', '风絮'], {funds: 0});
-  run.operators.push(owned('矩', false));
+  run.operators.push(owned('诗怀雅', false));
   const old = structuredClone(run);
-  const advice = recommendDeployments(run).find((item) => item.name === '矩');
+  const advice = recommendDeployments(run).find(
+    (item) => item.name === '诗怀雅',
+  );
   assert.ok(advice && advice.score > 0);
   assert.equal(advice.replace, '');
   assert.ok(advice.reasons.some((reason) => reason.includes('无需再次购买')));
@@ -242,7 +306,7 @@ test('full-roster suggestions remain finite, deterministic and do not mutate inp
   const {recommendDeployments} =
     await import('../src/lib/recommendation/live/runAdvisor.ts');
   const run = runWith(
-    ['拜松', '矩', '风絮', '山', '仇白', '夜莺', '焰尾', '寒檀'],
+    ['拜松', '诗怀雅', '风絮', '山', '仇白', '夜莺', '焰尾', '寒檀'],
     {round: 9, funds: 2, layers: {炎: 70, 远见: 80}},
   );
   run.operators.push(owned('逻各斯', false), {
@@ -267,7 +331,16 @@ test('full-roster suggestions remain finite, deterministic and do not mutate inp
   }
   assert.deepEqual(run, old);
   const late = runWith(
-    ['慕斯', 'Miss.Christine', '凯瑟琳', '拜松', '矩', '风絮', '灰喉', '霜叶'],
+    [
+      '慕斯',
+      'Miss.Christine',
+      '凯瑟琳',
+      '拜松',
+      '诗怀雅',
+      '风絮',
+      '灰喉',
+      '霜叶',
+    ],
     {
       round: 14,
       mainCovenant: 'mixed',
@@ -294,7 +367,7 @@ test('verified restricted mode excludes its static pool and disabled covenant ef
   assert.ok(
     !recommendRecruits(run).some((item) => item.operator.name === '焰尾'),
   );
-  const elites = ['拜松', '矩'].map((name) => ({
+  const elites = ['拜松', '诗怀雅'].map((name) => ({
     ...newSlot(name),
     elite: true,
   }));
@@ -331,7 +404,7 @@ test('promotion rewards are free observed choices, capped by shop level not purc
   assert.equal(advice.affordable, true);
   assert.notEqual(advice.label, '资金不足');
   assert.deepEqual(recommendRecruits({...run, shop: []}), []);
-  assert.deepEqual(recommendRecruits({...run, shop: ['矩']}), []); // reward source is not ordinary low-tier stock
+  assert.deepEqual(recommendRecruits({...run, shop: ['诗怀雅']}), []); // reward source is not ordinary low-tier stock
   assert.equal(sanitizeAdvisorRun({}).candidateSource, 'shop');
   assert.equal(sanitizeAdvisorRun({}).mode, 'unknown');
 });
@@ -471,7 +544,7 @@ test('full-field swap preserves both operators elite and equipment state and is 
   advisor.reset();
   for (const name of [
     '拜松',
-    '矩',
+    '诗怀雅',
     '风絮',
     '山',
     '仇白',
@@ -516,13 +589,13 @@ test('promotion of an equipped field pair preserves placement and gear without c
   advisor.setCopies('拜松', 2);
   advisor.addEquipment('维式重锤', '拜松');
   advisor.addShopCandidate('拜松');
-  advisor.addShopCandidate('矩');
+  advisor.addShopCandidate('诗怀雅');
   const before = JSON.parse(JSON.stringify(advisor.run.value));
   assert.equal(advisor.recruitCandidate('拜松'), true);
   const result = advisor.run.value.operators.find((op) => op.name === '拜松');
   assert.equal(result.elite, true);
   assert.equal(result.deployed, true);
-  assert.deepEqual([...advisor.run.value.shop], ['矩']);
+  assert.deepEqual([...advisor.run.value.shop], ['诗怀雅']);
   assert.deepEqual(
     JSON.parse(JSON.stringify(advisor.run.value.equipment)),
     before.equipment,
@@ -554,7 +627,7 @@ test('pool bans distinguish a missing core from all missing native addons', asyn
   assert.equal(isBanned('史尔特尔', new Set(['突袭'])), false);
   assert.equal(isBanned('史尔特尔', new Set(['突袭', '不屈'])), true);
   assert.equal(isBanned('焰尾', new Set(['卡西米尔'])), true);
-  assert.equal(isBanned('矩', new Set(['灵巧'])), false); // 空附加盟约不能 every([]) 误禁
+  assert.equal(isBanned('诗怀雅', new Set(['灵巧'])), false); // 空附加盟约不能 every([]) 误禁
   const run = runWith([], {
     mode: 'restricted',
     shop: ['承曦格雷伊', '史尔特尔', '焰尾'],
@@ -648,7 +721,7 @@ test('deterministic rest producers cross a shared threshold jointly and award it
 test('recorded front targets add only confirmed distinct layers and are cleared atomically when moved', async () => {
   const {recurringValue} =
     await import('../src/lib/recommendation/live/advisorValue.ts');
-  const field = ['渡桥', '寒檀', '拜松', '矩', '风絮'].map(newSlot);
+  const field = ['渡桥', '寒檀', '拜松', '诗怀雅', '风絮'].map(newSlot);
   const context = {
     totalRounds: 14,
     round: 14,
@@ -665,11 +738,11 @@ test('recorded front targets add only confirmed distinct layers and are cleared 
     field[0],
     true,
     stats,
-    {...context, frontTargets: {渡桥: '矩'}},
+    {...context, frontTargets: {渡桥: '诗怀雅'}},
     {field, reserve: []},
   );
   assert.equal(known.score - unknown.score, 4); // 额外确定炎+2；不虚构其他站位
-  assert.match(known.reasons.join(' '), /身前矩/);
+  assert.match(known.reasons.join(' '), /身前诗怀雅/);
   const shared = recurringValue(
     field[0],
     true,
@@ -684,18 +757,18 @@ test('recorded front targets add only confirmed distinct layers and are cleared 
   const advisor = useRunAdvisor();
   advisor.reset();
   for (const name of field.map((slot) => slot.name)) advisor.recruit(name);
-  assert.equal(advisor.setFrontTarget('渡桥', '矩'), true);
-  advisor.setDeployment('矩', false);
+  assert.equal(advisor.setFrontTarget('渡桥', '诗怀雅'), true);
+  advisor.setDeployment('诗怀雅', false);
   assert.deepEqual({...advisor.run.value.frontTargets}, {});
   advisor.undo();
-  assert.equal(advisor.run.value.frontTargets['渡桥'], '矩');
+  assert.equal(advisor.run.value.frontTargets['渡桥'], '诗怀雅');
   assert.equal(advisor.setFrontTarget('渡桥', '渡桥'), false);
-  assert.equal(advisor.run.value.frontTargets['渡桥'], '矩');
+  assert.equal(advisor.run.value.frontTargets['渡桥'], '诗怀雅');
   const restored = sanitizeAdvisorRun({
     ...advisor.run.value,
-    frontTargets: {渡桥: '矩', 寒檀: '矩', 帕拉斯: '矩'},
+    frontTargets: {渡桥: '诗怀雅', 寒檀: '诗怀雅', 帕拉斯: '诗怀雅'},
   });
-  assert.deepEqual(restored.frontTargets, {渡桥: '矩'});
+  assert.deepEqual(restored.frontTargets, {渡桥: '诗怀雅'});
   assert.deepEqual(sanitizeAdvisorRun({}).frontTargets, {});
 });
 
@@ -807,8 +880,8 @@ test('all saved routes guide equal-value choices without replacing rules, funds 
     layers: {},
     updated: 0,
   });
-  const route = saved('我的炎终局', ['拜松', '矩', '夕']);
-  const run = runWith(['拜松', '矩'], {
+  const route = saved('我的炎终局', ['拜松', '诗怀雅', '夕']);
+  const run = runWith(['拜松', '诗怀雅'], {
     mode: 'full',
     mainCovenant: 'mixed',
     round: 14,
@@ -844,11 +917,11 @@ test('all saved routes guide equal-value choices without replacing rules, funds 
   );
   const better = {
     ...run,
-    operators: [...run.operators, owned('乌有')],
+    operators: [...run.operators, owned('截云')],
     shop: ['仇白', '夕'],
   };
   assert.equal(recommendRecruits(better, 5, [route])[0].operator.name, '仇白');
-  const secondRoute = saved('我的炎过渡', ['拜松', '矩', '风絮']);
+  const secondRoute = saved('我的炎过渡', ['拜松', '诗怀雅', '风絮']);
   const conflict = recommendRecruits(run, 5, [route, secondRoute]);
   assert.equal(
     conflict.find((item) => item.operator.name === '夕').preferenceScore,
@@ -857,7 +930,7 @@ test('all saved routes guide equal-value choices without replacing rules, funds 
   const {createAdvisorPreferenceEvaluator} =
     await import('../src/lib/recommendation/live/advisorPreferences.ts');
   const {builtinPlan} = await import('../src/lib/plans/index.ts');
-  const alternate = saved('可替换位置', ['拜松', '矩']);
+  const alternate = saved('可替换位置', ['拜松', '诗怀雅']);
   alternate.ops[0].alt = ['风絮'];
   const context = {
     field: [newSlot('拜松')],
@@ -881,7 +954,7 @@ test('all saved routes guide equal-value choices without replacing rules, funds 
     createAdvisorPreferenceEvaluator([route], {
       ...context,
       mainCovenant: '伊比利亚',
-    })(['拜松', '矩'].map(newSlot)).preference,
+    })(['拜松', '诗怀雅'].map(newSlot)).preference,
     0,
   );
 });
@@ -966,7 +1039,7 @@ test('a route follows the recorded round and accepts its alternative strategies'
 test('an acquisition milestone can favor a swap while the same free deployment favors the empty slot', async () => {
   const {recommendDeployments} =
     await import('../src/lib/recommendation/live/runAdvisor.ts');
-  const run = runWith(['淬羽赫默', '霜叶', '云迹', '拜松', '乌有'], {
+  const run = runWith(['淬羽赫默', '霜叶', '云迹', '拜松', '截云'], {
     mode: 'full',
     round: 14,
     mainCovenant: '炎',

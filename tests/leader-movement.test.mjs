@@ -20,49 +20,43 @@ const field = (grid) => ({
   platforms: [],
 });
 
-// Fixtures pin the patrol order from h07_10/h08_06 and the distinct right-side branch.
-test('fin keeps its spawn segment and the original patrol order on both sides', () => {
-  const {fin, finCore, beast} = LEADER_MOVEMENTS;
-  assert.deepEqual(
-    fin.left.legs.map((leg) => leg.points),
-    [
+// V3_1_1 h07_02/10/11 and h08_02/06 use the lower patrol points in both halves.
+test('fin, gun and beast follow the lower patrol and keep their individual spawn delays', () => {
+  const {fin, finCore, gun, gunCore, beast} = LEADER_MOVEMENTS;
+  for (const movement of [fin, finCore, gun, gunCore, beast]) {
+    assert.deepEqual(
+      movement.left.legs.map((leg) => leg.points),
       [
-        [8, 2],
-        [7, 1],
+        [
+          [8, 3],
+          [7, 4],
+        ],
+        [
+          [7, 4],
+          [1, 4],
+          [7, 4],
+        ],
       ],
+    );
+    assert.deepEqual(
+      movement.right.legs.map((leg) => leg.points),
       [
-        [7, 1],
-        [1, 4],
-        [7, 3],
-        [7, 1],
+        [
+          [8, 3],
+          [9, 4],
+        ],
+        [
+          [9, 4],
+          [15, 4],
+          [9, 4],
+        ],
       ],
-    ],
-  );
-  assert.deepEqual(
-    fin.right.legs.map((leg) => leg.points),
-    [
-      [
-        [8, 2],
-        [9, 3],
-      ],
-      [
-        [9, 3],
-        [15, 4],
-        [9, 1],
-        [9, 3],
-      ],
-    ],
-  );
-  assert.deepEqual(finCore.left.legs, fin.left.legs);
-  assert.deepEqual(finCore.right.legs, fin.right.legs);
+    );
+  }
   assert.equal(finCore.left.delay, 1);
   assert.equal(finCore.right.delay, 0.1);
-  assert.deepEqual(beast.right.legs[1].points, [
-    [9, 1],
-    [15, 4],
-    [9, 3],
-    [9, 1],
-  ]);
+  assert.equal(gunCore.left.delay, 0.1);
+  assert.equal(gunCore.right.delay, 0.1);
 });
 
 test('ground movement takes diagonals but cannot squeeze through touching obstacles', () => {

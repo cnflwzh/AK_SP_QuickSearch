@@ -5,10 +5,10 @@ export const S1_META: SeasonMeta = {
   id: LEGACY_SEASON_ID,
   title: '卫戍协议·规程',
   guideSubtitle: '规程 · 序列Ⅰ',
-  ruleVersion: 'act3autochess.V3_1 / CN 2.7.91',
-  skland: {season: 'act3autochess', version: 'V3_1'},
+  ruleVersion: 'act3autochess.V3_1_1 / CN 2.8.01',
+  skland: {season: 'act3autochess', version: 'V3_1_1'},
   ruleSource:
-    'https://github.com/Kengxxiao/ArknightsGameData/blob/6f63c14e27b847ef74b53b00fe51fc322b3cd7ff/zh_CN/gamedata/excel/activity_table.json',
+    'https://github.com/Kengxxiao/ArknightsGameData/blob/35949bf82406c91c122011149f099281104d4698/zh_CN/gamedata/excel/activity_table.json',
   defaultCovenant: '乌萨斯',
   defaultBuild: '炎',
   baseDeploymentLimit: 8,
@@ -40,7 +40,7 @@ export const S1_META: SeasonMeta = {
     4047, 4054, 4055, 4058, 4064, 4065, 4066, 4072, 4082, 4088, 4098, 4114,
     4116, 4133, 4134, 4137, 4139, 4145, 4146, 4147, 4151, 4162, 4163, 4165,
     4166, 4177, 4179, 4193, 4198, 4202, 4203, 4204, 4207, 4211, 4221, 4222,
-    4224, 4226, 4228, 4230, 4231, 4232, 4244, 4245, 4247,
+    4224, 4226, 4228, 4230, 4231, 4232, 4244, 4245, 4247, 308, 4078, 4169,
   ],
   shareLayerIds: [
     'yan', 'sargon', 'victoria', 'kjerag', 'aegir', 'siracusa', 'kazimierz', 'ursus',
@@ -66,7 +66,7 @@ export const S1_META: SeasonMeta = {
       450, 456, 479, 1013, 1015, 1020, 1026, 1028, 1029, 1032, 1033, 1035, 1041,
       1043, 1044, 1048, 1050, 1052, 1502, 2012, 2013, 2014, 2023, 2024, 2027,
       4011, 4039, 4048, 4056, 4080, 4087, 4117, 4121, 4123, 4132, 4138, 4141,
-      4182, 4194, 4195, 4212, 4217, 4229, 4235, 4246,
+      4182, 4194, 4195, 4212, 4217, 4229, 4235, 4246, 308, 4078, 4152, 4169,
     ],
   },
 };

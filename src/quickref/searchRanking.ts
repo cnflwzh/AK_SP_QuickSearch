@@ -211,8 +211,13 @@ const bountyDocument = indexByItem((item: Bounty) =>
 const trainingDocument = indexByItem((item: TrainingType) =>
   enemyDocument(
     item.name,
-    [...item.tags, ...item.examples, ...rolesForTraining(item.name)],
-    `${item.desc}|${item.attackStyle}|${item.strategy}`,
+    [
+      ...item.tags,
+      ...item.examples,
+      ...(item.battleFactors ?? []).map(([enemy]) => enemy),
+      ...rolesForTraining(item.name),
+    ],
+    `${item.desc}|${item.attackStyle}|${item.strategy}|${item.poolNote ?? ''}`,
   ),
 );
 const leaderDocument = indexByItem((item: Leader) => ({

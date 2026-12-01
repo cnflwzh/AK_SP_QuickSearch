@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {isBuildUnderReview} from '../data/rosterUpdates.ts';
 import {
   ADDON_COVENANTS,
   ALL_COVENANTS,
@@ -100,6 +101,7 @@ test('guide chapter views stay synchronized with season data and routes', () => 
     const html = drawBuild(cov);
     assert.ok(html.includes(`/builds/${COVENANTS[cov].id}`));
     assert.doesNotMatch(html, /<(?:div|svg|span|p)[a-z]+=/i);
+    if (isBuildUnderReview(cov)) continue;
     assert.match(html, /<svg class="spark"/);
     assert.equal(
       (html.match(/<div class="[^"]*" data-key="[^"]*" data-op="/g) ?? [])

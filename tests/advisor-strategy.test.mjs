@@ -4,7 +4,7 @@ import { newSlot } from '../src/lib/plans/index.ts';
 import { explainStrategyTransition } from '../src/lib/recommendation/live/advisorStrategy.ts';
 import { newAdvisorRun, recommendRecruits } from '../src/lib/recommendation/live/runAdvisor.ts';
 
-const names = ['拜松', '矩', '乌有', '风絮', '余', '仇白', '黍', '老鲤', '夕'];
+const names = ['拜松', '截云', '诗怀雅', '风絮', '余', '仇白', '黍', '老鲤', '夕'];
 const field = count => names.slice(0, count).map(newSlot);
 const context = { strategy: '望', format: 'standard', inactiveCovenants: new Set() };
 

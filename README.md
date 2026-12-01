@@ -105,7 +105,7 @@ npm run dev
 
 | 来源 | 页面 | 取用内容 |
 |---|---|---|
-| [ArknightsGameData](https://github.com/Kengxxiao/ArknightsGameData) | [规程 V3_1 游戏数据](https://github.com/Kengxxiao/ArknightsGameData/blob/master/zh_CN/gamedata/excel/activity_table.json) | 招募价格、练度、各模式升级费用与栏位、回合配置、基础认证、可借用 6★ 与系统预设/替补名单、领袖名单与隐秘核心形态；关卡文件核对作战时限 |
+| [ArknightsGameData](https://github.com/Kengxxiao/ArknightsGameData) | [规程 V3_1_1 游戏数据](https://github.com/Kengxxiao/ArknightsGameData/blob/35949bf82406c91c122011149f099281104d4698/zh_CN/gamedata/excel/activity_table.json) | 招募价格、练度、各模式升级费用与栏位、回合配置、基础认证、可借用 6★ 与系统预设/替补名单、领袖名单与隐秘核心形态；关卡文件核对作战时限 |
 | ArknightsGameData | [enemy_handbook_table](https://github.com/Kengxxiao/ArknightsGameData/blob/master/zh_CN/gamedata/excel/enemy_handbook_table.json) | 领袖、隐秘核心与随行敌人的能力描述 |
 | ArknightsGameData | [act3autochess 关卡文件](https://github.com/Kengxxiao/ArknightsGameData/tree/master/zh_CN/gamedata/levels/activities/act3autochess) | 领袖与隐秘核心回合的地图、领袖位置与巡逻路线、随行敌人 |
 | PRTS | [敌人一览](https://prts.wiki/w/%E6%95%8C%E4%BA%BA%E4%B8%80%E8%A7%88) | 领袖头像 |
