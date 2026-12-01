@@ -37,10 +37,10 @@ function fetchPages(notices) {
 test('maintenance release waits for the timestamp in the official time field', async () => {
   const fetchImpl = fetchPages([notice]);
   const time = Date.parse(start);
-  await assert.rejects(
-    verifyMaintenance(update, {fetchImpl, now: time - 1}),
-    /尚未开始/,
-  );
+  await assert.rejects(verifyMaintenance(update, {fetchImpl, now: time - 1}), {
+    message: /尚未开始/,
+    retryAt: time,
+  });
   assert.equal(
     (await verifyMaintenance(update, {fetchImpl, now: time})).maintenanceStart,
     start,
@@ -51,6 +51,13 @@ test('maintenance release waits for the timestamp in the official time field', a
       {fetchImpl, now: time},
     ),
     /时间已变动/,
+  );
+  await assert.rejects(
+    verifyMaintenance(
+      {...update, maintenanceStart: '2028-03-10T06:00:00+08:00'},
+      {fetchImpl, now: time - 1},
+    ),
+    {message: /时间已变动/, retryAt: time},
   );
 });
 

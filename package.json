@@ -19,6 +19,7 @@
     "season:source": "node scripts/season-update-source.mjs",
     "season:prepare": "node scripts/season-update-prepare.mjs",
     "season:release": "node scripts/season-update-release.mjs",
+    "season:watch": "node scripts/season-watch.mjs",
     "check": "npm run lint && npm run check:data && npm test && npm run build",
     "precommit": "node scripts/check-staged.mjs",
     "hooks:install": "node scripts/install-hooks.mjs"

@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 const origin = 'https://ak.hypergryph.com';
 const newsIndex = origin + '/news';
 
-function articleUrl(input) {
+export function articleUrl(input) {
   const url = new URL(input, origin);
   if (url.origin !== origin || !/^\/news\/\d+$/.test(url.pathname))
     throw new Error('需要国服官网公告详情链接');
@@ -22,38 +22,117 @@ async function fetchPage(url, fetchImpl) {
   return response.text();
 }
 
-/** 从官网情报中心的首屏数据读取公告索引；页面改版或没有条目时抛错，供监看任务重试。 */
-export function parseNewsIndex(html) {
+function newsFrames(html) {
   const frames = [];
   for (const match of html.matchAll(
     /self\.__next_f\.push\((\[1,"(?:\\.|[^"\\])*"\])\)\s*;?\s*<\/script>/g,
   )) {
     frames.push(JSON.parse(match[1])[1]);
   }
-  const entries = new Map();
-  for (const line of frames.join('').split('\n')) {
+  return frames.join('');
+}
+
+function newsSection(data) {
+  if (!Array.isArray(data?.list)) throw new Error('公告分页缺少条目列表');
+  return {
+    entries: data.list.map((item) => {
+      if (
+        !/^\d+$/.test(item.cid) ||
+        !item.title ||
+        !Number.isFinite(item.displayTime)
+      )
+        throw new Error('官网公告索引条目无法核实');
+      return {
+        url: articleUrl('/news/' + item.cid),
+        title: item.title,
+        published: item.displayTime,
+        brief: item.brief ?? '',
+      };
+    }),
+    end: data.end !== false,
+  };
+}
+
+/** 保留每个栏目自己的覆盖范围，掉线后可以沿官网分页补查至上次成功检查。 */
+export function parseNewsSections(html) {
+  const sections = {};
+  for (const line of newsFrames(html).split('\n')) {
     const payload = line.match(/^[\da-f]+:(\[.*\])$/i);
     if (!payload || !payload[1].includes('"initialData"')) continue;
     const initial = JSON.parse(payload[1])?.[3]?.initialData;
-    for (const category of Object.values(initial ?? {})) {
-      for (const item of category.list ?? []) {
-        if (
-          !/^\d+$/.test(item.cid) ||
-          !item.title ||
-          !Number.isFinite(item.displayTime)
-        )
-          continue;
-        entries.set(item.cid, {
-          url: articleUrl('/news/' + item.cid),
-          title: item.title,
-          published: item.displayTime,
-          brief: item.brief ?? '',
-        });
+    for (const [name, data] of Object.entries(initial ?? {}))
+      sections[name] = newsSection(data);
+  }
+  if (!Object.values(sections).some((section) => section.entries.length))
+    throw new Error('官网公告索引未能解析，需核对页面结构');
+  return sections;
+}
+
+/** 解析官网 /api/news 的指定栏目页。接口错误不可当作已经翻到底。 */
+export function parseNewsPage(body) {
+  const page = JSON.parse(body);
+  if (page.code !== 0 || typeof page.data?.end !== 'boolean')
+    throw new Error('官网公告分页暂不可用');
+  return newsSection(page.data);
+}
+
+/** 从官网情报中心的首屏数据读取公告索引；页面改版或没有条目时抛错，供监看任务重试。 */
+export function parseNewsIndex(html) {
+  const entries = new Map();
+  for (const section of Object.values(parseNewsSections(html)))
+    for (const item of section.entries) entries.set(item.url, item);
+  return [...entries.values()].sort((a, b) => b.published - a.published);
+}
+
+/** 只读取官方文章标题及正文，避免站点导航、随机资源和构建脚本变化触发更新。 */
+export function parseNewsArticle(html) {
+  // React 在同一条流中用 UTF-8 字节数引用大型正文，正文尾部可能直接连接下一条记录。
+  const frames = Buffer.from(newsFrames(html));
+  const textRecords = new Map();
+  let article;
+  let cursor = 0;
+  while (cursor < frames.length) {
+    const colon = frames.indexOf(58, cursor);
+    if (colon < 0) break;
+    const id = frames.toString('utf8', cursor, colon);
+    if (frames[colon + 1] === 84) {
+      const comma = frames.indexOf(44, colon + 2);
+      const size =
+        comma < 0
+          ? NaN
+          : Number.parseInt(frames.toString('utf8', colon + 2, comma), 16);
+      if (!Number.isSafeInteger(size) || comma + 1 + size > frames.length)
+        throw new Error('官网公告正文记录不完整');
+      cursor = comma + 1 + size;
+      textRecords.set(id, frames.toString('utf8', comma + 1, cursor));
+    } else {
+      const newline = frames.indexOf(10, colon + 1);
+      const end = newline < 0 ? frames.length : newline;
+      const record = frames.toString('utf8', colon + 1, end);
+      if (record.startsWith('[') && record.includes('"articleData"')) {
+        const data = JSON.parse(record)?.[3]?.articleData;
+        if (data) article = data;
       }
+      cursor = end + 1;
     }
   }
-  if (!entries.size) throw new Error('官网公告索引未能解析，需核对页面结构');
-  return [...entries.values()].sort((a, b) => b.published - a.published);
+  const body = article?.data?.startsWith('$')
+    ? textRecords.get(article.data.slice(1))
+    : article?.data;
+  if (typeof body !== 'string' || !article?.title || !/^\d+$/.test(article.cid))
+    throw new Error('无法核实官网公告正文');
+  // 图片里的调整说明也应纳入内容指纹。保留资源路径，忽略图片样式。
+  const images = [...body.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(
+    (m) => m[1].split(/[?#]/)[0],
+  );
+  const text = articleText(body);
+  if (!text && !images.length) throw new Error('官网公告正文为空');
+  return {
+    url: articleUrl('/news/' + article.cid),
+    title: article.title,
+    text,
+    images,
+  };
 }
 
 function articleText(html) {
@@ -95,7 +174,7 @@ export function parseMaintenanceStart(html) {
   return date;
 }
 
-/** 发布前复读公告及后续更正。网络错误、时间不符或尚未开始时抛错，调用者保留候选。 */
+/** 发布前复读官网公告和后续更正。有已核实的未来窗口时，异常的 retryAt 为其毫秒时间戳。 */
 export async function verifyMaintenance(
   update,
   {now = Date.now(), fetchImpl = fetch} = {},
@@ -112,9 +191,6 @@ export async function verifyMaintenance(
       '当前官网索引无法定位登记的维护公告，请核实最近的公告或更正',
     );
   const start = parseMaintenanceStart(html);
-  if (Date.parse(start) !== Date.parse(update.maintenanceStart))
-    throw new Error('官方维护时间已变动，请更新同一记录：' + start);
-  if (now < Date.parse(start)) throw new Error('维护尚未开始：' + start);
   const correction = entries.find(
     (item) =>
       item.url !== url &&
@@ -127,6 +203,16 @@ export async function verifyMaintenance(
     throw new Error(
       '请核对后续维护更正并登记对应的维护公告：' + correction.url,
     );
+  const officialTime = Date.parse(start);
+  const changed = officialTime !== Date.parse(update.maintenanceStart);
+  if (changed || now < officialTime) {
+    const error = new Error(
+      (changed ? '官方维护时间已变动，请更新同一记录：' : '维护尚未开始：') +
+        start,
+    );
+    if (now < officialTime) error.retryAt = officialTime;
+    throw error;
+  }
   return {url, maintenanceStart: start};
 }
 

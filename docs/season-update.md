@@ -2,6 +2,28 @@
 
 维护中，实装数据核对通过后自动发布。公告预览可以提前发布。后续赛季沿用下面的命令与发布流程，活动名、赛季号、源提交和维护安排写在各次更新的 JSON 记录中。
 
+## 本机触发与状态查询
+
+Windows 计划任务 `AK-SP-SeasonWatch` 每两小时在北京时间偶数整点启动一次普通 Node 检测脚本，维护期间沿用这一频率。每轮比较官网公告正文。维护开始后，同时检查上游国服资源涉及的提交。如果数据刚好在一轮检查结束后上传，下一轮会在约两小时后发现，核对和部署另需时间。
+
+相同内容、HTTP 304 和已处理的提交都会跳过。只有相关公告或资源发生变化、官网历史需要补查、或未完成的事件需要续跑时，才会启动本机 `codex exec`。同一轮发现的待办会依次处理。一次处理失败后，留到下一轮重试。部分数据尚未到齐时，处理器退出，由脚本等待后续提交。正式数据发布后，最新修订的勘误继续监看到维护起点后 48 小时。
+
+任务使用当前 Windows 用户的普通登录会话，锁屏期间可运行。关机、休眠或注销期间的检查在恢复登录后补做。首次接管核对最近一周的公告，后续按官网栏目翻页补到上次成功检查的位置。若官网的历史记录不足以覆盖离线时段，会保留缺失的日期和栏目供复核。
+
+每次赛季的监看配置取自项目远端 `main` 的完整提交。在其他工作树发布的新赛季同样会被发现。安装目录须保留检测脚本和 Git 远端配置。来源游标、待办和退避状态保存在 Git 忽略的 `.codex-season-updates/watch/state.json`。每次先持久化待办，再启动 Codex。中断恢复优先核对两站实际部署和已发布的数据来源。维护改期时，同一份数据延后到新的维护时间复核。
+
+```powershell
+npm run season:watch -- --status
+.\scripts\season-watch-task.ps1 Status
+```
+
+首次安装或迁移到另一台 Windows 机器时，先准备 Node、Codex CLI、Git、GitHub CLI 和该用户的发布签名环境。按以下顺序切换。
+
+1. 运行 `npm run season:watch -- --init`，只建立基线并留存发现的待办。重复初始化会保留已有状态。
+2. 运行 `.\scripts\season-watch-task.ps1 Install`，然后用 `npm run season:watch -- --request-probe` 和 `.\scripts\season-watch-task.ps1 Run` 验证这台机器的实际调度会话。探针读取 Git 与 GitHub 并进行一次显式的只读模型往返。用 `--status` 确认 `lastProbe.outcome` 为 `done`。
+3. 停用原先负责同批更新的 Codex 定时任务，执行 `npm run season:watch -- --arm`。手动请求 `.\scripts\season-watch-task.ps1 Run` 后检查 `ticks`、`dispatches` 和来源错误。没有变更时检查次数递增，模型派发数不变。
+4. 需要暂停发布时执行 `npm run season:watch -- --disarm`，仍可收集事件。卸载计划任务使用 `.\scripts\season-watch-task.ps1 Uninstall`，保留状态供恢复。恢复老监看前先停用轻量检测器的派发。
+
 ## 发现和登记
 
 1. 在最新的 `develop` 上运行 `npm run season:notice -- discover`。按官网详情和游戏内调整日志确认是否涉及卫戍协议。手动补录可用 `npm run season:notice -- read <官网公告链接>`。修改公告时更新原记录。
@@ -14,8 +36,9 @@
 | `fromSeasonId`、`fromRuleVersion`、`baselineSourceSha` | 上一正式赛季、正式修订和对应国服完整 Git 提交号。季中更新可省略 `fromSeasonId`。跨季可另给 `baselineActivityId`、`baselineVersion` 锁定旧上游版本。 |
 | `announcementUrl`、`maintenanceStart` | 官方详情链接和带 UTC 偏移的维护起点。若另发更正公告，可保留原文并登记 `maintenanceNoticeUrl`。 |
 | `additions`、`departures`、`expectedSections` | 已确认的固定池进出名单和预期实装变动的分区。如只有数值变化，可用 `covenants`、`equipment`、`strategies`、`rules` 等作为核对目标。记录未知值时保留出处。 |
+| `announcedSourceSha` | 可选，确认仍使用旧游戏数据时的上游完整提交号。用于维护前已提前上传数据的情形；缺省从正式基线比较。 |
 | `buildsUnderReview`、`publication` | 待重新校订的内置流派名；公告期写空数组和 `null`。正式候选填入 `publication.ruleVersion` 和 `publication.sourceSha`。公告名单有出入时附上 `publication.rosterCorrection` 的实际进出名单和证据。 |
-| `dedicatedMonitor` | 已有专用监看负责该次发布时填写其任务 ID；长期监看跳过该次发布，避免重复。 |
+| `maintenanceChecks` | 本次公告的专项复核项，例如特质文字、图解标签或旧档兼容。执行器处理事件时读取此清单。 |
 
 ## 维护中取数和准备
 

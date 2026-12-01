@@ -4,8 +4,13 @@
   "activityId": "act3autochess",
   "fromRuleVersion": "act3autochess.V3_1 / CN 2.7.91",
   "baselineSourceSha": "6f63c14e27b847ef74b53b00fe51fc322b3cd7ff",
+  "announcedSourceSha": "7e560050b03c34661db1d322d008733072352b2a",
   "expectedSections": ["operators", "covenants", "equipment", "strategies"],
-  "dedicatedMonitor": "12-2",
+  "maintenanceChecks": [
+    "复核固定池、所属盟约和初始/精锐特质的结构化字段，并核对同时受两类调整的 8 名干员在图解中的标注。",
+    "补齐公告涉及的普通敌人属性、关卡和难度调整，核实叙拉古隐匿的等时长限定。",
+    "保留更新前的独立快照、旧分享链接和玩家 Box 数据，用实装修订接替公告预览。"
+  ],
   "announcementUrl": "https://ak.hypergryph.com/news/6239",
   "maintenanceStart": "2026-12-02T06:00:00+08:00",
   "additions": ["镜匠", "截云", "诗怀雅"],
