@@ -390,6 +390,10 @@ function inventory(
   };
 }
 
+// 旧版速查将「每回合至多叠加 N 层」简写为「每回合至多 N 层」。两侧只在判等时统一这一处措辞。
+const comparableTrait = (value: string | number) =>
+  String(value).replace(/每回合至多叠加(\d+)层/g, '每回合至多$1层');
+
 function compareGroup(
   group: SeasonEntityGroup,
   before: Inventory,
@@ -413,7 +417,14 @@ function compareGroup(
       for (const field of keys) {
         const a = left.fields[field] ?? '',
           b = right.fields[field] ?? '';
-        if (a !== b) changes.push({field, before: a, after: b});
+        if (a === b) continue;
+        if (
+          group === 'operators' &&
+          (field === 'trait' || field === 'elite') &&
+          comparableTrait(a) === comparableTrait(b)
+        )
+          continue;
+        changes.push({field, before: a, after: b});
       }
       if (changes.length) {
         changed.push({name, changes});

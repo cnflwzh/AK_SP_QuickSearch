@@ -45,6 +45,42 @@ test('12 月 2 日预览链接转到正式修订，卡池差异使用独立的�
   );
 });
 
+test('12 月 2 日正式图解区分八名盟约与特质双改干员和等价措辞', () => {
+  const revision = COMPARISON_VERSIONS.find(
+    ({id}) => id === resolveComparisonAlias('s1@2026-12-02'),
+  );
+  const comparison = buildSeasonVisualComparison(originalS1, revision.season, {
+    patchNotes: revision.patchNotes,
+  });
+  const chips = buildSeasonDiffInfographic(comparison).operatorTiers.flatMap(
+    (tier) => tier.modifiedOps,
+  );
+  assert.deepEqual(
+    new Set(chips.filter(({tag}) => tag === '盟约+特质').map(({name}) => name)),
+    new Set(['拉普兰德', '陨星', '拜松', '卡达', '折光', '黑键', '艾丽妮', '蕾缪安']),
+  );
+  assert.equal(chips.find(({name}) => name === '溯光星源')?.tag, '盟约');
+  assert.ok(!chips.some(({name}) => name === '可露希尔' || name === '夕'));
+
+  const trait = comparison.entries
+    .find(({name}) => name === '溯光星源')
+    .rows.find(({key}) => key === 'trait');
+  assert.equal(trait.changed, false);
+  assert.match(trait.before, /每回合至多18层/);
+  assert.match(trait.after, /每回合至多叠加18层/);
+
+  const higherCap = {
+    ...revision.season,
+    operators: revision.season.operators.map((op) => op.name === '溯光星源'
+      ? {...op, trait: op.trait.replace('叠加18层', '叠加19层')}
+      : op),
+  };
+  const changes = diffSeasons(originalS1, higherCap).operators.changed
+    .find(({name}) => name === '溯光星源').changes;
+  assert.match(changes.find(({field}) => field === 'trait').after, /至多叠加19层/);
+  assert.ok(!changes.some(({field}) => field === 'elite'));
+});
+
 test('通用公告、确认发布与归档可连续跨季和更新季中修订', () => {
   const revision = (id, ruleVersion) => ({
     ...originalS1, meta: {...originalS1.meta, id, ruleVersion},
