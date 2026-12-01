@@ -5,6 +5,7 @@ import {
   COVENANTS,
   EQUIP,
   OPERATOR,
+  PLAN_OPERATOR,
   STRATEGY,
   buildByName,
 } from '../../../data/index.ts';
@@ -53,7 +54,7 @@ export interface PlanIcon {
   name: string;
 }
 
-/** 从外部数据还原已知图标，缺省或已失效的条目交由界面显示默认图标。 */
+/** 读取已知图标，兼容旧流派使用的离池干员头像；未收录的图标使用默认值。 */
 export function readPlanIcon(value: unknown): PlanIcon | undefined {
   if (
     !record(value) ||
@@ -63,8 +64,8 @@ export function readPlanIcon(value: unknown): PlanIcon | undefined {
   )
     return;
   const kind = value.kind as PlanIcon['kind'];
-  if (Object.hasOwn(PLAN_ICON_CATALOGS[kind], value.name))
-    return {kind, name: value.name};
+  const catalog = kind === 'operator' ? PLAN_OPERATOR : PLAN_ICON_CATALOGS[kind];
+  if (Object.hasOwn(catalog, value.name)) return {kind, name: value.name};
 }
 
 /** 预设默认沿用同名盟约徽章，自建流派缺省时使用通用图标。 */
@@ -189,7 +190,7 @@ export const samePlan = (a: Plan, b: Plan): boolean =>
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 const knownOp = (name: unknown): name is string =>
-  typeof name === 'string' && Object.hasOwn(OPERATOR, name);
+  typeof name === 'string' && Object.hasOwn(PLAN_OPERATOR, name);
 const knownEq = (name: unknown): name is string =>
   typeof name === 'string' && Object.hasOwn(EQUIP, name);
 

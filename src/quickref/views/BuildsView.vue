@@ -6,6 +6,7 @@ import {
   COVENANTS,
   DEFAULT_BUILD_ID,
   OPERATOR,
+  PLAN_OPERATOR,
   STRATEGY,
   TIER_LABELS,
   buildByName,
@@ -38,9 +39,11 @@ import {useCompactPlanner} from '../planner/useCompactPlanner.ts';
 import {
   presetOf,
   presetFormation,
+  presetUnderReview,
   presets,
   current,
   editing,
+  editingStageKey,
   runKey,
   runStageKey,
   stageKey,
@@ -90,6 +93,8 @@ import ConfirmButton from '../components/ConfirmButton.vue';
 import EmptyState from '../components/EmptyState.vue';
 import SectionHeading from '../components/SectionHeading.vue';
 import StatusNotice from '../components/StatusNotice.vue';
+import RosterChangeNotice from '../components/RosterChangeNotice.vue';
+import {activePlanOps} from '../../lib/plans/activeRoster.ts';
 
 const lineupDir = ref<SubTabDirection>('');
 /**
@@ -153,9 +158,12 @@ function selectBuild(key: string): void {
   closeBuildMenu();
   void navigate(buildLocation(key));
 }
-function editBuild(key: string): void {
+const requestedSlot = ref('');
+function editBuild(key: string, slotName = ''): void {
   pickerOpen.value = false;
   closeBuildMenu();
+  editingStageKey.value = key === current.value.key ? selectedStage.value : '';
+  requestedSlot.value = slotName;
   void navigate(buildLocation(key, true));
 }
 function duplicateBuild(key: string): void {
@@ -224,6 +232,7 @@ const presetBoxMap = computed(() => {
   if (!hasAnyBox.value) return map;
   // 关闭目录后，翻回合或调整阵容只需计算当前流派。
   for (const item of pickerOpen.value ? presets.value : [current.value]) {
+    if (presetUnderReview(item)) continue;
     const {ops} = presetFormation(item);
     if (!ops.length) continue;
     const assessment = evaluateLineupBox(ops, operatorBox);
@@ -292,8 +301,8 @@ const pickerGroups = computed(() =>
       icon: effectivePlanIcon(item.plan),
       accent: presetColor(item),
       modified: item.modified,
-      badge: item.boxBadge?.text,
-      badgeTitle: item.boxBadge?.title,
+      badge: presetUnderReview(item) ? '待校订' : item.boxBadge ? `Box ${item.boxBadge.text}` : undefined,
+      badgeTitle: presetUnderReview(item) ? '上一版攻略，等待校订' : item.boxBadge?.title,
       ban: banImpact.value.get(item.key),
     })),
   })),
@@ -349,7 +358,7 @@ watch(
 const selectedStage = computed<string>({
   get() {
     const source = p.value.plan;
-    const key = isRun.value ? runStageKey.value : viewedStage.value;
+    const key = viewedStage.value ?? (isRun.value ? runStageKey.value : null);
     if (key === null && !source.ops.length) {
       const first = source.stages?.find((s) => s.ops.length);
       if (first) return stageKey(first);
@@ -357,21 +366,29 @@ const selectedStage = computed<string>({
     return source.stages?.some((s) => stageKey(s) === key) ? key! : '';
   },
   set(key) {
-    viewedStage.value = key;
-    if (isRun.value) setRun(p.value.key, key);
+    const lineup = stageOf(p.value.plan, key) ?? p.value.plan;
+    // 只剩历史槽位的阶段仍能查看，同时保留局内正在使用的有效阶段。
+    if (isRun.value && activePlanOps(lineup.ops).length) {
+      setRun(p.value.key, key);
+      viewedStage.value = null;
+    } else viewedStage.value = key;
   },
 });
 const stage = computed(() =>
   stageOf(p.value.plan, selectedStage.value),
 );
 const formation = computed(() => stage.value ?? p.value.plan);
+const activeSlots = computed(() => activePlanOps(formation.value.ops));
+const retiredCount = computed(() => formation.value.ops.length - activeSlots.value.length);
 function toggleCurrentRun(): void {
   if (isRun.value) endRun();
-  else
+  else {
     setRun(
       p.value.key,
-      formation.value.ops.length ? selectedStage.value : undefined,
+      activeSlots.value.length ? selectedStage.value : undefined,
     );
+    viewedStage.value = null;
+  }
   closeBuildMenu();
 }
 const lineupTabs = computed<readonly SubTabItem<0 | 1>[]>(() => [
@@ -403,7 +420,7 @@ const coreBase = computed(() =>
 const accent = computed(() => presetColor(p.value));
 const slotEntries = computed(() =>
   formation.value.ops
-    .map((slot) => ({slot, operator: OPERATOR[slot.name]}))
+    .map((slot) => ({slot, operator: PLAN_OPERATOR[slot.name]}))
     .filter(
       (entry): entry is {slot: PlanOp; operator: Operator} => !!entry.operator,
     ),
@@ -427,14 +444,14 @@ const GRAB_STAGES: readonly {
   {label: '后期抓牌', range: 'Ⅴ–Ⅵ 阶', tiers: [5, 6]},
 ];
 const grabStages = computed(() => {
-  const mainNames = new Set(slotEntries.value.map((e) => e.operator.name));
-  const items: GrabItem[] = slotEntries.value.map(({slot, operator}) => ({
-    operator,
+  const mainNames = new Set(activeSlots.value.map((slot) => slot.name));
+  const items: GrabItem[] = activeSlots.value.map((slot) => ({
+    operator: OPERATOR[slot.name],
     slot,
     replaces: [],
   }));
   const altTargets = new Map<string, string[]>();
-  for (const {slot} of slotEntries.value) {
+  for (const slot of activeSlots.value) {
     for (const altName of slot.alt) {
       if (mainNames.has(altName) || !OPERATOR[altName]) continue;
       const list = altTargets.get(altName);
@@ -472,7 +489,8 @@ const headerSummary = computed(
       .slice(0, 3)
       .map((s) => `${s.count} ${s.name}`)
       .join(' · ') ||
-    (formation.value.ops.length ? `${formation.value.ops.length} 名干员` : ''),
+    (retiredCount.value ? `${activeSlots.value.length} 人可用 · ${retiredCount.value} 人已离池`
+      : formation.value.ops.length ? `${formation.value.ops.length} 名干员` : ''),
 );
 /** 已成型盟约的效果；方案里填过层数的按层数代入 */
 const effects = computed(() =>
@@ -515,7 +533,7 @@ const primaryStrategy = computed(() => STRATEGY[p.value.plan.strategy]);
 const planEquipNotes = computed(() => equipNotes(formation.value.ops));
 const cost = computed(() => planCost(formation.value.ops));
 const coreNames = computed(() =>
-  formation.value.ops.filter((s) => s.core).map((s) => s.name),
+  activeSlots.value.filter((s) => s.core).map((s) => s.name),
 );
 const assignedEquips = computed(() =>
   slotEntries.value.filter(({slot}) => slot.eq.length > 0),
@@ -525,7 +543,7 @@ const equipment = computed(() => {
   const guide = selected
     ? currentGuide.value?.rounds.find((row) => row.from === selected.from && row.to === selected.to)
     : currentGuide.value?.formation;
-  return [...lineupEquipment(formation.value.ops, base.value?.equipment, guide?.equipment)];
+  return [...lineupEquipment(activeSlots.value, base.value?.equipment, guide?.equipment)];
 });
 function remove(): void {
   removePreset(p.value.key);
@@ -566,6 +584,7 @@ watch(
   },
 );
 const currentBoxAssessment = computed(() => {
+  if (presetUnderReview(p.value)) return undefined;
   if (formation.value === presetFormation(p.value))
     return presetBoxMap.value.get(p.value.key);
   if (!hasAnyBox.value) return undefined;
@@ -589,7 +608,7 @@ const hasBuildNotes = computed(
     Boolean(currentBoxAssessment.value && slotEntries.value.length),
 );
 const hasEquipment = computed(
-  () => equipment.value.length > 0 || planEquipNotes.value.length > 0,
+  () => equipment.value.length > 0 || planEquipNotes.value.length > 0 || assignedEquips.value.length > 0,
 );
 const hasLoadout = computed(
   () => strategies.value.length > 0 || hasEquipment.value,
@@ -768,7 +787,9 @@ watch(
   <PlannerView
     v-if="editing"
     :key="p.key"
+    :initial-slot="requestedSlot"
     class="build-page-in"
+    @opened-slot="requestedSlot = ''"
     @vue:mounted="onEditorReady"
     @done="completeEdit">
     <template #library>
@@ -811,7 +832,7 @@ watch(
             {{ compact ? '去抓牌' : '去盟约抓牌' }}
           </button>
           <button
-            v-if="(!compact && isRun) || (!isRun && hasPlanOperators(p.plan))"
+            v-if="(!compact && isRun) || (!isRun && !presetUnderReview(p) && hasPlanOperators(p.plan))"
             type="button"
             :class="['build-control', {'build-run': !isRun}]"
             @click="toggleCurrentRun">
@@ -826,7 +847,7 @@ watch(
           </button>
           <button
             v-if="
-              !p.builtin && !isRun && (!compact || !hasPlanOperators(p.plan))
+              !p.builtin && !isRun && (!compact || !hasPlanOperators(p.plan) || retiredCount > 0)
             "
             type="button"
             :class="[
@@ -932,7 +953,7 @@ watch(
             {{ activePanel === 'share' ? '收起分享' : '分享' }}
           </button>
           <button
-            v-if="p.builtin || isRun || (compact && hasPlanOperators(p.plan))"
+            v-if="p.builtin || isRun || (compact && hasPlanOperators(p.plan) && !retiredCount)"
             type="button"
             class="build-control build-icon-label"
             @click="editBuild(p.key)">
@@ -970,7 +991,7 @@ watch(
             复制
           </button>
           <button
-            v-if="slotEntries.length"
+            v-if="activeSlots.length"
             type="button"
             class="build-control build-icon-label"
             :class="{on: banOpen}"
@@ -995,19 +1016,19 @@ watch(
             盟约禁选
           </button>
           <template
-            v-if="coreNames.length && coreNames.length < formation.ops.length">
+            v-if="coreNames.length && coreNames.length < activeSlots.length">
             <OperatorRequestButton
               :names="coreNames"
               :build-name="p.plan.name"
               label="求核心" />
             <OperatorRequestButton
-              :names="formation.ops.map((slot) => slot.name)"
+              :names="activeSlots.map((slot) => slot.name)"
               :build-name="p.plan.name"
               label="求整队" />
           </template>
           <OperatorRequestButton
-            v-else
-            :names="formation.ops.map((slot) => slot.name)"
+            v-else-if="activeSlots.length"
+            :names="activeSlots.map((slot) => slot.name)"
             :build-name="p.plan.name" />
           <ConfirmButton
             v-if="p.modified"
@@ -1038,6 +1059,11 @@ watch(
         :plan="p.plan" />
 
       <section class="build-roster" aria-label="当前阵容">
+        <StatusNotice
+          v-if="presetUnderReview(p)"
+          tone="warning"
+          message="上一版攻略 · 待校订。当前推荐已暂停，可复制后调整阵容。" />
+        <RosterChangeNotice :ops="p.plan.ops" :stages="p.plan.stages" />
         <div
           v-if="p.plan.stages?.length || slotEntries.length"
           class="formation-tools">
@@ -1073,7 +1099,8 @@ watch(
                 :key="entry.operator.name"
                 :operator="entry.operator"
                 :slot-meta="entry.slot"
-                show-tier />
+                show-tier
+                @edit-retired="editBuild(p.key, entry.slot.name)" />
             </div>
             <div v-if="withAlts.length" class="balt">
               <span class="k">过渡 / 备选</span>
@@ -1087,9 +1114,10 @@ watch(
                     :key="altName"
                     type="button"
                     class="balt-chip"
-                    :data-t="OPERATOR[altName]?.tier"
-                    :data-op="altName"
-                    @click="actions.openDetail('op', altName)">
+                    :data-t="PLAN_OPERATOR[altName]?.tier"
+                    :data-op="OPERATOR[altName] ? altName : undefined"
+                    :title="OPERATOR[altName] ? undefined : '编辑这个备选所在的槽位'"
+                    @click="OPERATOR[altName] ? actions.openDetail('op', altName) : editBuild(p.key, slot.name)">
                     <img
                       v-if="avatarSrc(altName)"
                       :src="avatarSrc(altName)"
@@ -1098,15 +1126,16 @@ watch(
                       height="22"
                       loading="lazy" />
                     <i class="tn">
-                      {{ TIER_LABELS[OPERATOR[altName]?.tier ?? 0] }}
+                      {{ TIER_LABELS[PLAN_OPERATOR[altName]?.tier ?? 0] }}
                     </i>
                     <b>{{ altName }}</b>
+                    <small v-if="!OPERATOR[altName]">已离池</small>
                   </button>
                   <span class="balt-to">→ 替</span>
                   <button
                     type="button"
                     class="balt-target"
-                    @click="actions.openDetail('op', slot.name)">
+                    @click="OPERATOR[slot.name] ? actions.openDetail('op', slot.name) : editBuild(p.key, slot.name)">
                     {{ slot.name }}
                   </button>
                 </span>
@@ -1114,6 +1143,7 @@ watch(
             </div>
           </template>
           <div v-else class="bgrab-stages">
+            <EmptyState v-if="!grabStages.length" compact message="本阵容的干员均已离开固定池" />
             <section
               v-for="stage in grabStages"
               :key="stage.label"
@@ -1176,8 +1206,8 @@ watch(
             核心
           </span>
           <span>
-            <b>{{ slotEntries.length }}</b>
-            人
+            <b>{{ activeSlots.length }}</b>{{ retiredCount ? ' 人可用' : ' 人' }}
+            <template v-if="retiredCount"> · {{ retiredCount }} 人已离池</template>
           </span>
           <span>
             招募
@@ -1218,7 +1248,7 @@ watch(
           </p>
         </div>
       </section>
-      <div v-if="slotEntries.length" class="bneed">
+      <div v-if="activeSlots.length" class="bneed">
         <span v-if="needs.length" class="k">需要盟约</span>
         <button
           v-for="s in needs"
@@ -1248,7 +1278,7 @@ watch(
       </div>
 
       <BuildBanPanel
-        v-if="slotEntries.length && banOpen"
+        v-if="activeSlots.length && banOpen"
         v-model:show-all="showAllBans"
         v-model:forced="forced"
         :plan="p.plan"
@@ -1448,7 +1478,7 @@ watch(
                 <button
                   type="button"
                   class="b-eq-op"
-                  @click="actions.openDetail('op', slot.name)">
+                  @click="OPERATOR[slot.name] ? actions.openDetail('op', slot.name) : editBuild(p.key, slot.name)">
                   {{ slot.name }}
                 </button>
                 <i aria-hidden="true">→</i>

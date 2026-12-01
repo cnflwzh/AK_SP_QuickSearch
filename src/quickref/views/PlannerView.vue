@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import {computed, nextTick, ref, watch} from 'vue';
+import {computed, nextTick, onMounted, ref, watch} from 'vue';
 import {
   BORROW_LIMIT,
   OPERATORS,
   OPERATOR,
+  PLAN_OPERATOR,
   OPERATOR_TYPES,
   COMBAT_ROLE_LABELS,
   EQUIPMENT,
@@ -51,6 +52,7 @@ import {suggestions, alternatesFor} from '../../lib/recommendation/index.ts';
 import {
   current,
   presets,
+  presetUnderReview,
   editingId,
   editingStageKey,
   stageKey,
@@ -70,6 +72,8 @@ import SearchInput from '../components/SearchInput.vue';
 import SelectInput, {type SelectOption} from '../components/SelectInput.vue';
 import EmptyState from '../components/EmptyState.vue';
 import StatusNotice from '../components/StatusNotice.vue';
+import RosterChangeNotice from '../components/RosterChangeNotice.vue';
+import {activePlanOps} from '../../lib/plans/activeRoster.ts';
 import ConfirmButton from '../components/ConfirmButton.vue';
 import CovenantIcon from '../components/CovenantIcon.vue';
 import PlanCovenants from '../components/PlanCovenants.vue';
@@ -95,7 +99,8 @@ import {
   buildId,
   buildKey,
 } from '../../router/entities.ts';
-const emit = defineEmits<{done: []}>();
+const props = defineProps<{initialSlot?: string}>();
+const emit = defineEmits<{done: []; 'opened-slot': []}>();
 const actions = useQuickrefActions();
 const stages = computed(() => plan.value.stages ?? []);
 const stage = computed(() =>
@@ -107,9 +112,11 @@ watch([editingStageKey, stage], ([key, item]) => {
 });
 const formation = computed(() => stage.value ?? plan.value);
 const ops = computed(() => formation.value.ops);
+const activeSlots = computed(() => activePlanOps(ops.value));
+const retiredCount = computed(() => ops.value.length - activeSlots.value.length);
 const inPlan = computed(() => new Set(ops.value.map((op) => op.name)));
 const stats = computed(() => covenantStats(ops.value, formation.value.layers));
-const canRun = computed(() => hasPlanOperators(plan.value));
+const canRun = computed(() => !presetUnderReview(current.value) && hasPlanOperators(plan.value));
 
 function setIcon(icon?: PlanIcon): void {
   // 再次选中预设自带的盟约，与恢复默认等效，不留下仅图标不同的修改版。
@@ -161,7 +168,7 @@ const compareOptions = computed<readonly SelectOption<string>[]>(() => [
 const templatePresetOptions = computed<readonly SelectOption<string>[]>(() => [
   {value: '', label: '选择参考流派…'},
   ...presets.value
-    .filter((x) => x.plan.id !== plan.value.id && x.plan.ops.length > 0)
+    .filter((x) => x.plan.id !== plan.value.id && !presetUnderReview(x) && x.plan.ops.length > 0)
     .map((x) => ({
       value: x.key,
       label: `${x.builtin ? '' : '我的 · '}${x.plan.name}`,
@@ -188,7 +195,7 @@ function finishAndRun(): void {
   if (!canRun.value) return;
   setRun(
     current.value.key,
-    ops.value.length ? editingStageKey.value : undefined,
+    activeSlots.value.length ? editingStageKey.value : undefined,
   );
   emit('done');
 }
@@ -372,7 +379,7 @@ function dropEquip(i: number): void {
 /* 备选：主选抓不到时的次级选择。点备选 = 和主选互换（看换人后的盟约），× = 移除 */
 const activeBox = computed(() => (hasAnyBox.value ? operatorBox : undefined));
 const altSuggest = computed(() =>
-  slot.value
+  slot.value && OPERATOR[slot.value.name]
     ? alternatesFor(
         slot.value,
         ops.value,
@@ -384,7 +391,7 @@ const altSuggest = computed(() =>
 );
 const earlyTransitionSuggest = computed(() => {
   const s = slot.value;
-  if (!s || OPERATOR[s.name].tier < 3) return [];
+  if (!s || !OPERATOR[s.name] || OPERATOR[s.name].tier < 3) return [];
   const targetCovs = OPERATOR[s.name].covenants;
   return OPERATORS.filter(
     (o) =>
@@ -422,7 +429,7 @@ function dropAlt(i: number): void {
 }
 function swapAlt(i: number): void {
   const s = slot.value;
-  if (!s || inPlan.value.has(s.alt[i])) return;
+  if (!s || !OPERATOR[s.alt[i]] || inPlan.value.has(s.alt[i])) return;
   const next = s.alt[i];
   s.alt.splice(i, 1, s.name);
   s.name = next;
@@ -484,6 +491,20 @@ function editSlot(i: number): void {
   replacing.value = false;
   if (compact.value) mobilePanel.value = 'slot';
 }
+onMounted(async () => {
+  if (!props.initialSlot) return;
+  // 等容器查询确定桌面/小窗后，在正确的编辑器内打开原阶段的槽位。
+  await nextTick();
+  const index = ops.value.findIndex((item) => item.name === props.initialSlot);
+  if (index >= 0) {
+    editSlot(index);
+    if (!compact.value) {
+      await nextTick();
+      root.value?.querySelector<HTMLButtonElement>('#planner-slot-editor .pl-replace')?.focus();
+    }
+  }
+  emit('opened-slot');
+});
 
 /* ---------- 计算 ---------- */
 /* 盟约层数：每个盟约各自的层数，存在方案里，随分享码一起分享 */
@@ -538,7 +559,7 @@ function borrowRiskOperators(names: readonly string[]): void {
   }
 }
 const recs = computed(() =>
-  suggestions(ops.value, 8, formation.value.layers, activeBox.value),
+  lineupFull.value ? [] : suggestions(activeSlots.value, 8, formation.value.layers, activeBox.value),
 );
 const notes = computed(() => equipNotes(ops.value));
 const replacingStrategy = computed(
@@ -849,8 +870,10 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
           <h4>
             阵容
             <span class="tag">{{ ops.length }} / {{ MAX_OPS }}</span>
+            <span v-if="retiredCount" class="hint">{{ activeSlots.length }} 人可用 · {{ retiredCount }} 人已离池</span>
             <span class="hint">点头像编辑 · 小头像是过渡/备选</span>
           </h4>
+          <RosterChangeNotice :ops="ops" :label="stage ? stageLabel(stage) : '终盘'" />
           <div class="pl-slots">
             <button
               v-for="(s, i) in ops"
@@ -869,15 +892,15 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                   : undefined
               "
               :aria-haspopup="compact ? 'dialog' : undefined"
-              :data-t="OPERATOR[s.name].tier"
-              :data-op="s.name"
+              :data-t="PLAN_OPERATOR[s.name].tier"
+              :data-op="OPERATOR[s.name] ? s.name : undefined"
               :style="{'--i': i}"
               @click="editSlot(i)">
               <i class="no">{{ i + 1 }}</i>
               <span class="av">
                 <img :src="avatarSrc(s.name)" alt="" width="56" height="56" />
-                <b class="tr" :title="`${OPERATOR[s.name].tier} 阶`">
-                  {{ TIER_LABELS[OPERATOR[s.name].tier] }}
+                <b class="tr" :title="`${PLAN_OPERATOR[s.name].tier} 阶`">
+                  {{ TIER_LABELS[PLAN_OPERATOR[s.name].tier] }}
                 </b>
               </span>
               <span class="nm">
@@ -890,7 +913,8 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                 </b>
                 {{ s.name }}
               </span>
-              <span class="dots">
+              <small v-if="!OPERATOR[s.name]" class="hint">已离池</small>
+              <span v-else class="dots">
                 <u
                   v-for="c in OPERATOR[s.name].covenants"
                   :key="c"
@@ -910,7 +934,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                   v-for="a in s.alt"
                   :key="a"
                   :src="avatarSrc(a)"
-                  :data-t="OPERATOR[a].tier"
+                  :data-t="PLAN_OPERATOR[a].tier"
                   alt=""
                   width="18"
                   height="18" />
@@ -966,7 +990,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
               class="pl-edit">
               <template v-if="!compact || mobilePanel === 'slot'">
                 <div class="pl-edit-head">
-                  <span class="pl-edit-av" :data-t="OPERATOR[slot.name].tier">
+                  <span class="pl-edit-av" :data-t="PLAN_OPERATOR[slot.name].tier">
                     <img
                       :src="avatarSrc(slot.name)"
                       alt=""
@@ -975,7 +999,8 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                   </span>
                   <span class="pl-edit-id">
                     <b>{{ slot.name }}</b>
-                    <small>
+                    <small v-if="!OPERATOR[slot.name]">已离开固定池 · 可在下方更换或移出</small>
+                    <small v-else>
                       {{ TIER_LABELS[OPERATOR[slot.name].tier] }} 阶 ·
                       <template
                         v-for="(c, k) in OPERATOR[slot.name].covenants"
@@ -987,6 +1012,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                   </span>
                   <span class="pl-edit-flags">
                     <button
+                      v-if="OPERATOR[slot.name]"
                       type="button"
                       class="pl-detail-btn"
                       @click="actions.openDetail('op', slot.name)">
@@ -1014,6 +1040,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                   </span>
                 </div>
                 <p
+                  v-if="OPERATOR[slot.name]"
                   class="pl-trait"
                   v-html="
                     fx(
@@ -1066,10 +1093,15 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                     <span
                       v-for="(a, k) in slot.alt"
                       :key="a"
-                      class="pl-alt"
-                      :data-t="OPERATOR[a].tier"
-                      :data-op="a">
+                      :class="OPERATOR[a] ? 'pl-alt' : 'retired-alt'"
+                      :data-t="PLAN_OPERATOR[a].tier"
+                      :data-op="OPERATOR[a] ? a : undefined">
+                      <span v-if="!OPERATOR[a]" class="retired-alt-name">
+                        <img :src="avatarSrc(a)" alt="" width="24" height="24" />
+                        {{ a }} · 已离池
+                      </span>
                       <button
+                        v-else
                         type="button"
                         :disabled="inPlan.has(a)"
                         :title="inPlan.has(a) ? '已在阵容里' : '换上场'"
@@ -1082,7 +1114,14 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                         {{ a }}
                         <b>⇄</b>
                       </button>
+                      <ConfirmButton
+                        v-if="!OPERATOR[a]"
+                        label="移除"
+                        confirm-label="确认移除"
+                        :reset-key="a"
+                        @confirm="dropAlt(k)" />
                       <button
+                        v-else
                         type="button"
                         class="x"
                         aria-label="移除过渡/备选"
@@ -1135,6 +1174,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                   </span>
                   <button
                     type="button"
+                    class="pl-replace"
                     :class="{on: replaceMode}"
                     :aria-pressed="!compact ? replaceMode : undefined"
                     @click="
@@ -1209,7 +1249,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
             </span>
           </div>
 
-          <div v-if="ops.length" class="pl-diag" aria-label="阵容实战职能体检">
+          <div v-if="activeSlots.length" class="pl-diag" aria-label="阵容实战职能体检">
             <span class="k">
               职能体检
               <small v-if="diagnostics.missingEssential.length" class="warn">
@@ -1808,6 +1848,27 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
 </template>
 
 <style scoped>
+.retired-alt,
+.retired-alt-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.retired-alt {
+  flex-wrap: wrap;
+  max-width: 100%;
+  padding: 2px 5px;
+  border: 1px dashed var(--line2);
+  border-radius: 6px;
+}
+.retired-alt-name {
+  color: var(--ink2);
+  font-size: 12px;
+}
+.retired-alt-name img {
+  border-radius: 4px;
+  filter: grayscale(1);
+}
 .pl-mobile-actions {
   grid-template-columns: .75fr .75fr 1fr .75fr 1.35fr 1.25fr;
 }

@@ -1,6 +1,6 @@
 /** 图片资源路径。名称查不到时返回空字符串，调用方据此省略 <img> */
 import {
-  OPERATOR,
+  PLAN_OPERATOR,
   EQUIP,
   STRATEGY,
   LEADER,
@@ -11,7 +11,7 @@ import type {PlanIcon} from '../plans/model.ts';
 const IMG = '/assets/img';
 
 export const avatarSrc = (name: string): string =>
-  OPERATOR[name] ? `${IMG}/avatars/${OPERATOR[name].avatar}.webp` : '';
+  PLAN_OPERATOR[name] ? `${IMG}/avatars/${PLAN_OPERATOR[name].avatar}.webp` : '';
 export const equipIconSrc = (name: string): string =>
   EQUIP[name] ? `${IMG}/equipment/${EQUIP[name].icon}.webp` : '';
 export const portraitSrc = (name: string): string =>

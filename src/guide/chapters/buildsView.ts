@@ -9,6 +9,7 @@ import {
   lineupCovenantCount,
   rosterOf,
 } from '../../../data/index.ts';
+import {isBuildUnderReview} from '../../../data/rosterUpdates.ts';
 import {esc, html, range} from '../../lib/ui/dom.ts';
 import {glossaryHtml} from '../../lib/ui/glossaryText.ts';
 import {avatar, color, cv, emblem, eq, op, st} from '../chips.ts';
@@ -54,6 +55,13 @@ export function drawBuild(name: string) {
   const build = CORE_BUILDS[name];
   const roster = rosterOf(name);
   const covenant = COVENANTS[name];
+  if (!build || !covenant) return '';
+  if (isBuildUnderReview(name)) {
+    return html`<div class="card">
+      <p>本次更新后，「${esc(name)}」的推荐阵容正在校订。</p>
+      <a class="qlink" href="/builds/${esc(covenant.id)}">查看旧版流派 ${iconSvg('link', 'g-ic sm')}</a>
+    </div>`;
+  }
 
   const tierRows = TIERS.map((tier) => {
     const list = roster.filter((o) => o.tier === tier);
@@ -158,7 +166,7 @@ export function drawBuild(name: string) {
 /** Format the shared mixed-build recommendations without modifying their data. */
 export function mixedBuilds() {
   const out: Record<string, string> = {};
-  out.hyb = MIXED_BUILDS.map(
+  out.hyb = MIXED_BUILDS.filter((build) => !isBuildUnderReview(build.name)).map(
     (b) => html`
       <div class="card">
         <div class="hyb-head">

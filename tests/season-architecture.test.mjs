@@ -20,6 +20,7 @@ import {
   MIXED_BUILDS,
   MIXED_BUILD_IDS,
   OPERATOR,
+  PLAN_OPERATOR,
   OPERATORS,
   RESERVE_COVENANTS,
   REGISTERED_SEASON_IDS,
@@ -38,6 +39,7 @@ import {
 } from '../data/index.ts';
 import {SEASONS, getSeason} from '../data/seasons/registry.ts';
 import {CURRENT_SEASON} from '../data/season.ts';
+import {isBuildUnderReview} from '../data/rosterUpdates.ts';
 import {diffSeasons} from '../src/lib/season/diff.ts';
 import {
   leaderGlossaryTerms,
@@ -94,6 +96,19 @@ test('season bundle integrity: references, covenants, IDs, share IDs, and defaul
     );
   }
 
+  function checkBuildRoster(key, build) {
+    const allowed = isBuildUnderReview(key) ? PLAN_OPERATOR : OPERATOR;
+    for (const opName of [...build.lineup, ...(build.carries ?? [])]) {
+      assert.ok(Object.hasOwn(allowed, opName), `Missing operator ${opName} in ${key}`);
+    }
+    for (const [slot, alternatives] of Object.entries(build.alternatives ?? {})) {
+      assert.ok(Object.hasOwn(allowed, slot), `Missing alt slot ${slot} in ${key}`);
+      for (const alt of alternatives) {
+        assert.ok(Object.hasOwn(allowed, alt), `Missing alt ${alt} in ${key}`);
+      }
+    }
+  }
+
   for (const [key, build] of Object.entries(CORE_BUILDS)) {
     assert.ok(coreSet.has(key), `Core build key ${key} is not a core covenant`);
     for (const addon of build.addons) {
@@ -102,15 +117,7 @@ test('season bundle integrity: references, covenants, IDs, share IDs, and defaul
         `Core build ${key} addon ${addon} invalid`,
       );
     }
-    for (const opName of [...build.lineup, ...build.carries]) {
-      assert.ok(OPERATOR[opName], `Missing operator ${opName} in ${key}`);
-    }
-    for (const [slotName, alts] of Object.entries(build.alternatives ?? {})) {
-      assert.ok(OPERATOR[slotName], `Missing alt slot ${slotName} in ${key}`);
-      for (const alt of alts) {
-        assert.ok(OPERATOR[alt], `Missing alt ${alt} in ${key}`);
-      }
-    }
+    checkBuildRoster(key, build);
     for (const eqName of build.equipment) {
       assert.ok(EQUIP[eqName], `Missing equip ${eqName} in ${key}`);
     }
@@ -126,21 +133,7 @@ test('season bundle integrity: references, covenants, IDs, share IDs, and defaul
         `Mixed build ${build.name} addon ${addon} invalid`,
       );
     }
-    for (const opName of [...build.lineup, ...(build.carries ?? [])]) {
-      assert.ok(
-        OPERATOR[opName],
-        `Missing operator ${opName} in ${build.name}`,
-      );
-    }
-    for (const [slotName, alts] of Object.entries(build.alternatives ?? {})) {
-      assert.ok(
-        OPERATOR[slotName],
-        `Missing alt slot ${slotName} in ${build.name}`,
-      );
-      for (const alt of alts) {
-        assert.ok(OPERATOR[alt], `Missing alt ${alt} in ${build.name}`);
-      }
-    }
+    checkBuildRoster(build.name, build);
     for (const eqName of build.equipment) {
       assert.ok(EQUIP[eqName], `Missing equip ${eqName} in ${build.name}`);
     }
@@ -173,7 +166,7 @@ test('season bundle integrity: references, covenants, IDs, share IDs, and defaul
   // Share IDs cover all operators without duplicates
   const shareSet = new Set(SHARE_OPERATOR_IDS);
   assert.equal(shareSet.size, SHARE_OPERATOR_IDS.length);
-  for (const op of OPERATORS) {
+  for (const op of Object.values(PLAN_OPERATOR)) {
     const charId = Number(op.avatar.match(/^char_(\d+)_/)?.[1] ?? 0);
     assert.ok(charId > 0, `Invalid avatar id on ${op.name}`);
     assert.ok(
@@ -287,8 +280,8 @@ test('generic mechanics helpers obey data contracts rather than hardcoded names'
   assert.equal(brokenSolo?.active, false);
 
   // fieldElites (绝技)
-  const fiveElites = ['拜松', '矩', '风絮', '余', '仇白'].map((n) => ({
-    ...newSlot(n),
+  const fiveElites = OPERATORS.slice(0, 5).map(({name}) => ({
+    ...newSlot(name),
     elite: true,
   }));
   const mastery = covenantStats(fiveElites).find((s) => s.name === '绝技');
@@ -302,7 +295,8 @@ test('generic mechanics helpers obey data contracts rather than hardcoded names'
   );
 
   // explainStrategyTransition driven by STRATEGY[name].advisor.deployedCovenantThresholds
-  const yanField = ['拜松', '矩', '乌有', '风絮', '余', '仇白'].map(newSlot);
+  const yanField = OPERATORS.filter((op) => op.covenants.includes('炎')).slice(0, 6).map(({name}) => newSlot(name));
+  assert.equal(yanField.length, 6);
   assert.equal(
     explainStrategyTransition(yanField.slice(0, 5), yanField, {
       strategy: '望',

@@ -1,11 +1,12 @@
+import {MIRROR_ORIGIN, PRIMARY_ORIGIN} from '../runtime/siteOrigins.ts';
+
 /** 只与固定的另一站交换存档。本机预览在同一端口的两个回环地址之间联调。 */
 export function mirrorPeer(
   origin: string,
 ): {origin: string; name: string} | null {
-  if (origin === 'https://sp.enjoyacg.com')
-    return {origin: 'https://ak.cnflwzh.top', name: '大陆镜像'};
-  if (origin === 'https://ak.cnflwzh.top')
-    return {origin: 'https://sp.enjoyacg.com', name: '主站'};
+  if (origin === PRIMARY_ORIGIN)
+    return {origin: MIRROR_ORIGIN, name: '大陆镜像'};
+  if (origin === MIRROR_ORIGIN) return {origin: PRIMARY_ORIGIN, name: '主站'};
   const local = /^(https?:\/\/)(localhost|127\.0\.0\.1)(:\d+)?$/.exec(origin);
   if (!local) return null;
   const host = local[2] === 'localhost' ? '127.0.0.1' : 'localhost';

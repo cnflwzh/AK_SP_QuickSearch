@@ -4,13 +4,12 @@ import {
   BUILD_NAMES,
   OPERATORS,
   STRATEGIES,
-  buildByName,
   operatorPrice,
   type Operator,
 } from '../../../../data/index.ts';
 import {covenantStats} from '../../plans/covenants.ts';
 import {type Plan, type PlanOp} from '../../plans/model.ts';
-import {createLineupEvaluator} from '../planning.ts';
+import {createLineupEvaluator, recommendedBuild} from '../planning.ts';
 import {createRunPreference, createValueContext} from './advisorEvaluation.ts';
 import {
   evaluateRecruitAction,
@@ -75,7 +74,7 @@ const OPERATOR_ORDER = new Map(
   OPERATORS.map((operator, index) => [operator.name, index]),
 );
 const EQUIPMENT_PAIRINGS = BUILD_NAMES.flatMap((name) => {
-  const build = buildByName(name);
+  const build = recommendedBuild(name);
   return build
     ? (build.carries ?? []).map((operator) => ({
         operator,
@@ -224,7 +223,7 @@ function evaluateRecruitCandidate(
 ): RecruitAdvice {
   const {run, lineup, previousStats, goal, preference, valueContext, owned} =
     evaluationContext;
-  const build = goal ? buildByName(goal.covenant) : undefined;
+  const build = goal ? recommendedBuild(goal.covenant) : undefined;
   const existing = owned.get(operator.name);
   const advice: RecruitAdvice = {
     operator,

@@ -13,6 +13,7 @@ import {hasBoxEntries, isBoxSubstitute} from '../box/insights.ts';
 import type {OperatorBox} from '../box/model.ts';
 import {covenantStats, type CovenantStat} from './covenants.ts';
 import {MAX_OPS, type PlanOp} from './model.ts';
+import {isActiveSlot} from './activeRoster.ts';
 
 export interface RoleCoverageEntry {
   readonly role: CombatRole;
@@ -193,11 +194,9 @@ export function diagnoseLineup(
   const artsMembers = new Set<string>();
   const conditionalElements: Operator[] = [];
   const activeBox = hasBoxEntries(box) ? box : undefined;
+  const field = ops.filter(isActiveSlot);
   const candidates = activeBox
-    ? ops.slice(0, MAX_OPS).filter((slot) => {
-        const op = OPERATOR[slot.name];
-        return op && isBoxSubstitute(op, activeBox);
-      })
+    ? field.slice(0, MAX_OPS).filter((slot) => isBoxSubstitute(OPERATOR[slot.name], activeBox))
     : [];
   const bodyBits = new Map(candidates.map((slot, i) => [slot.name, 1 << i]));
   const requiredBody = (op: Operator): number => bodyBits.get(op.name) ?? 0;
@@ -223,15 +222,14 @@ export function diagnoseLineup(
     }
   }
 
-  for (const slot of ops) {
+  for (const slot of field) {
     const op = OPERATOR[slot.name];
-    if (!op) continue;
     const body = requiredBody(op);
     const minimumField = op.minimumFieldRoles;
     for (const role of operatorRolesAtElite(op, slot.elite)) {
       if (
         minimumField &&
-        ops.length < minimumField.count &&
+        field.length < minimumField.count &&
         minimumField.roles.includes(role)
       ) {
         continue;

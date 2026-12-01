@@ -13,7 +13,8 @@ import {
   setOperatorRanks,
 } from '../../lib/box/store.ts';
 import {avatarSrc} from '../../lib/ui/assets.ts';
-import {presetFormation, presets} from '../planStore.ts';
+import {presetFormation, presets, presetUnderReview} from '../planStore.ts';
+import {isActiveSlot} from '../../lib/plans/activeRoster.ts';
 import {useQuickrefActions} from '../state.ts';
 import {effectivePlanIcon} from '../../lib/plans/model.ts';
 import PlanEmblem from '../components/PlanEmblem.vue';
@@ -39,6 +40,7 @@ const errorMsg = ref('');
 
 const planSources = computed(() =>
   presets.value
+    .filter((item) => !presetUnderReview(item))
     .map((item) => ({
       key: item.key,
       name: item.plan.name,
@@ -46,7 +48,7 @@ const planSources = computed(() =>
       builtin: item.builtin,
       ops: presetFormation(item).ops,
     }))
-    .filter((item) => item.ops.length > 0),
+    .filter((item) => item.ops.some(isActiveSlot)),
 );
 
 const selectedBuildSet = computed(() => new Set(selectedBuilds.value));

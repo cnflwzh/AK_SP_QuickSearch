@@ -13,7 +13,12 @@
     "pinyin": "node scripts/gen_pinyin.mjs",
     "sw": "node scripts/build-sw.mjs",
     "lint": "eslint . --max-warnings 0",
-    "check:data": "node scripts/gen_pinyin.mjs --check && node scripts/check-season-images.mjs",
+    "check:data": "node scripts/season-update-catalog.mjs --check && node scripts/gen_pinyin.mjs --check && node scripts/check-season-images.mjs",
+    "season:catalog": "node scripts/season-update-catalog.mjs",
+    "season:notice": "node scripts/season-update-notice.mjs",
+    "season:source": "node scripts/season-update-source.mjs",
+    "season:prepare": "node scripts/season-update-prepare.mjs",
+    "season:release": "node scripts/season-update-release.mjs",
     "check": "npm run lint && npm run check:data && npm test && npm run build",
     "precommit": "node scripts/check-staged.mjs",
     "hooks:install": "node scripts/install-hooks.mjs"

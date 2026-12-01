@@ -1,7 +1,7 @@
 /** 流派备份文件的读写与合并；不读写浏览器存储，也不修改传入的方案。 */
 import {checkBackupSeason} from '../season/storage.ts';
 import {
-  OPERATOR,
+  PLAN_OPERATOR,
   SEASON_META,
   LEGACY_SEASON_ID,
   EQUIP,
@@ -74,7 +74,7 @@ function readLineup(
   const ops: PlanOp[] = value.ops.map((slot) => {
     if (
       !isRecord(slot) ||
-      !isKnown(OPERATOR, slot.name) ||
+      !isKnown(PLAN_OPERATOR, slot.name) ||
       names.has(slot.name) ||
       typeof slot.elite !== 'boolean' ||
       typeof slot.core !== 'boolean' ||
@@ -84,7 +84,7 @@ function readLineup(
       !Array.isArray(slot.alt) ||
       slot.alt.length > MAX_ALT ||
       !slot.alt.every(
-        (name) => isKnown(OPERATOR, name) && name !== slot.name,
+        (name) => isKnown(PLAN_OPERATOR, name) && name !== slot.name,
       ) ||
       new Set(slot.alt).size !== slot.alt.length
     )

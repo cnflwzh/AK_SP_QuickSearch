@@ -54,7 +54,7 @@ export const SHARE_OPERATOR_IDS: readonly number[] =
   SEASON_META.shareOperatorIds;
 
 export const OPERATORS: readonly Operator[] = CURRENT_SEASON.operators;
-/** 自选与替补按身份单列，固定商店、阵容推荐及分享编码只使用 OPERATORS。 */
+/** 自选与替补按身份单列，固定商店与阵容推荐只使用 OPERATORS。 */
 export const ADDITIONAL_OPERATORS = CURRENT_SEASON.additionalOperators ?? [];
 export const SELECTION_LIMITS = CURRENT_SEASON.selectionLimits ?? [];
 export const OPERATOR_TYPES: readonly string[] =
@@ -277,6 +277,14 @@ export const LEADERS: readonly Leader[] = CURRENT_SEASON.leaders;
 
 /** 名称 → 数据 */
 export const OPERATOR: Readonly<Record<string, Operator>> = byName(OPERATORS);
+/** 流派可引用同赛季历次固定池干员，重返商店后使用当前等阶、盟约和特质。 */
+export const PLAN_OPERATOR: Readonly<Record<string, Operator>> = {
+  ...byName(CURRENT_SEASON.historicalOperators ?? []),
+  ...OPERATOR,
+};
+/** 给定流派干员名，仅在有历史记录且当前固定池已移出时返回 true。 */
+export const isRetiredPlanOperator = (name: string): boolean =>
+  Object.hasOwn(PLAN_OPERATOR, name) && !Object.hasOwn(OPERATOR, name);
 export const EQUIP: Readonly<Record<string, Equipment>> = byName(EQUIPMENT);
 export const STRATEGY: Readonly<Record<string, Strategy>> = byName(STRATEGIES);
 export const LEADER: Readonly<Record<string, Leader>> = byName(LEADERS);

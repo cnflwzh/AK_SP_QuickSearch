@@ -14,6 +14,7 @@ import {
   rosterOf,
 } from '../../../data/index.ts';
 import {avatarSrc} from '../../lib/ui/assets.ts';
+import {isBuildUnderReview} from '../../../data/rosterUpdates.ts';
 import {color, fx, bonusHeadcount, bonusText, stackText} from '../format.ts';
 import {state, useQuickrefActions} from '../state.ts';
 import {
@@ -32,7 +33,7 @@ const actions = useQuickrefActions();
 const name = computed(() => state.covenant);
 const covenant = computed(() => COVENANTS[name.value]);
 const core = computed(() => isCoreCovenant(name.value));
-const build = computed(() => CORE_BUILDS[name.value]);
+const build = computed(() => isBuildUnderReview(name.value) ? undefined : CORE_BUILDS[name.value]);
 const roster = computed(() => rosterOf(name.value));
 const slots = computed(() =>
   core.value
@@ -117,7 +118,7 @@ const strategies = computed(() =>
 const builds = computed(() => [
   ...(build.value ? [name.value] : []),
   ...Object.entries(CORE_BUILDS)
-    .filter(([, b]) => b.addons.includes(name.value))
+    .filter(([key, b]) => !isBuildUnderReview(key) && b.addons.includes(name.value))
     .map(([c]) => c),
 ]);
 const bonusLabel = computed(() => {

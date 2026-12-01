@@ -1,6 +1,7 @@
 import {S1_SEASON} from '../seasons/s1/index.ts';
 import type {PatchNote, Strategy} from '../types.ts';
 import type {ComparisonVersionInput} from './index.ts';
+import update from '../updates/s1-20261202.json' with {type: 'json'};
 import {
   addedFixedOperators,
   operatorCovenants,
@@ -8,7 +9,7 @@ import {
   retiredFixedOperatorNames,
 } from './s1-20261202-operators.ts';
 
-const ruleSource = 'https://ak.hypergryph.com/news/6239';
+const ruleSource = update.announcementUrl;
 
 const strategyChanges: Readonly<
   Record<string, Partial<Pick<Strategy, 'effect' | 'hp'>>>

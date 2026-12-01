@@ -114,6 +114,8 @@ npm run pinyin
 
 ## 7. 版本与赛季更新对比
 
+公告发现、正式资源取数、旧流派保留和签名发布的操作步骤见[国服赛季更新工作流](season-update.md)。
+
 对比页从 `data/comparison/index.ts` 读取可选择的版本（通过 `buildComparisonVersions` 组装）。正式赛季注册到 `SEASONS` 后会自动出现在两个选择器中。比较任意两份完整的 `SeasonDefinition` 即可，两个版本之间可以跳过多个赛季或季中修订。
 
 维护前可把 `preview: true` 的公告预览加入对比目录。速查、教程和 Box 继续由 `data/season.ts` 的 `CURRENT_SEASON` 选取现行规则。`/diff/latest` 始终打开目录中最近两版。页面的分享链接使用完整版本 ID 来固定所选版本，旧链接里的裸赛季 ID 指向该赛季最近的正式修订。维护后核实正式数据再切换 `CURRENT_SEASON`。

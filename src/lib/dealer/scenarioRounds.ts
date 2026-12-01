@@ -1,6 +1,5 @@
 import {
   ALL_COVENANTS,
-  buildByName,
   CORE_COVENANTS,
   COVENANTS,
   DISPATCH_LEVELS,
@@ -13,6 +12,7 @@ import {
   type Operator,
 } from '../../../data/index.ts';
 import {covenantStats} from '../plans/covenants.ts';
+import {recommendedBuild} from '../recommendation/planning.ts';
 import {
   advisorDeploymentLimit,
   deployedLineup,
@@ -106,7 +106,7 @@ function pickDistinct<T extends {readonly name: string}>(
 }
 
 function pickStrategyForCovenant(covenant: string, rng: () => number): string {
-  const build = buildByName(covenant);
+  const build = recommendedBuild(covenant);
   const preferred = (build?.strategies ?? [])
     .map((name) => STRATEGIES.find((st) => st.name === name))
     .filter((st): st is (typeof STRATEGIES)[number] =>

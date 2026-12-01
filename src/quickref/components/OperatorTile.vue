@@ -2,7 +2,7 @@
 import {computed} from 'vue';
 import NavigationLink from './NavigationLink.vue';
 import {cardLocation} from '../../router/navigation.ts';
-import {TIER_LABELS, type Operator} from '../../../data/index.ts';
+import {isRetiredPlanOperator, TIER_LABELS, type Operator} from '../../../data/index.ts';
 import {avatarSrc, equipIconSrc} from '../../lib/ui/assets.ts';
 import type {PlanOp} from '../../lib/plans/core.ts';
 import {color} from '../format.ts';
@@ -20,6 +20,7 @@ const props = withDefaults(
   {extraClass: '', showTier: false, slotMeta: undefined},
 );
 const actions = useQuickrefActions();
+const emit = defineEmits<{'edit-retired': []}>();
 const blank =
   'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const isMainInRun = computed(() => inRun.value.has(props.operator.name));
@@ -44,6 +45,18 @@ const isElite = computed(
       !!runSlotMap.value.get(props.operator.name)?.elite),
 );
 const eqList = computed(() => props.slotMeta?.eq.slice(0, 2) ?? []);
+const retired = computed(() => !!props.slotMeta && isRetiredPlanOperator(props.operator.name));
+const linkProps = computed(() => {
+  if (retired.value) return {
+    type: 'button',
+    'aria-label': `编辑已离池干员${props.operator.name}的槽位`,
+    onClick: () => emit('edit-retired'),
+  };
+  return {
+    to: cardLocation('op', props.operator.name),
+    activate: () => actions.openDetail('op', props.operator.name),
+  };
+});
 const tileTitle = computed(() =>
   !props.slotMeta && isAltInRun.value
     ? `过渡 / 备选 → 替 ${altTargets.value.join('、')}`
@@ -51,9 +64,9 @@ const tileTitle = computed(() =>
 );
 </script>
 <template>
-  <NavigationLink
-    :to="cardLocation('op', operator.name)"
-    :activate="() => actions.openDetail('op', operator.name)"
+  <component
+    :is="retired ? 'button' : NavigationLink"
+    v-bind="linkProps"
     :class="[
       'tile',
       extraClass,
@@ -62,12 +75,13 @@ const tileTitle = computed(() =>
         inalt: !slotMeta && isAltInRun,
         core: isCore,
         el: isElite,
+        retired,
       },
     ]"
     :title="tileTitle"
-    :data-key="`op:${operator.name}`"
+    :data-key="retired ? undefined : `op:${operator.name}`"
     :data-t="operator.tier"
-    :data-op="operator.name">
+    :data-op="retired ? undefined : operator.name">
     <div class="tile-avatar">
       <img
         :src="avatarSrc(operator.name) || blank"
@@ -96,11 +110,18 @@ const tileTitle = computed(() =>
       </span>
     </div>
     <span class="tile-name">{{ operator.name }}</span>
-    <span class="dots">
+    <small v-if="retired" class="retired-label">已离开固定池</small>
+    <span v-else class="dots">
       <u
         v-for="name in operator.covenants"
         :key="name"
         :style="{'--c': color(name)}"></u>
     </span>
-  </NavigationLink>
+  </component>
 </template>
+
+<style scoped>
+.retired { color: inherit; font: inherit; }
+.retired .tile-avatar > img { filter: grayscale(1); }
+.retired-label { font-size: 11px; color: var(--ink2); }
+</style>

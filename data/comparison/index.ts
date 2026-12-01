@@ -1,6 +1,8 @@
 import {SEASONS} from '../seasons/registry.ts';
+import {SEASON_UPDATES, type SeasonUpdate} from '../rosterUpdates.ts';
 import type {EntityReplacement, PatchNote, SeasonDefinition} from '../types.ts';
-import {S1_DECEMBER_2_PREVIEW} from './s1-20261202.ts';
+import {ARCHIVED_REVISIONS} from './archives.ts';
+import {ANNOUNCEMENT_PREVIEWS} from './previews.ts';
 
 /** 已收录版本的完整快照、修订标签、补充修正说明与分享链接使用的稳定 ID。 */
 export interface ComparisonVersion {
@@ -41,11 +43,11 @@ export interface RangeReplacementsResult {
 function compactRuleVersion(ruleVersion: string, preferAlt = false): string {
   const trimmed = ruleVersion.trim();
   if (trimmed.length <= 14) return trimmed;
-  const cnMatch = trimmed.match(/\bCN\s*([\d.]+)\b/i);
-  const vMatch = trimmed.match(/\bV(\d+(?:[._]\d+)*)\b/i);
-  if (preferAlt && cnMatch) return `CN ${cnMatch[1]}`;
-  if (vMatch) return `V${vMatch[1].replace(/_/g, '.')}`;
-  if (cnMatch) return `CN ${cnMatch[1]}`;
+  const cnVersion = trimmed.match(/\bCN\s*([\d.]+)\b/i)?.[1];
+  const rulesVersion = trimmed.match(/\bV(\d+(?:[._]\d+)*)\b/i)?.[1];
+  if (preferAlt && cnVersion) return `CN ${cnVersion}`;
+  if (rulesVersion) return `V${rulesVersion.replace(/_/g, '.')}`;
+  if (cnVersion) return `CN ${cnVersion}`;
   const parts = trimmed
     .split('/')
     .map((p) => p.trim())
@@ -129,14 +131,17 @@ export function collectRangePatchNotes(
     return {notes: [], reversed: false};
   }
   const reversed = fromIdx > toIdx;
-  const newerSeasonId = versions[Math.max(fromIdx, toIdx)].season.meta.id;
   const start = Math.min(fromIdx, toIdx) + 1;
   const end = Math.max(fromIdx, toIdx);
+  const newerSeasonId = versions[end]!.season.meta.id;
   const seen = new Set<string>();
   const notes: PatchNote[] = [];
   for (let i = start; i <= end; i++) {
-    const verSeasonId = versions[i].season.meta.id;
-    for (const note of versions[i].patchNotes ?? []) {
+    // 同一正式基线可对应多个公告预览，独立预览的补充说明只属于被选中的版本。
+    const version = versions[i]!;
+    if (version.preview && i !== end) continue;
+    const verSeasonId = version.season.meta.id;
+    for (const note of version.patchNotes ?? []) {
       if (
         (note.scope ?? 'season') === 'season' &&
         verSeasonId !== newerSeasonId
@@ -170,7 +175,9 @@ export function collectRangeReplacements(
   const end = Math.max(fromIdx, toIdx);
   const list: EntityReplacement[] = [];
   for (let i = start; i <= end; i++) {
-    for (const rep of versions[i].replacements ?? []) {
+    const version = versions[i]!;
+    if (version.preview && i !== end) continue;
+    for (const rep of version.replacements ?? []) {
       list.push(
         reversed
           ? {
@@ -186,9 +193,120 @@ export function collectRangeReplacements(
   return {replacements: list, reversed};
 }
 
+const revisionKey = (season: SeasonDefinition) =>
+  `${season.meta.id}@${season.meta.ruleVersion}`;
+const previewId = (update: SeasonUpdate) => `${update.seasonId}@preview-${update.id}`;
+
+function announcementPreview(
+  update: SeasonUpdate,
+  base: SeasonDefinition,
+): ComparisonVersionInput {
+  const departures = new Set(update.departures);
+  const notes = [
+    update.additions.length && `固定池将新增${update.additions.join('、')}，干员详细资料待正式数据核实。`,
+    update.departures.length && `${update.departures.join('、')}将在维护后离开固定池。`,
+  ].filter(Boolean).join('');
+  return {
+    id: previewId(update),
+    label: `${update.seasonId.toUpperCase()} · ${update.maintenanceStart.slice(0, 10)} 公告预览`,
+    preview: true,
+    season: {
+      ...base,
+      meta: {
+        ...base.meta,
+        id: update.seasonId,
+        ruleVersion: update.id,
+        ruleSource: update.announcementUrl,
+      },
+      operators: base.operators.filter(({name}) => !departures.has(name)),
+    },
+    patchNotes: [{
+      id: `${update.id}-announcement`,
+      category: notes ? 'operators' : 'rules',
+      kind: 'mechanic',
+      summary: '公告预览',
+      text: `${notes}其余字段沿用上一正式版，维护时按公开数据核实。`,
+    }],
+  };
+}
+
 /**
- * 比较页独立入口。同季不同修订用 ruleVersion 区分，归档旧快照时须保留该值。
- * 若要归档一次季中更新，在此数组按发布时间从旧到新填入旧快照与当前版本，并可按需附带 patchNotes / replacements。
+ * 按赛季与发布时间组合正式快照。仅当前正式基线的未发布记录生成预览。
+ * 已发布记录的预览链接解析到对应正式修订；旧快照的显式 ID 优先于派生 ID。
  */
-export const COMPARISON_VERSIONS: readonly ComparisonVersion[] =
-  buildComparisonVersions([...SEASONS, S1_DECEMBER_2_PREVIEW]);
+export function buildUpdateComparisonCatalog(
+  seasons: readonly SeasonDefinition[],
+  archives: readonly ComparisonVersionInput[],
+  updates: readonly SeasonUpdate[],
+  richPreviews: ReadonlyMap<string, ComparisonVersionInput> = new Map(),
+) {
+  const inputs: ComparisonVersionInput[] = [];
+  const officialIds = new Map<string, string>();
+  const archivedByRevision = new Map(archives.map((entry) => [revisionKey(entry.season), entry]));
+  function addOfficial(entry: ComparisonVersionInput) {
+    const key = revisionKey(entry.season);
+    if (officialIds.has(key)) return;
+    officialIds.set(key, entry.id ?? key);
+    inputs.push(entry);
+  }
+  // 注册表给出大赛季顺序，每个赛季内的历史修订依次排在当前版本前。
+  const registeredSeasons = new Set(seasons.map(({meta}) => meta.id));
+  for (const entry of archives) {
+    if (!registeredSeasons.has(entry.season.meta.id)) addOfficial(entry);
+  }
+  for (const season of seasons) {
+    const key = revisionKey(season);
+    for (const entry of archives) {
+      if (entry.season.meta.id === season.meta.id && revisionKey(entry.season) !== key)
+        addOfficial(entry);
+    }
+    const existing = archivedByRevision.get(key);
+    addOfficial(existing ? {...existing, season} : {season});
+  }
+  const current = seasons.at(-1);
+  const aliases = new Map<string, string>();
+  const chronological = [...updates].sort(
+    (a, b) => Date.parse(a.maintenanceStart) - Date.parse(b.maintenanceStart),
+  );
+  for (const update of chronological) {
+    const rich = richPreviews.get(update.id);
+    const published = update.publication;
+    if (published) {
+      const formalId = officialIds.get(`${update.seasonId}@${published.ruleVersion}`);
+      if (formalId) {
+        aliases.set(previewId(update), formalId);
+        if (rich) aliases.set(rich.id ?? revisionKey(rich.season), formalId);
+      }
+      continue;
+    }
+    if (
+      !current ||
+      current.meta.id !== (update.fromSeasonId ?? update.seasonId) ||
+      current.meta.ruleVersion !== update.fromRuleVersion
+    ) continue;
+    const entry = rich ?? announcementPreview(update, current);
+    inputs.push(entry);
+    aliases.set(previewId(update), entry.id ?? revisionKey(entry.season));
+  }
+  return {versions: buildComparisonVersions(inputs), aliases};
+}
+
+const updateCatalog = buildUpdateComparisonCatalog(
+  SEASONS,
+  ARCHIVED_REVISIONS,
+  SEASON_UPDATES,
+  ANNOUNCEMENT_PREVIEWS,
+);
+export const COMPARISON_VERSIONS = updateCatalog.versions;
+
+/** 将已生效公告的旧分享 ID 解析为对应正式版；普通版本 ID 沿用目录本身。 */
+export const resolveComparisonAlias = (id: string): string | undefined => updateCatalog.aliases.get(id);
+
+/** 有待生效公告时与其正式基线对比，生效后选最近两个正式版。单版本站点两端相同。 */
+export function latestComparisonPair(versions: readonly ComparisonVersion[] = COMPARISON_VERSIONS) {
+  const official = versions.filter((version) => !version.preview);
+  const current = official.at(-1);
+  if (!current) throw new Error('缺少正式赛季快照。');
+  const announcement = versions.find((version) => version.preview);
+  return announcement ? {from: current, to: announcement} : {from: official.at(-2) ?? current, to: current};
+}

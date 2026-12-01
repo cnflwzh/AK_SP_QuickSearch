@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {ref} from 'vue';
 import {CORE_COVENANTS, SEASON_META} from '../../../data/index.ts';
+import {isBuildUnderReview} from '../../../data/rosterUpdates.ts';
 import CovenantIcon from '../../quickref/components/CovenantIcon.vue';
 import SubTabs, {subTabPanelAttrs} from '../../quickref/components/SubTabs.vue';
 import {color, emblem} from '../chips.ts';
@@ -24,7 +25,7 @@ const starterPicks = [
     title: '莱塔尼亚 · 小节召唤流（省心）',
     desc: '倒敌自动召小节抗线补伤，霍尔海雅 + 艾雅法拉远程高伤融化全场。',
   },
-].filter((item) => CORE_COVENANTS.includes(item.name));
+].filter((item) => CORE_COVENANTS.includes(item.name) && !isBuildUnderReview(item.name));
 
 const selected = ref(
   starterPicks[0]?.name ??
@@ -51,11 +52,11 @@ const buildTabs = CORE_COVENANTS.map((name) => ({id: name, label: name}));
 
   <h3 class="bh">
     <span>5.1</span>
-    十大核心盟约推荐阵容
-    <span class="bh-note">新人开荒首推乌萨斯、维多利亚、莱塔尼亚</span>
+    核心盟约推荐阵容
+    <span v-if="starterPicks.length" class="bh-note">新人开荒首推{{ starterPicks.map((pick) => pick.name).join('、') }}</span>
   </h3>
 
-  <div class="starter-picks" aria-label="新手开荒首推三大流派">
+  <div v-if="starterPicks.length" class="starter-picks" aria-label="新手开荒推荐流派">
     <button
       v-for="pick in starterPicks"
       :key="pick.name"

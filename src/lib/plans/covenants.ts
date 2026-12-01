@@ -8,6 +8,7 @@ import {
   isCoreCovenant,
 } from '../../../data/index.ts';
 import {type Layers, type PlanOp} from './model.ts';
+import {isActiveSlot} from './activeRoster.ts';
 
 export {RESERVE_COVENANTS} from '../../../data/index.ts';
 
@@ -42,7 +43,8 @@ export function covenantsOf(slot: PlanOp): {
   own: readonly string[];
   granted: string[];
 } {
-  const own = OPERATOR[slot.name]?.covenants ?? [];
+  if (!isActiveSlot(slot)) return {own: [], granted: []};
+  const own = OPERATOR[slot.name].covenants;
   const hasCompanion = slot.eq.some(
     (eqName) => EQUIP[eqName]?.mechanics?.grantsCompanionCovenant,
   );
@@ -86,7 +88,7 @@ export function covenantStats(
     }
   }
   // 按全场精锐计数的盟约不依赖干员原有盟约，从已部署精锐干员汇总。
-  const eliteMembers = new Set(ops.filter((o) => o.elite).map((o) => o.name));
+  const eliteMembers = new Set(ops.filter((o) => o.elite && isActiveSlot(o)).map((o) => o.name));
   const elites = eliteMembers.size;
   if (elites) {
     for (const name of ALL_COVENANTS) {

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import {computed} from 'vue';
-import {OPERATOR, STRATEGY, TIER_LABELS} from '../../../data/index.ts';
+import {OPERATOR, PLAN_OPERATOR, STRATEGY, TIER_LABELS} from '../../../data/index.ts';
+import {isActiveSlot} from '../../lib/plans/activeRoster.ts';
 import {avatarSrc, equipIconSrc, portraitSrc} from '../../lib/ui/assets.ts';
 import {covenantStats, planCost, type PlanOp} from '../../lib/plans/core.ts';
 import PlanCovenants from './PlanCovenants.vue';
 import type {PlanIcon} from '../../lib/plans/model.ts';
 import PlanEmblem from './PlanEmblem.vue';
 import GlossaryText from './GlossaryText.vue';
+import RosterChangeNotice from './RosterChangeNotice.vue';
 /** 只读的阵容概览：导入预览与对比共用。highlight 中的干员加框（对比时标出两边不同的人） */
 const props = withDefaults(
   defineProps<{
@@ -19,11 +21,13 @@ const props = withDefaults(
     icon?: PlanIcon;
     highlight?: ReadonlySet<string> | null;
     compact?: boolean;
+    lineupLabel?: string;
   }>(),
   {note: '', layers: () => ({}), title: '', highlight: null, compact: false},
 );
 const stats = computed(() => covenantStats(props.ops, props.layers));
 const cost = computed(() => planCost(props.ops));
+const retiredCount = computed(() => props.ops.filter((slot) => !isActiveSlot(slot)).length);
 </script>
 <template>
   <div class="pls">
@@ -33,9 +37,12 @@ const cost = computed(() => planCost(props.ops));
         {{ title }}
       </b>
       <span>
-        {{ ops.length }} 人 · {{ stats.filter((s) => s.active).length }} 盟约
+        <template v-if="retiredCount">{{ ops.length - retiredCount }} 人可用 · {{ retiredCount }} 人已离池</template>
+        <template v-else>{{ ops.length }} 人</template>
+        · {{ stats.filter((s) => s.active).length }} 盟约
       </span>
     </div>
+    <RosterChangeNotice :ops="ops" :label="lineupLabel" />
     <div class="pls-ops">
       <span
         v-for="slot in ops"
@@ -44,15 +51,15 @@ const cost = computed(() => planCost(props.ops));
           'pls-op',
           {el: slot.elite, core: slot.core, hi: highlight?.has(slot.name)},
         ]"
-        :data-t="OPERATOR[slot.name]?.tier"
-        :data-op="slot.name">
+        :data-t="PLAN_OPERATOR[slot.name]?.tier"
+        :data-op="OPERATOR[slot.name] ? slot.name : undefined">
         <img
           :src="avatarSrc(slot.name)"
           alt=""
           width="44"
           height="44"
           loading="lazy" />
-        <b class="tr">{{ TIER_LABELS[OPERATOR[slot.name]?.tier ?? 0] }}</b>
+        <b class="tr">{{ TIER_LABELS[PLAN_OPERATOR[slot.name]?.tier ?? 0] }}</b>
         <small>
           <b
             v-if="slot.core"
@@ -62,6 +69,7 @@ const cost = computed(() => planCost(props.ops));
             ★
           </b>
           {{ slot.name }}
+          <span v-if="!OPERATOR[slot.name]"> · 已离池</span>
         </small>
         <span v-if="slot.eq.length" class="eqs">
           <img
@@ -78,9 +86,9 @@ const cost = computed(() => planCost(props.ops));
             v-for="a in slot.alt"
             :key="a"
             :src="avatarSrc(a)"
-            :data-t="OPERATOR[a]?.tier"
-            :data-op="a"
-            alt=""
+            :data-t="PLAN_OPERATOR[a]?.tier"
+            :data-op="OPERATOR[a] ? a : undefined"
+            :alt="`${a}${OPERATOR[a] ? '' : '，已离池'}`"
             width="14"
             height="14" />
         </span>

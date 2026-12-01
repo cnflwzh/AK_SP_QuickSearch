@@ -8,6 +8,8 @@ import { writeRouteEntries } from './scripts/build-route-entries.ts';
 import {publishStyles} from './scripts/build-styles.ts';
 import {checkHostingRules} from './scripts/sync-hosting.mjs';
 import {DIFF_LATEST_PATHS} from './src/router/paths.ts';
+import {CURRENT_SEASON} from './data/season.ts';
+import {latestComparisonPair} from './data/comparison/index.ts';
 
 const root = import.meta.dirname;
 const dist = resolve(root, 'dist');
@@ -68,6 +70,26 @@ export default defineConfig({
     },
   }, {
     name: 'site-build-metadata',
+    generateBundle() {
+      // 让发布任务验收实际部署的卡池和对比目录，避免只看提交号而漏掉仍在使用的预览。
+      const {id, ruleVersion, ruleSource} = CURRENT_SEASON.meta;
+      const {from, to} = latestComparisonPair();
+      const latest = [from, to].map(({season, preview}) => ({
+        seasonId: season.meta.id,
+        ruleVersion: season.meta.ruleVersion,
+        preview: !!preview,
+      }));
+      this.emitFile({
+        type: 'asset',
+        fileName: 'season-version.json',
+        source: JSON.stringify({
+          commit, seasonId: id, ruleVersion, ruleSource, latest,
+          operators: CURRENT_SEASON.operators.map(({name, avatar, tier, covenants}) => ({
+            name, id: avatar, tier, covenants,
+          })),
+        }),
+      });
+    },
     transformIndexHtml: {
       order: 'post',
       handler(html) {

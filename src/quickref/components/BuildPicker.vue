@@ -493,7 +493,7 @@ function onTab(event: KeyboardEvent): void {
                       v-if="item.badge"
                       class="picker-meta"
                       :title="item.badgeTitle">
-                      Box {{ item.badge }}
+                      {{ item.badge }}
                     </span>
                     <span v-if="item.ban" class="picker-ban">
                       禁池缺 {{ item.ban }} 人

@@ -1,25 +1,36 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {CURRENT_SEASON} from '../data/season.ts';
-import {SEASONS} from '../data/seasons/registry.ts';
+import decemberUpdate from '../data/updates/s1-20261202.json' with {type: 'json'};
 import {
   COMPARISON_VERSIONS,
   buildComparisonVersions,
+  buildUpdateComparisonCatalog,
   collectRangePatchNotes,
   collectRangeReplacements,
+  latestComparisonPair,
+  resolveComparisonAlias,
 } from '../data/comparison/index.ts';
 import {diffSeasons} from '../src/lib/season/diff.ts';
 import {buildSeasonVisualComparison} from '../src/diff/comparison.ts';
 import {buildSeasonDiffInfographic} from '../src/diff/infographic.ts';
 import {diffText, formatDiffSegmentsHtml} from '../src/diff/tokenDiff.ts';
 
-test('12 月 2 日预览按固定池实际增删干员，速查继续读取更新前阵容', () => {
-  const preview = COMPARISON_VERSIONS.find(
-    (version) => version.season.meta.ruleVersion === '2026-12-02',
-  );
+const originalS1 = COMPARISON_VERSIONS.find(({season, preview}) => !preview &&
+  season.meta.id === decemberUpdate.seasonId && season.meta.ruleVersion === decemberUpdate.fromRuleVersion)?.season;
+assert.ok(originalS1, '12 月 2 日更新的原正式快照必须保留');
+
+test('12 月 2 日公告期使用详细预览，正式发布后原预览链接转到实装修订', () => {
+  const previewId = 's1@2026-12-02';
+  if (decemberUpdate.publication) {
+    const resolved = COMPARISON_VERSIONS.find(({id, preview}) =>
+      !preview && id === resolveComparisonAlias(previewId));
+    assert.equal(resolved?.season.meta.ruleVersion, decemberUpdate.publication.ruleVersion);
+    return;
+  }
+  const preview = COMPARISON_VERSIONS.find((version) => version.id === previewId);
   assert.ok(preview?.preview);
 
-  const {operators} = diffSeasons(CURRENT_SEASON, preview.season);
+  const {operators} = diffSeasons(originalS1, preview.season);
   assert.deepEqual(
     new Set(operators.added),
     new Set(['镜匠', '截云', '诗怀雅']),
@@ -37,8 +48,52 @@ test('12 月 2 日预览按固定池实际增删干员，速查继续读取更�
   );
 });
 
+test('通用公告、确认发布与归档可连续跨季和更新季中修订', () => {
+  const revision = (id, ruleVersion) => ({
+    ...originalS1, meta: {...originalS1.meta, id, ruleVersion},
+  });
+  const before = revision('spring-cup', 'v1');
+  const summer = revision('summer-cup', 'opening');
+  const patch = revision('summer-cup', 'balance');
+  const archive = {season: before, id: 'stable-first-edition'};
+  const leaving = before.operators[0].name;
+  const announcement = {
+    ...decemberUpdate, id: 'summer-arrival', fromSeasonId: 'spring-cup',
+    seasonId: 'summer-cup', fromRuleVersion: 'v1', maintenanceStart: '2027-04-10T06:00:00+08:00',
+    additions: ['待实装新人'], departures: [leaving], publication: null,
+  };
+  const announced = buildUpdateComparisonCatalog([before], [archive], [announcement]);
+  const {from, to: preview} = latestComparisonPair(announced.versions);
+  assert.equal(from.id, archive.id);
+  assert.ok(preview.preview);
+  assert.equal(preview.season.meta.id, 'summer-cup');
+  assert.ok(preview.patchNotes.some(({text}) => text.includes('待实装新人')));
+  assert.ok(!preview.season.operators.some(({name}) => name === '待实装新人' || name === leaving));
+  assert.ok(from.season.operators.some(({name}) => name === leaving));
+  const published = {...announcement, publication: {ruleVersion: 'opening', sourceSha: '2'.repeat(40)}};
+  const promoted = buildUpdateComparisonCatalog([before, summer], [archive], [published]);
+  assert.deepEqual(promoted.versions.map(({id}) => id), [archive.id, 'summer-cup@opening']);
+  assert.equal(promoted.aliases.get(preview.id), 'summer-cup@opening');
+  assert.deepEqual(latestComparisonPair(promoted.versions), {from: promoted.versions[0], to: promoted.versions[1]});
+
+  const mid = {...announcement, id: 'extra-round', fromSeasonId: undefined, fromRuleVersion: 'opening'};
+  const rich = {season: revision('summer-cup', 'announcement'), id: 'summer-gallery', preview: true};
+  const richPreviews = new Map([[mid.id, rich]]);
+  const pending = buildUpdateComparisonCatalog([before, summer], [archive], [published, mid], richPreviews);
+  assert.equal(latestComparisonPair(pending.versions).to.id, 'summer-gallery');
+  const officialOpening = {season: summer, id: 'summer-cup@opening'};
+  const finished = buildUpdateComparisonCatalog([before, patch], [archive, officialOpening], [
+    published, {...mid, publication: {ruleVersion: 'balance', sourceSha: '3'.repeat(40)}},
+  ], richPreviews);
+  const latest = latestComparisonPair(finished.versions);
+  assert.deepEqual([latest.from.id, latest.to.id], ['summer-cup@opening', 'summer-cup@balance']);
+  assert.equal(finished.versions.filter((version) => version.preview).length, 0);
+  assert.equal(finished.aliases.get(preview.id), 'summer-cup@opening');
+  assert.equal(finished.aliases.get('summer-gallery'), 'summer-cup@balance');
+});
+
 test('同季修订保留实际数值差异，材料换序不产生配方变动', () => {
-  const season = SEASONS[0];
+  const season = originalS1;
   const [item, ...rest] = season.equipment;
   const next = {
     ...season,
@@ -67,7 +122,7 @@ test('同季修订保留实际数值差异，材料换序不产生配方变动',
 });
 
 test('跨季互换交换增删方向，统计与所选两版的明细一致', () => {
-  const season = SEASONS[0];
+  const season = originalS1;
   const [retiring, joining, ...shared] = season.operators;
   const before = {...season, operators: [retiring, ...shared]};
   const after = {...season, operators: [joining, ...shared]};
@@ -88,7 +143,7 @@ test('跨季互换交换增删方向，统计与所选两版的明细一致', ()
 });
 
 test('季中平衡补丁：支持替换配对、自选池联动、多曲线盟约、补充修正与自适应图解', () => {
-  const base = SEASONS[0];
+  const base = originalS1;
   const lessingAdditional = (base.additionalOperators ?? []).find(
     (op) => op.name === '止颂',
   );
@@ -390,7 +445,7 @@ test('词级与多行 Diff：斜杠分档整体对比、多行结构化按行对
 });
 
 test('装备与悬赏/规则专项补丁：动态 KPI 自动切换至真实变动模块并产出装备与悬赏摘要', () => {
-  const base = SEASONS[0];
+  const base = originalS1;
   const next = {
     ...base,
     meta: {...base.meta, ruleVersion: 'act3autochess.V3_3 / CN 2.8.5'},
@@ -433,7 +488,7 @@ test('装备与悬赏/规则专项补丁：动态 KPI 自动切换至真实变�
 });
 
 test('三版本链式跨季对比：不串入上季季中热修、跨季不误判自动替换、支持非6人强化与稳定分类ID', () => {
-  const s1Base = SEASONS[0];
+  const s1Base = originalS1;
   const s1Mid = {
     ...s1Base,
     meta: {...s1Base.meta, ruleVersion: 's1.mid'},
@@ -521,7 +576,7 @@ test('三版本链式跨季对比：不串入上季季中热修、跨季不误�
 });
 
 test('同季多修订自动派生紧凑 shortLabel，并在主版本号冲突时回退到次级版本标识', () => {
-  const base = SEASONS[0];
+  const base = originalS1;
   const s1Hotfix = {
     ...base,
     meta: {...base.meta, ruleVersion: 'act3autochess.V3_1 / CN 2.7.99'},

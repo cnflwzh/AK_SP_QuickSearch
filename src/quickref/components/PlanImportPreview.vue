@@ -48,6 +48,7 @@ watch(
       :label="label" />
     <PlanSummary
       :ops="lineup.ops"
+      :lineup-label="tabs.find((tab) => tab.id === selected)?.label"
       :strategy="plan.strategy"
       :strategy-alternates="plan.strategyAlternates"
       :layers="lineup.layers"

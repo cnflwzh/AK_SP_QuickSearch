@@ -8,6 +8,7 @@ import {
 } from '../../../data/index.ts';
 import {covenantsOf} from './covenants.ts';
 import {type PlanOp} from './model.ts';
+import {isActiveSlot} from './activeRoster.ts';
 /* ---------- 费用、装备 ---------- */
 
 export const copiesFor = (slot: PlanOp): number =>
@@ -52,6 +53,7 @@ export interface EquipNote {
 export function equipNotes(ops: readonly PlanOp[]): EquipNote[] {
   const notes: EquipNote[] = [];
   for (const slot of ops) {
+    if (!isActiveSlot(slot)) continue;
     const [a, b] = slot.eq;
     if (a && a === b && EQUIP[a]?.advanced)
       notes.push({

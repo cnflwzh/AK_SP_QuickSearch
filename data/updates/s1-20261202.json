@@ -1,0 +1,15 @@
+{
+  "id": "s1-20261202",
+  "seasonId": "s1",
+  "activityId": "act3autochess",
+  "fromRuleVersion": "act3autochess.V3_1 / CN 2.7.91",
+  "baselineSourceSha": "6f63c14e27b847ef74b53b00fe51fc322b3cd7ff",
+  "expectedSections": ["operators", "covenants", "equipment", "strategies"],
+  "dedicatedMonitor": "12-2",
+  "announcementUrl": "https://ak.hypergryph.com/news/6239",
+  "maintenanceStart": "2026-12-02T06:00:00+08:00",
+  "additions": ["镜匠", "截云", "诗怀雅"],
+  "departures": ["矩", "乌有"],
+  "buildsUnderReview": [],
+  "publication": null
+}

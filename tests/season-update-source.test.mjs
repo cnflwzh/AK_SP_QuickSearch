@@ -1,0 +1,287 @@
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
+import test from 'node:test';
+import {fileURLToPath} from 'node:url';
+import {selectVersion} from '../scripts/season-update-extract.mjs';
+
+const cli = fileURLToPath(
+  new URL('../scripts/season-update-source.mjs', import.meta.url),
+);
+const oldSha = '1'.repeat(40);
+const newSha = '2'.repeat(40);
+const activity = 'futurechess';
+
+async function put(path, json) {
+  await mkdir(dirname(path), {recursive: true});
+  await writeFile(path, JSON.stringify(json));
+}
+
+function version(activityId, versionId, startTime) {
+  return {
+    activityId,
+    versionId,
+    startTime,
+    sortId: startTime,
+    periodType: 'SEASON',
+    isOffseason: false,
+  };
+}
+
+test('选取目标活动已注册的赛季版本，保留显式旧修订', () => {
+  const ids = [
+    version('futurechess', 'R2', 2),
+    version('futurechess', 'R1', 1),
+    version('other', 'S7', 7),
+  ];
+  const table = {
+    activity: {AUTOCHESS: {futurechess: {R1: {}, R2: {}}}},
+    autoChessData: {
+      versionInfoDict: Object.fromEntries(
+        ids.map((row) => [row.versionId, row]),
+      ),
+    },
+  };
+  assert.equal(selectVersion(table, 'futurechess', 'auto').versionId, 'R2');
+  assert.equal(selectVersion(table, 'futurechess', 'R1').versionId, 'R1');
+  assert.throws(() => selectVersion(table, 'futurechess', 'S7'), /已注册版本/);
+  ids[0].sortId = ids[0].startTime = 1;
+  assert.throws(
+    () => selectVersion(table, 'futurechess', 'auto'),
+    /多个同期版本/,
+  );
+});
+
+async function fixture(
+  root,
+  {
+    members,
+    skillPower = 1,
+    attack = 10,
+    otherMode = 1,
+    mapWeight = 1,
+    missingSkill = false,
+  },
+) {
+  const operators = {};
+  const chess = {};
+  const characters = {};
+  const skills = {};
+  for (const name of members) {
+    const id = 'char_' + name;
+    const skillId = 'skill_' + name;
+    const slot = 'slot_' + name;
+    const gold = slot + '_gold';
+    operators[slot] = {
+      chessId: slot,
+      goldenChessId: gold,
+      chessLevel: 1,
+      chessType: 'PRESET',
+      charId: id,
+      isHidden: false,
+      defaultSkillIndex: 0,
+      defaultUniEquipId: 'mod',
+      backupCharId: id,
+    };
+    chess[slot] = {
+      desc: '<开局时><@ba.vup>1</>层',
+      upgradeNum: 3,
+      garrisonIds: ['g'],
+      bondIds: ['b'],
+    };
+    chess[gold] = {...chess[slot], desc: '<开局时>2层'};
+    characters[id] = {
+      name,
+      rarity: 'TIER_5',
+      skills: [{skillId}],
+      profession: 'WARRIOR',
+    };
+    if (!missingSkill)
+      skills[skillId] = {
+        levels: [
+          {name: '技能', blackboard: [{key: 'power', value: skillPower}]},
+        ],
+      };
+  }
+  const config = {
+    charShopChessDatas: operators,
+    charChessDataDict: chess,
+    garrisonDataDict: {g: {eventTypeDesc: '叠层'}},
+    bondInfoDict: {b: {name: '盟约', desc: '盟约效果'}},
+    trapShopChessDatas: {
+      item: {itemId: 'item', itemLevel: 1, trapId: 'trap_x'},
+    },
+    trapChessDataDict: {item: {purchasePrice: 2, effectId: 'effect'}},
+    bandDataListDict: {band: {bandDesc: '说明', effectId: 'effect'}},
+    effectInfoDataDict: {effect: {effectDesc: '效果'}},
+    bossInfoDict: {boss: {bloodDataDict: {mode: 100}}},
+    enemyInfoDict: {G: ['enemy']},
+    shopLevelDataDict: {m: {1: {initialUpgradePrice: 1}}},
+    stageDatasDict: {future_m1: {stageId: 'future_m1', weight: mapWeight}},
+    battleDataDict: {mode: {1: [{levelId: 'Activities/REUSED/level_wave'}]}},
+    constData: {fallbackBondId: 'b', systemCustomChar: []},
+  };
+  for (const key of [
+    'modeDataDict',
+    'diyChessDict',
+    'shopCharChessInfoData',
+    'periodicalRewards',
+    'difficultyFactorInfo',
+    'modeFactorInfo',
+    'specialEnemyInfoDict',
+    'effectDescParamDataDict',
+    'effectBuffInfoDataDict',
+    'skillInfoDataDict',
+    'effectChoiceInfoDict',
+  ])
+    config[key] = {};
+  const tables = {
+    activity_table: {
+      activity: {
+        AUTOCHESS: {
+          [activity]: {R1: config},
+          unrelated: {R7: {changed: otherMode}},
+        },
+      },
+      autoChessData: {
+        versionInfoDict: {
+          R1: version(activity, 'R1', 1),
+          R7: version('unrelated', 'R7', 7),
+        },
+        bandDataDict: {band: {bandName: '策略'}},
+        bondInfoDict: {b: {isPower: false}},
+        bossInfoDict: {boss: {enemyId: 'enemy', handbookEnemyId: 'enemy'}},
+        roundScoreDataList: [],
+        enemyTypeDatas: {},
+      },
+    },
+    character_table: {...characters, trap_x: {name: '装备'}},
+    skill_table: skills,
+    char_patch_table: {patchChars: {}},
+    battle_equip_table: {mod: {phases: [{equipLevel: 1}]}},
+    enemy_handbook_table: {enemyData: {enemy: {name: '敌人'}}},
+  };
+  for (const [key, data] of Object.entries(tables))
+    await put(join(root, 'excel', key + '.json'), data);
+  const level = {
+    mapData: {map: [[0]], tiles: [{tileKey: 'tile_road'}]},
+    routes: [],
+    waves: [],
+    enemyDbRefs: [
+      {
+        id: 'enemy',
+        useDb: true,
+        level: 1,
+        overwrittenData: {attributes: {maxHp: {m_defined: true, m_value: 23}}},
+      },
+    ],
+  };
+  for (const path of [
+    'activities/reused/level_wave.json',
+    'activities/futurechess/level_future_m1.json',
+    'activities/futurechess/level_future_m1/level_future_m1_sub_01.json',
+  ])
+    await put(join(root, 'levels', path), level);
+  const field = (m_defined, m_value) => ({m_defined, m_value});
+  await put(join(root, 'levels', 'enemydata', 'enemy_database.json'), {
+    enemies: [
+      {
+        Key: 'enemy',
+        Value: [
+          {
+            level: 0,
+            enemyData: {
+              attributes: {atk: field(true, attack), def: field(true, 9)},
+            },
+          },
+          {
+            level: 1,
+            enemyData: {
+              attributes: {atk: field(false, 0), def: field(true, 0)},
+            },
+          },
+        ],
+      },
+    ],
+  });
+}
+
+test('同版、无关提交、分批与完整更新分别核对，缺表与错误来源关闭发布', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'ak-sp-season-source-'));
+  t.after(() => rm(dir, {recursive: true, force: true}));
+  const baseline = join(dir, 'base');
+  const current = join(dir, 'candidate');
+  const updatePath = join(dir, 'update.json');
+  const out = join(dir, 'out.json');
+  const update = {
+    id: 'future-r2',
+    seasonId: 'future',
+    activityId: activity,
+    fromRuleVersion: 'old',
+    baselineSourceSha: oldSha,
+    additions: ['乙', '丙'],
+    departures: ['甲'],
+    expectedSections: ['operators', 'enemyStats'],
+  };
+  await put(updatePath, update);
+  await fixture(baseline, {members: ['甲']});
+  async function run(data, ok = true, commit = newSha) {
+    await fixture(current, data);
+    const p = spawnSync(
+      process.execPath,
+      [
+        cli,
+        '--update',
+        updatePath,
+        '--source-dir',
+        join(current, 'excel'),
+        '--baseline-source-dir',
+        join(baseline, 'excel'),
+        '--sha',
+        commit,
+        '--out',
+        out,
+      ],
+      {encoding: 'utf8'},
+    );
+    assert.equal(p.status, ok ? 0 : 1, p.stderr);
+    return JSON.parse(await readFile(out, 'utf8'));
+  }
+  const unchanged = await run({members: ['甲'], otherMode: 9});
+  assert.equal(unchanged.status, 'unchanged');
+  assert.equal(unchanged.checks.updateMatched, false);
+  assert.deepEqual(unchanged.snapshot.enemyStats.enemy[1].attributes, {
+    atk: 10,
+    def: 0,
+  });
+  assert.equal(Object.keys(unchanged.snapshot.levels).length, 3);
+  const partial = await run({members: ['乙'], attack: 20});
+  assert.equal(partial.status, 'changed');
+  assert.equal(partial.checks.updateMatched, false);
+  assert.deepEqual(partial.checks.missingAdditions, ['丙']);
+  const complete = await run({members: ['乙', '丙'], attack: 20});
+  assert.equal(complete.checks.updateMatched, true);
+  assert.equal(complete.snapshot.operators[0].trait, '<开局时>1层');
+  assert.deepEqual(complete.diff.sectionChanges.enemyStats.changed, ['enemy']);
+  await put(updatePath, {
+    ...update,
+    additions: [],
+    departures: [],
+    expectedSections: ['operators'],
+  });
+  const skillOnly = await run({members: ['甲'], skillPower: 2});
+  assert.equal(skillOnly.checks.updateMatched, true);
+  assert.deepEqual(skillOnly.diff.operators, {
+    added: [],
+    removed: [],
+    changed: ['甲'],
+  });
+  const wrongSha = await run({members: ['甲'], skillPower: 2}, false, oldSha);
+  assert.equal(wrongSha.checks.updateMatched, false);
+  assert.match(wrongSha.issues[0], /同一不可变提交/);
+  const incomplete = await run({members: ['甲'], missingSkill: true}, false);
+  assert.equal(incomplete.status, 'incomplete');
+  assert.match(incomplete.issues[0], /skill_table/);
+});

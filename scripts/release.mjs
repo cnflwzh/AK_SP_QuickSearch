@@ -52,11 +52,16 @@ export function validateRun(sha, run, jobs) {
   }
 }
 
-function promote(args) {
-  const checkOnly = args[0] === '--check';
-  const [sha, ...extra] = checkOnly ? args.slice(1) : args;
-  if (!/^[0-9a-f]{40}$/.test(sha ?? '') || extra.length) throw new Error(usage);
-
+/**
+ * 核验 develop 上的完整提交号、CI 与签名。checkOnly 为真时在推送前返回。
+ * 提供 expectedMain 时，使用该完整基线限制原子推送。成功无返回值，任一外部检查失败则抛错。
+ */
+export function promoteCommit(sha, {checkOnly = false, expectedMain} = {}) {
+  if (
+    !/^[0-9a-f]{40}$/.test(sha ?? '') ||
+    (expectedMain !== undefined && !/^[0-9a-f]{40}$/.test(expectedMain))
+  )
+    throw new Error(usage);
   read('git', [
     'fetch',
     '--no-tags',
@@ -75,6 +80,10 @@ function promote(args) {
     console.log(`main 已经是 ${sha}。`);
     return;
   }
+  if (expectedMain !== undefined && main !== expectedMain)
+    throw new Error(
+      `main 已从验收基线 ${expectedMain} 变为 ${main}，请重新核对完整发布范围。`,
+    );
 
   const [run] = JSON.parse(
     read('gh', [
@@ -124,11 +133,14 @@ function promote(args) {
   if (checkOnly) return;
   const date = new Date().toISOString().slice(0, 10).replaceAll('-', '');
   const tag = `release/${date}-${sha.slice(0, 12)}`;
-  // 分支和版本标签一起生效。普通推送会拒绝覆盖并发发布的分叉提交。
+  // 祖先检查保证快进。自动化还要求远端基线与已审过的范围完全相同，即使并发更新也是祖先。
   read('git', [
     'push',
     '--atomic',
     '--no-follow-tags',
+    ...(expectedMain !== undefined
+      ? [`--force-with-lease=refs/heads/main:${expectedMain}`]
+      : []),
     'origin',
     `${sha}:refs/heads/main`,
     `${sha}:refs/tags/${tag}`,
@@ -141,7 +153,11 @@ if (
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   try {
-    promote(process.argv.slice(2));
+    const args = process.argv.slice(2);
+    const checkOnly = args[0] === '--check';
+    const [sha, ...extra] = checkOnly ? args.slice(1) : args;
+    if (extra.length) throw new Error(usage);
+    promoteCommit(sha, {checkOnly});
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

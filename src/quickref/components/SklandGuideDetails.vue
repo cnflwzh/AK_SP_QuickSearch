@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue';
-import {OPERATOR} from '../../../data/index.ts';
+import {OPERATOR, PLAN_OPERATOR} from '../../../data/index.ts';
 import {
   guideCandidates,
   guidePlanFields,
@@ -46,7 +46,8 @@ watch(
 const listedOperators = computed(() =>
   lineup.value.operators.map((op) => ({
     ...op,
-    portrait: OPERATOR[op.name]?.avatar === op.id ? avatarSrc(op.name) : '',
+    portrait: PLAN_OPERATOR[op.name]?.avatar === op.id ? avatarSrc(op.name) : '',
+    retired: isCurrentGuideSeason(props.guide) && PLAN_OPERATOR[op.name]?.avatar === op.id && !OPERATOR[op.name],
   })),
 );
 const hasRoster = computed(
@@ -200,6 +201,7 @@ const importLimits = computed(() => {
                 <span class="op-info">
                   <span class="op-name">
                     <b>{{ op.name }}</b>
+                    <small v-if="op.retired">已离池</small>
                     <small v-if="op.elite" class="elite">精锐</small>
                   </span>
                   <span v-if="op.skill" class="loadout">

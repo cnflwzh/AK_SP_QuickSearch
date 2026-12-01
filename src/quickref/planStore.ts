@@ -16,11 +16,12 @@ import {
   LEADER,
   OPERATOR,
   STRATEGY,
-  buildByName,
   buildsUsing,
   isBannableCovenant,
 } from '../../data/index.ts';
 import {color} from './format.ts';
+import {isBuildUnderReview} from '../../data/rosterUpdates.ts';
+import {activePlanOps, isActiveSlot} from '../lib/plans/activeRoster.ts';
 import {lineupEquipment, stageKey, stageOf} from '../lib/plans/lineup.ts';
 export {stageKey, stageLabel} from '../lib/plans/lineup.ts';
 import {
@@ -41,6 +42,7 @@ import {PLANS_STORAGE_KEY, readPlanSnapshot, savePlanSnapshot} from '../lib/plan
 import {effectivePlanIcon, MAX_STAGE_ROUND} from '../lib/plans/model.ts';
 import {guidePlanFields, isCurrentGuideSeason, matchesGuidePlan, type SklandGuide} from '../lib/plans/skland.ts';
 import {isBanned} from '../lib/recommendation/index.ts';
+import {recommendedBuild} from '../lib/recommendation/planning.ts';
 import {mergePlanBackup, type PlanBackupMerge} from '../lib/plans/backup.ts';
 const RUN_KEY = seasonStorageKey('wsq.run');
 const RUN_STAGE_KEY = seasonStorageKey('wsq.runStage');
@@ -197,6 +199,12 @@ export const presets = computed<Preset[]>(() => [
 ]);
 export const presetOf = (key: string): Preset | undefined =>
   presets.value.find((p) => p.key === key);
+/** 待校订的内置原版可供查看；玩家保存的修改版继续按自己的有效阵容计算。 */
+export function presetUnderReview(preset: Preset): boolean {
+  if (!preset.builtin || !isBuildUnderReview(preset.key)) return false;
+  // 编辑器先复制预设再显示。只打开编辑器仍然是待校订的原版。
+  return !preset.modified || samePlan(preset.plan, BUILTIN.get(preset.key)!);
+}
 /** 核心流派用盟约色，其余用强调色 */
 export const presetColor = (preset: Preset): string =>
   preset.builtin && CORE_BUILDS[preset.key]
@@ -301,12 +309,13 @@ export function restorePreset(name: string): void {
   if (i < 0) return;
   if (editingId.value === plans[i].id) editingId.value = '';
   plans.splice(i, 1);
+  if (runKey.value === name && isBuildUnderReview(name)) setRun('');
 }
 
 /* ---------- 编辑 ---------- */
 export const editingId = ref('');
 export const hasPlanOperators = (plan: Pick<Plan, 'ops' | 'stages'>): boolean =>
-  !!(plan.ops.length || plan.stages?.some(stage => stage.ops.length));
+  plan.ops.some(isActiveSlot) || !!plan.stages?.some(stage => stage.ops.some(isActiveSlot));
 export const editingStageKey = ref('');
 const FALLBACK = blankPlan();
 /** 正在编辑的方案；规划器只在编辑时挂载 */
@@ -335,8 +344,10 @@ export function finishEdit(): void {
   const edited = plans.find((p) => p.id === editingId.value);
   editingStageKey.value = '';
   editingId.value = '';
-  if (edited?.base && samePlan(edited, BUILTIN.get(edited.base)!))
+  if (edited?.base && samePlan(edited, BUILTIN.get(edited.base)!)) {
     plans.splice(plans.indexOf(edited), 1);
+    if (runKey.value === edited.base && isBuildUnderReview(edited.base)) setRun('');
+  }
   refreshIdlePlans();
 }
 /* ---------- 本局 ---------- */
@@ -380,12 +391,28 @@ const storedBans = ((): string[] => {
   }
 })();
 
-const storedRun = read(RUN_KEY);
-export const runKey = ref(presetOf(storedRun) ? storedRun : '');
+/** 空白草案允许从装备、策略入口继续编队。只有离池槽的旧阵容需要先换人。 */
+function canStartPreset(preset: Preset): boolean {
+  if (presetUnderReview(preset)) return false;
+  return hasPlanOperators(preset.plan) ||
+    (!preset.plan.ops.length && !preset.plan.stages?.some(stage => stage.ops.length));
+}
+function defaultPlayableStage(plan: Plan): PlanStage | undefined {
+  return plan.ops.some(isActiveSlot) ? undefined : plan.stages?.find(stage => stage.ops.some(isActiveSlot));
+}
+const savedPreset = presetOf(read(RUN_KEY));
+const restoredPreset = savedPreset && canStartPreset(savedPreset) ? savedPreset : undefined;
+export const runKey = ref(restoredPreset?.key ?? '');
 const savedStageKey = read(RUN_STAGE_KEY);
 const [savedFrom, savedTo] = savedStageKey.split('-').map(Number);
 const playableKey = savedTo > MAX_STAGE_ROUND ? `${savedFrom}-${MAX_STAGE_ROUND}` : savedStageKey;
-export const runStageKey = ref(presetOf(storedRun)?.plan.stages?.some(s => stageKey(s) === playableKey) ? playableKey : '');
+const selectedStoredStage = restoredPreset && stageOf(restoredPreset.plan, playableKey);
+const storedFormation = selectedStoredStage ?? restoredPreset?.plan;
+// 仅在原阶段成员全部退池时回退。玩家主动选择的空白终盘或阶段仍保持原样。
+const restoredStage = restoredPreset && storedFormation?.ops.length && !storedFormation.ops.some(isActiveSlot)
+  ? defaultPlayableStage(restoredPreset.plan)
+  : selectedStoredStage;
+export const runStageKey = ref(restoredStage ? stageKey(restoredStage) : '');
 /** 本局被 ban 的盟约（玩家自己勾的，用于替代推荐、图鉴禁池隐藏与真实抓牌概率） */
 export const runBans = ref<string[]>(storedBans);
 export const runBanSet = computed(() => new Set(runBans.value));
@@ -451,8 +478,7 @@ export const runFormation = computed(() => runStage.value ?? run.value?.plan);
 export function presetFormation(preset: Preset): Plan | PlanStage {
   if (preset.key === runKey.value && runFormation.value)
     return runFormation.value;
-  if (preset.plan.ops.length) return preset.plan;
-  return preset.plan.stages?.find((stage) => stage.ops.length) ?? preset.plan;
+  return defaultPlayableStage(preset.plan) ?? preset.plan;
 }
 export const runLeader = computed(() =>
   runLeaderKey.value ? LEADER[runLeaderKey.value] : undefined,
@@ -460,12 +486,9 @@ export const runLeader = computed(() =>
 /** 换一套流派或结束本局；结束时清掉勾选的 ban */
 export function setRun(key: string, stage?: string): void {
   const target = presetOf(key);
-  if (key && !target) return;
+  if (key && (!target || !canStartPreset(target))) return;
   const preferred = target && (stage ? stageOf(target.plan, stage) : undefined);
-  const fallback =
-    target && !target.plan.ops.length && stage !== ''
-      ? target.plan.stages?.find(item => item.ops.length)
-      : undefined;
+  const fallback = target && stage !== '' ? defaultPlayableStage(target.plan) : undefined;
   const nextStage = preferred ?? fallback;
   const nextStageKey = nextStage ? stageKey(nextStage) : '';
   // 绑定的观察者也服务编辑器直接修改阶段的入口；整组选择只提交一次。
@@ -500,7 +523,7 @@ export function clearBans(): void {
 export function isRunBannedOp(name: string): boolean {
   return runBanSet.value.size > 0 && isBanned(name, runBanSet.value);
 }
-export const runOps = computed(() => runFormation.value?.ops ?? []);
+export const runOps = computed(() => activePlanOps(runFormation.value?.ops ?? []));
 export const inRun = computed(() => new Set(runOps.value.map((o) => o.name)));
 export const runSlotMap = computed(
   () => new Map(runOps.value.map((slot) => [slot.name, slot])),
@@ -531,7 +554,7 @@ export const runStat = computed(
   () => new Map(runStats.value.map((s) => [s.name, s])),
 );
 export const runBaseBuild = computed(() =>
-  run.value?.plan.base ? buildByName(run.value.plan.base) : undefined,
+  run.value?.plan.base ? recommendedBuild(run.value.plan.base) : undefined,
 );
 const runGuide = computed(() => {
   const guide = run.value?.plan.skland;
@@ -643,22 +666,24 @@ export function presetsUsing(kind: 'op' | 'eq' | 'st', name: string): string[] {
   );
   return presets.value
     .filter((preset) => {
+      if (presetUnderReview(preset)) return false;
       const source = preset.plan.skland;
       const guide = source && isCurrentGuideSeason(source) ? source : undefined;
       const lineups = [preset.plan, ...(preset.plan.stages ?? [])];
       if (kind === 'op') {
         return (
-          lineups.some(lineup => lineup.ops.some(slot => slot.name === name || slot.alt.includes(name))) ||
+          lineups.some(lineup => lineup.ops.some(slot =>
+            isActiveSlot(slot) && (slot.name === name || slot.alt.includes(name)))) ||
           (preset.builtin && !preset.modified && staticSet.has(preset.key))
         );
       }
       if (kind === 'eq') {
         return (
-          lineups.some(lineup => lineup.ops.some(slot => slot.eq.includes(name))) ||
+          lineups.some(lineup => lineup.ops.some(slot => isActiveSlot(slot) && slot.eq.includes(name))) ||
           guide?.formation.equipment.includes(name) ||
           guide?.rounds.some(row => row.equipment.includes(name)) ||
           (preset.plan.base
-            ? (buildByName(preset.plan.base)?.equipment.includes(name) ?? false)
+            ? (recommendedBuild(preset.plan.base)?.equipment.includes(name) ?? false)
             : false) ||
           (preset.builtin && !preset.modified && staticSet.has(preset.key))
         );

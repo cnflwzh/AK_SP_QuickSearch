@@ -3,10 +3,11 @@
  * 图片都在同源 assets/ 下，canvas 不会被污染，可以直接导出。
  */
 import {
-  OPERATOR,
+  PLAN_OPERATOR,
   STRATEGY,
   TIER_LABELS,
   covenantColor,
+  isRetiredPlanOperator,
 } from '../../../data/index.ts';
 import {
   avatarSrc,
@@ -177,8 +178,11 @@ async function drawPlanImage(ctx: CanvasRenderingContext2D, plan: Plan, link: st
 
   const altEntries = plan.ops.flatMap((slot) =>
     slot.alt.map((a) => {
-      const tier = OPERATOR[a]?.tier ?? 0;
-      return `${a}(${TIER_LABELS[tier] ?? tier})→${slot.name}`;
+      const tier = PLAN_OPERATOR[a]?.tier ?? 0;
+      const label = isRetiredPlanOperator(a)
+        ? '已离开固定池'
+        : TIER_LABELS[tier] ?? tier;
+      return `${a}(${label})→${slot.name}`;
     }),
   );
   ctx.font = `12px ${FONT}`;
@@ -217,7 +221,10 @@ async function drawPlanImage(ctx: CanvasRenderingContext2D, plan: Plan, link: st
     for (const stage of stages.slice(0, 5)) {
       const label = stageRoundLabel(stage.from, stage.to);
       const members = stage.ops
-        .map((op) => (op.core ? '★' : '') + op.name)
+        .map((op) => {
+          const status = isRetiredPlanOperator(op.name) ? '（已离开固定池）' : '';
+          return `${op.core ? '★' : ''}${op.name}${status}`;
+        })
         .join('、');
       stageLines.push(
         ...wrapParagraphs(
@@ -297,8 +304,12 @@ async function drawPlanImage(ctx: CanvasRenderingContext2D, plan: Plan, link: st
   ctx.font = `13px ${FONT}`;
   ctx.fillStyle = INK3;
   ctx.textAlign = 'right';
+  const activeCount = plan.ops.filter((slot) => !isRetiredPlanOperator(slot.name)).length;
+  const headcount = activeCount === plan.ops.length
+    ? `终盘 ${activeCount} 人`
+    : `终盘可用 ${activeCount}/${plan.ops.length} 人`;
   ctx.fillText(
-    `终盘 ${plan.ops.length} 人 · 招募 ${cost.recruit} · 装备 ${cost.equipment}`,
+    `${headcount} · 招募 ${cost.recruit} · 装备 ${cost.equipment}`,
     W - PAD,
     y,
   );
@@ -310,7 +321,7 @@ async function drawPlanImage(ctx: CanvasRenderingContext2D, plan: Plan, link: st
   plan.ops.forEach((slot, i) => {
     const y = rosterY + Math.floor(i / columns) * rowHeight;
     const x = PAD + (i % columns) * CELL,
-      tier = OPERATOR[slot.name]?.tier ?? 0;
+      tier = PLAN_OPERATOR[slot.name]?.tier ?? 0;
     ctx.fillStyle = TIER[tier];
     round(ctx, x, y, 72, 72, 6);
     ctx.fill();
@@ -321,6 +332,15 @@ async function drawPlanImage(ctx: CanvasRenderingContext2D, plan: Plan, link: st
       ctx.clip();
       ctx.drawImage(img, x, y, 72, 72);
       ctx.restore();
+    }
+    if (isRetiredPlanOperator(slot.name)) {
+      ctx.fillStyle = 'rgba(40, 24, 24, .84)';
+      ctx.fillRect(x, y + 26, 72, 20);
+      ctx.fillStyle = '#fff';
+      ctx.font = `700 11px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('已离开固定池', x + 36, y + 40);
+      ctx.textAlign = 'left';
     }
     if (slot.core) {
       ctx.save();
@@ -370,7 +390,7 @@ async function drawPlanImage(ctx: CanvasRenderingContext2D, plan: Plan, link: st
     slot.alt.forEach((a, k) => {
       const px = ax + k * (ALT + 2),
         py = y + CELL + 12;
-      ctx.fillStyle = TIER[OPERATOR[a]?.tier ?? 0];
+      ctx.fillStyle = TIER[PLAN_OPERATOR[a]?.tier ?? 0];
       round(ctx, px, py, ALT, ALT, 4);
       ctx.fill();
       const im = altImages[i][k];

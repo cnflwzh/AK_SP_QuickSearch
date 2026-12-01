@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BUILD_NAMES, OPERATOR, buildByName } from '../data/index.ts';
+import { BUILD_NAMES, OPERATOR, OPERATORS, PLAN_OPERATOR, buildByName } from '../data/index.ts';
+import {activePlanOps} from '../src/lib/plans/activeRoster.ts';
 import {
   banReplace,
   builtinPlan,
+  covenantStats,
+  equipNotes,
   isBanned,
   loadPlans,
+  newSlot,
+  planCost,
   samePlan,
   savePlans,
   MAX_NOTE,
@@ -16,7 +21,8 @@ test('every built-in build converts to an editable plan', () => {
     const plan = builtinPlan(name);
     const build = buildByName(name);
     assert.equal(plan.base, name);
-    assert.deepEqual(plan.ops.map(o => o.name), build.lineup.filter(n => OPERATOR[n]));
+    assert.deepEqual(plan.ops.map(o => o.name), build.lineup);
+    for (const slot of plan.ops) assert.ok(Object.hasOwn(PLAN_OPERATOR, slot.name));
     assert.deepEqual(plan.ops.filter(slot => slot.core).map(slot => slot.name), build.lineup.filter(name => build.carries?.includes(name)));
     for (const slot of plan.ops) assert.deepEqual(slot.alt, build.alternatives?.[slot.name] ?? []);
     assert.ok(plan.note.length <= MAX_NOTE);
@@ -28,7 +34,7 @@ test('every built-in build converts to an editable plan', () => {
 test('banned covenant members are replaced without bringing banned operators back', () => {
   for (const name of BUILD_NAMES) {
     const ops = builtinPlan(name).ops;
-    const covenants = [...new Set(ops.flatMap(o => OPERATOR[o.name].covenants))];
+    const covenants = [...new Set(activePlanOps(ops).flatMap(o => OPERATOR[o.name].covenants))];
     for (const banned of covenants) {
       const bans = new Set([banned]);
       const result = banReplace(ops, [banned]);
@@ -45,6 +51,23 @@ test('banned covenant members are replaced without bringing banned operators bac
   }
 });
 
+test('离池主力的备选、配装与精锐状态保留在存档，局内只计算有效席位', () => {
+  const [main, alt] = OPERATORS;
+  const retired = Object.keys(PLAN_OPERATOR).find((name) => !Object.hasOwn(OPERATOR, name)) ?? '已离池测试干员';
+  const formation = [
+    {...newSlot(main.name), alt: [retired, alt.name]},
+    {...newSlot(retired), elite: true, core: true, eq: ['变形同构体', '坚守盾牌'], alt: [alt.name]},
+  ];
+  const original = structuredClone(formation);
+  const expected = [{...newSlot(main.name), alt: [alt.name]}];
+  assert.deepEqual(activePlanOps(formation), expected);
+  assert.deepEqual(covenantStats(formation), covenantStats(expected));
+  assert.deepEqual(covenantStats([], {}, formation), covenantStats([], {}, expected));
+  assert.deepEqual(planCost(formation), planCost(expected));
+  assert.deepEqual(equipNotes(formation), equipNotes(expected));
+  assert.deepEqual(banReplace(formation, []).ops, expected);
+  assert.deepEqual(formation, original);
+});
 
 test('core flags survive local saves and legacy preset normalization', () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');

@@ -12,7 +12,10 @@ import {
   collectRangePatchNotes,
   collectRangeReplacements,
   COMPARISON_VERSIONS,
+  latestComparisonPair,
+  resolveComparisonAlias,
 } from '../../data/comparison/index.ts';
+import {pendingUpdates} from '../../data/rosterUpdates.ts';
 import {
   buildSeasonVisualComparison,
   type DiffCategory,
@@ -91,8 +94,7 @@ const seasonAliases = new Map(
 );
 const hasVersionPair = COMPARISON_VERSIONS.length > 1;
 const defaultStatus: StatusFilter = hasVersionPair ? 'changed' : 'all';
-const defaultTo = COMPARISON_VERSIONS.at(-1)!;
-const defaultFrom = COMPARISON_VERSIONS.at(-2) ?? defaultTo;
+const {from: defaultFrom, to: defaultTo} = latestComparisonPair();
 
 function defaultViewModeForViewport(): ViewMode {
   if (typeof window !== 'undefined' && window.innerWidth <= 560) {
@@ -103,7 +105,7 @@ function defaultViewModeForViewport(): ViewMode {
 
 function resolveVersionId(value: string | null) {
   if (!value) return undefined;
-  return versions.get(value)?.id ?? seasonAliases.get(value);
+  return versions.get(value)?.id ?? resolveComparisonAlias(value) ?? seasonAliases.get(value);
 }
 
 function parseInitialUrlState() {
@@ -182,6 +184,12 @@ const controlsAnchor = ref<HTMLElement | null>(null);
 
 const fromVersion = computed(() => versions.get(fromId.value) ?? defaultFrom);
 const toVersion = computed(() => versions.get(toId.value) ?? defaultTo);
+const selectedNotice = computed(() => pendingUpdates.find((update) =>
+  [toVersion.value, fromVersion.value].some((version) => version.preview && version.season.meta.ruleSource === update.announcementUrl),
+));
+const maintenanceLabel = computed(() => selectedNotice.value
+  ? new Intl.DateTimeFormat('zh-CN', {timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(Date.parse(selectedNotice.value.maintenanceStart))
+  : '');
 const fromShortLabel = computed(
   () => fromVersion.value.shortLabel ?? fromVersion.value.label,
 );
@@ -721,6 +729,10 @@ onUnmounted(() => {
     tabindex="-1"
     aria-label="版本与赛季更新对比内容">
     <PwaInstallNotice />
+    <StatusNotice v-if="selectedNotice">
+      公告预览 · 计划于 {{ maintenanceLabel }}（UTC+8）开始维护。速查将在维护期间核实正式数据后更新。
+      <a :href="selectedNotice.announcementUrl" target="_blank" rel="noopener noreferrer">查看维护公告</a>
+    </StatusNotice>
     <StatusNotice
       v-if="missingVersion"
       tone="warning"

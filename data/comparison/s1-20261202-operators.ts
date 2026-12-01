@@ -1,4 +1,5 @@
 import type {Operator, PatchNote} from '../types.ts';
+import update from '../updates/s1-20261202.json' with {type: 'json'};
 
 // 调整日志仅给出新干员的等阶与特质机制。未公布的所属盟约和精锐效果留空。
 export const addedFixedOperators: readonly Operator[] = [
@@ -34,7 +35,7 @@ export const addedFixedOperators: readonly Operator[] = [
   },
 ];
 
-export const retiredFixedOperatorNames = new Set(['矩', '乌有']);
+export const retiredFixedOperatorNames = new Set(update.departures);
 
 // 来源：游戏内卫戍协议「调整日志」2026.11.30。
 export const operatorCovenants: Readonly<Record<string, readonly string[]>> = {

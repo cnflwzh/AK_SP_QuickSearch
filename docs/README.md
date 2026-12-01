@@ -12,6 +12,7 @@
 | **[系统架构与核心模块](architecture.md)** | 多入口构建、路由与实体短码、状态/本地存储、领域模块与单元测试体系 |
 | **[公共 UI 组件与交互规范](ui-components.md)** | 基础组件库 API 与用法、四级导航层级、安卓横屏小窗适配、克制动效与 Vue CSS 避坑 |
 | **[赛季数据维护指南](data-guide.md)** | 多赛季架构、`data/seasons/s1/*` 字段约定、自选/替补数据、图片资源与拼音表生成 |
+| **[国服赛季更新工作流](season-update.md)** | 发现公告、维护期取数、保留玩家历史阵容、自动发布与双站验收 |
 
 ---
 
@@ -116,7 +117,7 @@ npm run dev             # 启动 http://127.0.0.1:5173
 |---|---|
 | `npm run dev` | 启动 Vite 本地开发服务（`127.0.0.1:5173`） |
 | `npm run check` | 提交前依次执行 `lint` → `check:data` → `test` → `build` |
-| `npm run check:data` | 核对拼音生成结果及赛季数据引用的图片 |
+| `npm run check:data` | 核对更新记录目录、拼音生成结果及赛季数据引用的图片 |
 | `npm run lint` | 执行 `eslint . --max-warnings 0`，任何警告都会失败 |
 | `npm test` | 运行 `tests/*.test.mjs` 全量单元测试 |
 | `npm run typecheck` | 分别检查浏览器应用的 Vue / TypeScript 与 Node 构建脚本 |

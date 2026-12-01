@@ -737,6 +737,8 @@ export interface SeasonDefinition {
   readonly meta: SeasonMeta;
   readonly covenants: Readonly<Record<string, Covenant>>;
   readonly operators: readonly Operator[];
+  /** 固定池换人时留下的最后一版干员资料，供同赛季旧流派与分享码还原原位。 */
+  readonly historicalOperators?: readonly Operator[];
   readonly equipment: readonly Equipment[];
   readonly equipmentCombos: readonly EquipmentCombo[];
   readonly strategies: readonly Strategy[];

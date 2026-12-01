@@ -1,5 +1,6 @@
 /** 已保存方案的路线偏好；只用于相同规则收益的排序，不模拟伤害或把目标阵容当作已持有。 */
 import {OPERATOR, STRATEGY, isCoreCovenant} from '../../../../data/index.ts';
+import {activePlanOps} from '../../plans/activeRoster.ts';
 import {
   MAX_OPS,
   builtinPlan,
@@ -235,14 +236,11 @@ export function createAdvisorPreferenceEvaluator(
   context: AdvisorPreferenceContext,
 ): AdvisorPreferenceEvaluator {
   const round = context.round;
-  const targets = plans.map((plan) => ({
-    plan,
-    lineup:
-      round == null
-        ? plan
-        : (plan.stages?.find(({from, to}) => from <= round && round <= to) ??
-          plan),
-  }));
+  const targets = plans.map((plan) => {
+    const lineup = round == null ? plan :
+      (plan.stages?.find(({from, to}) => from <= round && round <= to) ?? plan);
+    return {plan, lineup: {ops: activePlanOps(lineup.ops), layers: lineup.layers}};
+  });
   // 跨路线必须用相同权重，匹配位置数优先于每位最多 4 分的质量分。旧八人方案沿用原分值。
   const maxPositions = targets.reduce(
     (count, {lineup}) => Math.max(count, Math.min(lineup.ops.length, MAX_OPS)),

@@ -6,6 +6,7 @@ import {
   type Operator,
 } from '../../../data/index.ts';
 import type {PlanOp} from '../plans/model.ts';
+import {activePlanOps} from '../plans/activeRoster.ts';
 import {
   BORROWABLE_SIX_STARS,
   BOX_OPERATORS,
@@ -293,9 +294,10 @@ function planUsage(
   const gaps: {names: string[]; core: boolean}[] = [];
   for (const source of plans) {
     if (selectedKeys?.size && !selectedKeys.has(source.key)) continue;
-    const main = new Set(source.ops.map((slot) => slot.name));
+    const slots = activePlanOps(source.ops);
+    const main = new Set(slots.map((slot) => slot.name));
     const core = new Set(
-      source.ops.filter((slot) => slot.core).map((slot) => slot.name),
+      slots.filter((slot) => slot.core).map((slot) => slot.name),
     );
     const missing = [...main].filter(
       (name) => OPERATOR[name] && isBoxSubstitute(OPERATOR[name], box),
@@ -303,7 +305,7 @@ function planUsage(
     const missingCores = missing.filter((name) => core.has(name));
     if (missing.length) gaps.push({names: missing, core: false});
     if (missingCores.length) gaps.push({names: missingCores, core: true});
-    const names = new Set([...main, ...source.ops.flatMap((slot) => slot.alt)]);
+    const names = new Set([...main, ...slots.flatMap((slot) => slot.alt)]);
     for (const name of names) {
       const rec = usage.get(name) ?? emptyUsage();
       if (main.has(name)) {

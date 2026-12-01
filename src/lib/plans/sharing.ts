@@ -6,10 +6,11 @@ import {
   EQUIP,
   EQUIPMENT,
   OPERATOR,
-  OPERATORS,
+  PLAN_OPERATOR,
   SHARE_OPERATOR_IDS,
   STRATEGIES,
   STRATEGY,
+  isRetiredPlanOperator,
   type Operator,
 } from '../../../data/index.ts';
 import {
@@ -65,7 +66,7 @@ export type Shared = Pick<
 // 短编号优先使用赛季固定 char_ID 表，新增干员追加在表尾，避免既有分享码位次漂移。
 const opId = (op: Operator): number =>
   +(op.avatar.match(/^char_(\d+)_/)?.[1] ?? 0);
-const OP_BY_ID = new Map(OPERATORS.map((op) => [opId(op), op]));
+const OP_BY_ID = new Map(Object.values(PLAN_OPERATOR).map((op) => [opId(op), op]));
 const OP_BY_NO = SHARE_OPERATOR_IDS.map((id) => OP_BY_ID.get(id));
 const OP_NO = new Map(
   OP_BY_NO.flatMap((op, i) => (op ? [[op.name, i] as const] : [])),
@@ -95,7 +96,12 @@ const LEGACY_NOTE = 240;
 const ICON_KINDS = ['covenant', 'operator', 'strategy', 'equipment'] as const;
 
 function writeSlot(writer: BitWriter, slot: PlanOp, hasCore: boolean, format: ShareFormat): void {
-  writer.write(OP_NO.get(slot.name)!, format.opBits);
+  const writeOp = (name: string): void => {
+    const number = OP_NO.get(name);
+    if (number === undefined) throw new Error('Unknown operator share ID');
+    writer.write(number, format.opBits);
+  };
+  writeOp(slot.name);
   writer.write(+slot.elite, 1);
   if (hasCore) writer.write(+slot.core, 1);
   const sameEquip = slot.eq.length === 2 && slot.eq[0] === slot.eq[1];
@@ -106,7 +112,7 @@ function writeSlot(writer: BitWriter, slot: PlanOp, hasCore: boolean, format: Sh
     if (EQ_BY_NO.get(item.shareId) !== item) throw new Error('Invalid equipment share ID');
     writer.write(item.shareId, format.eqBits);
   }
-  for (const alt of slot.alt) writer.write(OP_NO.get(alt)!, format.opBits);
+  for (const alt of slot.alt) writeOp(alt);
 }
 
 function readSlot(reader: BitReader, hasCore: boolean, format: ShareFormat): PlanOp {
@@ -469,7 +475,7 @@ function formatSection(section: Section, lines: string[]): void {
   if (extraLayers.length) lines.push(`记录层数：${extraLayers.join(' · ')}`);
 
   const formatSlot = (slot: PlanOp): string => {
-    const tier = OPERATOR[slot.name]?.tier ?? 0;
+    const tier = PLAN_OPERATOR[slot.name].tier;
     const tags = [
       `${tier}阶`,
       ...(slot.elite ? ['精锐'] : []),
@@ -488,18 +494,20 @@ function formatSection(section: Section, lines: string[]): void {
   }
   const otherTierOps = ops.filter(
     (slot) =>
-      !SHARE_STAGES.some(([, tiers]) =>
+      !isRetiredPlanOperator(slot.name) && !SHARE_STAGES.some(([, tiers]) =>
         tiers.includes(OPERATOR[slot.name]?.tier ?? 0),
       ),
   );
   if (otherTierOps.length) {
     lines.push(`其他抓牌：${otherTierOps.map(formatSlot).join('、')}`);
   }
+  const retired = ops.filter((slot) => isRetiredPlanOperator(slot.name));
+  if (retired.length) lines.push(`已离开固定池：${retired.map(formatSlot).join('、')}`);
 
   const altItems = ops.flatMap((slot) =>
     slot.alt.map((alt) => {
-      const tier = OPERATOR[alt]?.tier ?? 0;
-      return `${alt}(${tier ? `${tier}阶` : ''}→替${slot.name})`;
+      const label = isRetiredPlanOperator(alt) ? '已离开固定池' : `${PLAN_OPERATOR[alt].tier}阶`;
+      return `${alt}(${label}→替${slot.name})`;
     }),
   );
   if (altItems.length) {

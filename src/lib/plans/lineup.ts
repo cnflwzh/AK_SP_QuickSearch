@@ -1,5 +1,6 @@
 import {EQUIP} from '../../../data/index.ts';
 import type {Plan, PlanOp, PlanStage} from './model.ts';
+import {isActiveSlot} from './activeRoster.ts';
 
 /** 区间键供存档与导航使用；空键留给成型阵容。 */
 export const stageKey = (stage: Pick<PlanStage, 'from' | 'to'>): string =>
@@ -22,7 +23,7 @@ export function lineupEquipment(
   guide: readonly string[] = [],
 ): Set<string> {
   return new Set(
-    [...ops.flatMap((op) => op.eq), ...base, ...guide].filter((name) =>
+    [...ops.filter(isActiveSlot).flatMap((op) => op.eq), ...base, ...guide].filter((name) =>
       Object.hasOwn(EQUIP, name),
     ),
   );

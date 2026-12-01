@@ -1,4 +1,4 @@
-import {OPERATORS, SEASON_META, STRATEGY} from '../../../data/index.ts';
+import {PLAN_OPERATOR, SEASON_META, STRATEGY} from '../../../data/index.ts';
 import {
   MAX_NOTE,
   MAX_OPS,
@@ -244,7 +244,7 @@ export async function fetchSklandGuide(
   }
 }
 
-const operatorNames = new Map(OPERATORS.map((op) => [op.avatar, op.name]));
+const operatorNames = new Map(Object.values(PLAN_OPERATOR).map((op) => [op.avatar, op.name]));
 export const isCurrentGuideSeason = (guide: SklandGuide): boolean =>
   SEASON_META.skland?.season === guide.season &&
   SEASON_META.skland.version === guide.version;

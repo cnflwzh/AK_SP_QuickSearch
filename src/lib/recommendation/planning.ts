@@ -9,6 +9,8 @@ import {
   isCoreCovenant,
   type Operator,
 } from '../../../data/index.ts';
+import {isBuildUnderReview} from '../../../data/rosterUpdates.ts';
+import {activePlanOps} from '../plans/activeRoster.ts';
 import {createBoxAffinityScorer} from '../box/insights.ts';
 import type {OperatorBox} from '../box/model.ts';
 import {
@@ -58,9 +60,13 @@ export interface LineupEvaluationOptions {
   bannedCovenants?: ReadonlySet<string>;
 }
 
+/** 只从已校订的内置方案读取阵容、核心和装备偏好；历史方案仍可在流派库中浏览。 */
+export const recommendedBuild = (name: string) =>
+  isBuildUnderReview(name) ? undefined : buildByName(name);
+
 /** 依照已有预设区分混搭与六人主盟约；用户仍可在局内工具里手选目标。 */
 export function defaultLineupGoal(covenant: string): LineupGoal {
-  const build = buildByName(covenant);
+  const build = recommendedBuild(covenant);
   const members =
     build?.lineup.filter((name) => OPERATOR[name]?.covenants.includes(covenant))
       .length ?? 6;
@@ -179,7 +185,7 @@ function createCountScorer(
 ): (counts: Uint8Array) => number {
   const main = evaluationGoal(ops, bans, options.goal);
   const support = new Set(
-    main ? (buildByName(main.covenant)?.addons ?? []) : [],
+    main ? (recommendedBuild(main.covenant)?.addons ?? []) : [],
   );
   const original = new Map(before.map((stat) => [stat.name, stat]));
   const goals = COV_RULES.map((rule) => {
@@ -327,7 +333,7 @@ export function createLineupEvaluator(
   );
   const initial = scoreCounts(lineupCounts(ops, options.reserve));
   const carries = new Set(
-    goal ? (buildByName(goal.covenant)?.carries ?? []) : [],
+    goal ? (recommendedBuild(goal.covenant)?.carries ?? []) : [],
   );
   const carrierCount = (lineup: readonly PlanOp[]) =>
     new Set(
@@ -503,12 +509,13 @@ function finishReplacements(
  * 此搜索以整队盟约和位置适配度评分，不修改输入。
  */
 export function banReplace(
-  ops: readonly PlanOp[],
+  savedOps: readonly PlanOp[],
   bans: readonly string[],
   forced: Readonly<Record<string, string>> = {},
   layers: Layers = {},
   box?: Readonly<OperatorBox>,
 ): BanResult {
+  const ops = activePlanOps(savedOps);
   const banned = new Set(bans);
   const removed = ops.filter((slot) => isBanned(slot.name, banned));
   if (!removed.length)
