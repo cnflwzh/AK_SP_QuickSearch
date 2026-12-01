@@ -1,3 +1,4 @@
+import {createApp} from 'vue';
 import {settleInitialFonts} from './lib/runtime/fonts.ts';
 import {prefersReducedMotion} from './lib/ui/dom.ts';
 import {finishInitialNotice} from './lib/ui/initialNotice.ts';
@@ -126,11 +127,18 @@ try {
       })
       .catch((error) => console.warn('Hover previews unavailable', error));
   }
-  // 统计下载独立于启动流程，网络不可达时也不影响速查和教程使用。
+  // 三个页面共用同一个视口浮层；只有启用了 GA4 的生产构建才挂载。
   if (import.meta.env.PROD && import.meta.env.VITE_GA_MEASUREMENT_ID?.trim()) {
     import('./lib/runtime/analytics.ts')
-      .then((module) => module.initializeAnalytics())
-      .catch(() => {});
+      .then(async ({initializeAnalytics, isAnalyticsEnabled}) => {
+        if (!isAnalyticsEnabled()) return;
+        initializeAnalytics();
+        const {default: AnalyticsConsentNotice} = await import('./lib/ui/AnalyticsConsentNotice.vue');
+        const host = document.createElement('div');
+        document.body.append(host);
+        createApp(AnalyticsConsentNotice).mount(host);
+      })
+      .catch((error) => console.warn('Analytics preferences unavailable', error));
   }
   void loadAbout();
   import('./lib/runtime/deferred.ts')

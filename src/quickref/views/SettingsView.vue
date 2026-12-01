@@ -12,6 +12,11 @@ import LiveStatus from '../../lib/ui/LiveStatus.vue';
 import {downloadBlob} from '../../lib/ui/download.ts';
 import {layoutReport} from '../../lib/ui/layoutDiagnostics.ts';
 import {
+  analyticsConsent,
+  isAnalyticsEnabled,
+  setAnalyticsConsent,
+} from '../../lib/runtime/analytics.ts';
+import {
   CONTENT_TAB_IDS,
   CUSTOMIZABLE_TOOL_IDS,
   MAX_SETTINGS_BACKUP_BYTES,
@@ -577,6 +582,7 @@ function handleResetAll(): void {
             </span>
             <input
               type="checkbox"
+              role="switch"
               class="settings-switch"
               :checked="settings.reducedMotion"
               @change="
@@ -609,6 +615,27 @@ function handleResetAll(): void {
               @update:model-value="updateSetting('defaultTab', $event)" />
           </label>
 
+          <label v-if="isAnalyticsEnabled()" id="set-analytics" class="settings-toggle-row">
+            <span class="settings-row-info">
+              <b id="set-analytics-title">访问统计</b>
+              <small id="set-analytics-hint">
+                开启后，本站使用 Google Analytics 统计页面访问情况。
+              </small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              class="settings-switch"
+              aria-labelledby="set-analytics-title"
+              aria-describedby="set-analytics-hint"
+              :checked="analyticsConsent === 'granted'"
+              @change="
+                setAnalyticsConsent(
+                  ($event.target as HTMLInputElement).checked ? 'granted' : 'denied',
+                )
+              " />
+          </label>
+
           <label
             v-for="item in HABIT_TOGGLES"
             :key="item.key"
@@ -618,6 +645,7 @@ function handleResetAll(): void {
             </span>
             <input
               type="checkbox"
+              role="switch"
               class="settings-switch"
               :checked="settings[item.key]"
               @change="
@@ -648,6 +676,7 @@ function handleResetAll(): void {
             </span>
             <input
               type="checkbox"
+              role="switch"
               class="settings-switch"
               :checked="settings[item.key]"
               @change="
@@ -672,7 +701,7 @@ function handleResetAll(): void {
         </header>
 
         <div class="settings-rows">
-          <div class="settings-subblock top">
+          <div class="settings-subblock">
             <div class="settings-row-info">
               <b>「小工具」内展示的子栏目</b>
               <small>点击切换显隐，至少保留 1 个</small>
@@ -704,7 +733,7 @@ function handleResetAll(): void {
             </div>
           </div>
 
-          <div class="settings-box-shortcut">
+          <div class="settings-row">
             <div class="settings-row-info">
               <b>干员练度与自持加成</b>
               <small>
@@ -1045,7 +1074,7 @@ function handleResetAll(): void {
               :message="statusMessage" />
           </div>
 
-          <div v-if="!mirrorOnly" class="settings-reset-card">
+          <div v-if="!mirrorOnly" class="settings-reset-row">
             <div class="settings-row-info">
               <b>恢复默认界面设置</b>
               <small>
@@ -1105,6 +1134,7 @@ function handleResetAll(): void {
             </span>
             <input
               type="checkbox"
+              role="switch"
               class="settings-switch"
               :checked="settings.developerMode"
               @change="
@@ -1125,6 +1155,7 @@ function handleResetAll(): void {
               </span>
               <input
                 type="checkbox"
+                role="switch"
                 class="settings-switch"
                 :checked="settings[item.key]"
                 @change="
@@ -1195,21 +1226,28 @@ function handleResetAll(): void {
 }
 .settings-rows {
   display: grid;
-  gap: 8px;
   align-content: start;
 }
-.settings-row {
+.settings-row,
+.settings-toggle-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--line);
+  min-height: 42px;
+  padding-block: 8px;
 }
-.settings-row:first-child {
+.settings-row {
+  flex-wrap: wrap;
+}
+.settings-rows > * + :is(.settings-row, .settings-toggle-row) {
+  border-top: 1px solid var(--line);
+}
+.settings-rows > :is(.settings-row, .settings-toggle-row):first-child {
   padding-top: 0;
-  border-top: 0;
+}
+.settings-rows > :is(.settings-row, .settings-toggle-row):last-child {
+  padding-bottom: 0;
 }
 .settings-select-line :deep(.q-select) {
   min-width: 176px;
@@ -1235,22 +1273,7 @@ function handleResetAll(): void {
   max-width: 100%;
 }
 .settings-toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 42px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--surface2);
   cursor: pointer;
-  transition:
-    border-color 0.14s,
-    background-color 0.14s;
-}
-.settings-toggle-row:hover {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
 }
 .settings-switch {
   appearance: none;
@@ -1292,19 +1315,7 @@ function handleResetAll(): void {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.settings-box-shortcut {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 4px;
-  padding: 12px;
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--teal) 38%, var(--line));
-  background: color-mix(in srgb, var(--teal) 6%, var(--surface2));
-}
-.settings-box-shortcut .btn {
+.settings-row > .btn {
   min-height: 36px;
   white-space: nowrap;
 }
@@ -1318,13 +1329,14 @@ function handleResetAll(): void {
   display: grid;
   gap: 4px;
 }
-.settings-reset-card {
+.settings-backup-grid .settings-rows {
+  gap: 8px;
+}
+.settings-reset-row {
   display: grid;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  border: 1px dashed color-mix(in srgb, var(--red) 42%, var(--line));
-  background: color-mix(in srgb, var(--red) 4%, var(--surface2));
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .settings-season-card {
   padding: 12px 16px;
@@ -1381,7 +1393,9 @@ function handleResetAll(): void {
   padding: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+}
+.settings-tab-slot + .settings-tab-slot {
+  border-top: 1px solid var(--line);
 }
 .settings-tab-list.is-sorting {
   user-select: none;
@@ -1407,28 +1421,19 @@ function handleResetAll(): void {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--surface2);
+  padding-block: 6px;
   user-select: none;
   cursor: grab;
   transition:
-    border-color 0.15s,
     background-color 0.15s,
     opacity 0.15s,
     box-shadow 0.15s;
 }
-.settings-tab-item:hover {
-  border-color: var(--line2);
-}
 .settings-tab-item.hidden {
   opacity: 0.65;
-  border-style: dashed;
 }
 .settings-tab-item.dragging {
   transform: translate3d(0, var(--drag-y, 0px), 0);
-  border-color: var(--accent);
   background: var(--surface);
   box-shadow:
     0 10px 24px -10px rgba(0, 0, 0, 0.35),
@@ -1441,7 +1446,6 @@ function handleResetAll(): void {
   transition:
     transform 180ms cubic-bezier(0.2, 0, 0, 1),
     box-shadow 180ms ease,
-    border-color 180ms ease,
     background-color 180ms ease;
 }
 .settings-drag-grip {
@@ -1463,18 +1467,11 @@ function handleResetAll(): void {
   }
 }
 .settings-tab-idx {
-  display: inline-grid;
-  place-items: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 5px;
-  border-radius: 6px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  min-width: 1.5em;
+  text-align: center;
   font-family: var(--fn);
   font-size: 12px;
-  font-weight: 700;
-  color: var(--ink2);
+  color: var(--ink3);
   flex: none;
 }
 .settings-tab-name {
@@ -1512,12 +1509,7 @@ function handleResetAll(): void {
 .settings-subblock {
   display: grid;
   gap: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--line);
-}
-.settings-subblock.top {
-  padding-top: 0;
-  border-top: 0;
+  padding-bottom: 10px;
 }
 .settings-tool-pills {
   display: flex;
@@ -1565,13 +1557,17 @@ function handleResetAll(): void {
 .settings-box {
   display: grid;
   gap: 8px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--surface2);
+}
+.settings-rows > * + .mirror-backup {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .settings-preview {
-  border-color: color-mix(in srgb, var(--teal) 55%, var(--line));
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--teal) 55%, var(--line));
+  background: var(--surface2);
 }
 .mirror-recovery {
   display: grid;
@@ -1625,9 +1621,10 @@ function handleResetAll(): void {
     padding: 12px;
     gap: 8px;
   }
+  .settings-row,
   .settings-toggle-row {
     min-height: 36px;
-    padding: 4px 8px;
+    padding-block: 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
