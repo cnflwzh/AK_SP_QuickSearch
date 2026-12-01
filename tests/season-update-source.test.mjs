@@ -5,7 +5,8 @@ import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
-import {selectVersion} from '../scripts/season-update-extract.mjs';
+import {fingerprint, selectVersion} from '../scripts/season-update-extract.mjs';
+import {extractBattleTemplates} from '../scripts/season-update-battle.mjs';
 
 const cli = fileURLToPath(
   new URL('../scripts/season-update-source.mjs', import.meta.url),
@@ -13,6 +14,42 @@ const cli = fileURLToPath(
 const oldSha = '1'.repeat(40);
 const newSha = '2'.repeat(40);
 const activity = 'futurechess';
+
+test('战斗模板限定活动、跨季引用和固定池所带技能，追踪传递与循环引用', () => {
+  const rows = Object.fromEntries(
+    [
+      ['futurechess_hidden', {}],
+      ['act9autochess_parent', {templateKey: 'nested'}],
+      ['act9autochess_parent[phase]', {}],
+      ['act9autochess_unrelated', {}],
+      ['nested', {templateKey: 'act9autochess_parent'}],
+      ['lead_s_1', {}],
+      ['lead_s_1[attack]', {}],
+      ['lead_s_1_extra', {}],
+      ['lead_s1[projectile_hit]', {}],
+      ['lead_s10', {}],
+      ['lead_s_10', {}],
+      ['optional_s_1', {}],
+    ].map(([key, nodes]) => [key, {templateKey: key, eventToActions: nodes}]),
+  );
+  const snapshot = {
+    rules: {buff: 'act9autochess_parent'},
+    operators: [{skillId: 'skchr_lead_1'}],
+  };
+  assert.deepEqual(
+    Object.keys(extractBattleTemplates(activity, snapshot, rows)),
+    [
+      'act9autochess_parent',
+      'act9autochess_parent[phase]',
+      'futurechess_hidden',
+      'lead_s1[projectile_hit]',
+      'lead_s_1',
+      'lead_s_1[attack]',
+      'lead_s_1_extra',
+      'nested',
+    ],
+  );
+});
 
 async function put(path, json) {
   await mkdir(dirname(path), {recursive: true});
@@ -65,6 +102,8 @@ async function fixture(
     enemyFactor = 1,
     effectPower = 1,
     missingSkill = false,
+    futureEntry,
+    formerEntry = true,
   },
 ) {
   const operators = {};
@@ -161,8 +200,14 @@ async function fixture(
         roundScoreDataList: [],
         enemyTypeDatas: {},
         randomEnemyAttributeDict: {
-          wave: {enemyKey: 'enemy', enemyBattleEffectivenessFactor: enemyFactor},
-          other: {enemyKey: 'unrelated', enemyBattleEffectivenessFactor: otherMode},
+          wave: {
+            enemyKey: 'enemy',
+            enemyBattleEffectivenessFactor: enemyFactor,
+          },
+          other: {
+            enemyKey: 'unrelated',
+            enemyBattleEffectivenessFactor: otherMode,
+          },
         },
       },
     },
@@ -172,8 +217,14 @@ async function fixture(
     battle_equip_table: {mod: {phases: [{equipLevel: 1}]}},
     enemy_handbook_table: {enemyData: {enemy: {name: '敌人'}}},
   };
+  if (formerEntry) config.futureRoundRule = {first: {reward: 2}};
+  if (futureEntry)
+    tables.activity_table.autoChessData.eventRewards = {new: futureEntry};
   for (const [key, data] of Object.entries(tables))
     await put(join(root, 'excel', key + '.json'), data);
+  await put(join(root, 'battle', 'buff_template_data.json'), {
+    futurechess_buff: {templateKey: 'futurechess_buff', eventToActions: {}},
+  });
   const level = {
     mapData: {map: [[0]], tiles: [{tileKey: 'tile_road'}]},
     routes: [],
@@ -302,4 +353,53 @@ test('同版、无关提交、分批与完整更新分别核对，缺表与错�
   const incomplete = await run({members: ['甲'], missingSkill: true}, false);
   assert.equal(incomplete.status, 'incomplete');
   assert.match(incomplete.issues[0], /skill_table/);
+});
+
+test('新活动分区与公共配置的未建模行参与对账，旧报告可按活动表指纹重放', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'ak-sp-season-extra-'));
+  t.after(() => rm(dir, {recursive: true, force: true}));
+  const old = join(dir, 'old');
+  const next = join(dir, 'next');
+  await fixture(old, {members: ['甲']});
+  await fixture(next, {
+    members: ['甲'],
+    futureEntry: {reward: 3},
+    formerEntry: false,
+  });
+  const run = (args) => {
+    const p = spawnSync(
+      process.execPath,
+      [cli, '--activity', activity, ...args],
+      {encoding: 'utf8'},
+    );
+    assert.equal(p.status, 0, p.stderr);
+    return JSON.parse(p.stdout);
+  };
+  const baseline = run(['--source-dir', join(old, 'excel'), '--sha', oldSha]);
+  delete baseline.snapshot.activityConfig;
+  delete baseline.snapshot.activityCommon;
+  delete baseline.snapshot.battleTemplates;
+  baseline.fingerprint = fingerprint(baseline.snapshot);
+  const path = join(dir, 'old.json');
+  await put(path, baseline);
+  const result = run([
+    '--baseline',
+    path,
+    '--baseline-source-dir',
+    join(old, 'excel'),
+    '--source-dir',
+    join(next, 'excel'),
+    '--sha',
+    newSha,
+  ]);
+  assert.deepEqual(result.diff.sectionChanges.activityConfig.removed, [
+    'futureRoundRule/first',
+  ]);
+  assert.deepEqual(result.diff.sectionChanges.activityCommon.added, [
+    'eventRewards/new',
+  ]);
+  assert.deepEqual(result.diff.sections.sort(), [
+    'activityCommon',
+    'activityConfig',
+  ]);
 });

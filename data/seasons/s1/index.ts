@@ -8,6 +8,7 @@ import {
   S1_LEADER_MOVEMENTS,
 } from './leader-movement.ts';
 import {S1_LEADERS, S1_LEADER_MAP} from './leaders.ts';
+import leaderHealth from './leader-health.json' with {type: 'json'};
 import {S1_ADDITIONAL_OPERATORS} from './additionalOperators.ts';
 import {S1_META} from './meta.ts';
 import {S1_OPERATORS} from './operators.ts';
@@ -33,6 +34,7 @@ export const S1_SEASON: SeasonDefinition = {
   coreBuilds: S1_CORE_BUILDS,
   mixedBuilds: S1_MIXED_BUILDS,
   leaders: S1_LEADERS,
+  leaderHealth,
   leaderBattlefields: S1_LEADER_BATTLEFIELDS,
   leaderMovements: S1_LEADER_MOVEMENTS,
   leaderMap: S1_LEADER_MAP,

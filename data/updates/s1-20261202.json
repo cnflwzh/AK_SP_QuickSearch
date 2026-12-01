@@ -12,12 +12,24 @@
     "保留更新前的独立快照、旧分享链接和玩家 Box 数据，用实装修订接替公告预览。"
   ],
   "announcementUrl": "https://ak.hypergryph.com/news/6239",
+  "noticeReviews": [
+    {
+      "url": "https://ak.hypergryph.com/news/6239",
+      "digest": "2bec7c53e73ac81ad778389f14701cfb090cdefed6d9dc124e2c4fe57e6a8bb1",
+      "include": [
+        "◆修复干员【凛御银灰】技能【变革已至】在特定情况下，交换基础部署费用效果结算异常的问题",
+        "◆修复干员【凛御银灰】技能【变革已至】在特定情况下索敌逻辑异常的问题"
+      ]
+    }
+  ],
   "maintenanceStart": "2026-12-02T06:00:00+08:00",
   "additions": ["镜匠", "截云", "诗怀雅"],
   "departures": ["矩", "乌有"],
   "buildsUnderReview": ["乌萨斯", "莱塔尼亚"],
   "publication": {
     "ruleVersion": "act3autochess.V3_1_1 / CN 2.8.01",
-    "sourceSha": "35949bf82406c91c122011149f099281104d4698"
+    "sourceSha": "35949bf82406c91c122011149f099281104d4698",
+    "coverageSourceDigest": "e9043af798f3959fc113018e4560c5fec3ce7e4fd2af981130a888b1d59d75c5",
+    "coverageIndexDigest": "b2d8c5bf3c47cf6566e4b5ba27ee2e4439d8d0b34fa6c13b6b916e849ae016fd"
   }
 }

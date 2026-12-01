@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -84,8 +85,7 @@ export function parseNewsIndex(html) {
   return [...entries.values()].sort((a, b) => b.published - a.published);
 }
 
-/** 只读取官方文章标题及正文，避免站点导航、随机资源和构建脚本变化触发更新。 */
-export function parseNewsArticle(html) {
+function readArticleBody(html) {
   // React 在同一条流中用 UTF-8 字节数引用大型正文，正文尾部可能直接连接下一条记录。
   const frames = Buffer.from(newsFrames(html));
   const textRecords = new Map();
@@ -121,6 +121,12 @@ export function parseNewsArticle(html) {
     : article?.data;
   if (typeof body !== 'string' || !article?.title || !/^\d+$/.test(article.cid))
     throw new Error('无法核实官网公告正文');
+  return {url: articleUrl('/news/' + article.cid), title: article.title, body};
+}
+
+/** 只读取官方文章标题及正文，避免站点导航、随机资源和构建脚本变化触发更新。 */
+export function parseNewsArticle(html) {
+  const {url, title, body} = readArticleBody(html);
   // 图片里的调整说明也应纳入内容指纹。保留资源路径，忽略图片样式。
   const images = [...body.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(
     (m) => m[1].split(/[?#]/)[0],
@@ -128,11 +134,155 @@ export function parseNewsArticle(html) {
   const text = articleText(body);
   if (!text && !images.length) throw new Error('官网公告正文为空');
   return {
-    url: articleUrl('/news/' + article.cid),
-    title: article.title,
+    url,
+    title,
     text,
     images,
   };
+}
+
+function coverageParagraphs(body) {
+  return body
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<br\b[^>]*>|<\/(?:p|div|li|h[1-6]|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .split(/[\r\n]+/)
+    .map((line) =>
+      line
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&apos;/gi, "'")
+        .replace(/&#(x[\da-f]+|\d+);/gi, (raw, n) => {
+          const code =
+            n[0].toLowerCase() === 'x' ? parseInt(n.slice(1), 16) : Number(n);
+          return code <= 0x10ffff ? String.fromCodePoint(code) : raw;
+        })
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    .filter(Boolean);
+}
+
+/**
+ * 从官网详情 HTML 提取卫戍专节、专文和散见其他章节的调整。
+ * 返回整篇可读段落、图片与摘要指纹，供审阅者补标上下文隐含的条目。
+ */
+export function extractCoverageNotice(html) {
+  const {url, title, body} = readArticleBody(html);
+  const paragraphs = coverageParagraphs(body);
+  const images = [
+    ...new Set(
+      [...body.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(
+        (m) => m[1],
+      ),
+    ),
+  ];
+  if (!paragraphs.length && !images.length) throw new Error('官网公告正文为空');
+  const dedicated = title.includes('卫戍协议');
+  let inSection = dedicated;
+  let previousRelevant = false;
+  const lines = [];
+  for (const raw of paragraphs) {
+    if (
+      /^(?:强制更新补偿|补偿内容|补偿范围|补偿对象|补偿发放|领取时间)\s*[：:]/.test(
+        raw,
+      )
+    ) {
+      inSection = false;
+      previousRelevant = false;
+      continue;
+    }
+    const heading = /^[【〖]([^】〗]+)[】〗]$/.exec(raw);
+    if (heading) {
+      inSection = dedicated || heading[1].includes('卫戍协议');
+      previousRelevant = false;
+      continue;
+    }
+    const line = raw.replace(/^[◆◇●•※\s-]+/, '').trim();
+    if (/卫戍协议/.test(line) && /[：:]$/.test(line)) inSection = true;
+    if (
+      !line ||
+      /[：:]$/.test(line) ||
+      /^以上.+详情请参照/.test(line) ||
+      /^(?:【明日方舟】运营组|\d{4}年\d{1,2}月\d{1,2}日)$/.test(line)
+    )
+      continue;
+    const explicit = line.includes('卫戍协议');
+    // 同一条公告可能分数个段落（例如“调整如下”之后的分项），新顶级标记开启另一条。
+    const continuation = previousRelevant && !/^[◆◇●]/.test(raw);
+    previousRelevant = explicit || continuation;
+    if (inSection || previousRelevant) lines.push(line);
+  }
+  const digest = createHash('sha256')
+    .update(JSON.stringify([title, paragraphs, images]))
+    .digest('hex');
+  return {url, title, digest, lines: [...new Set(lines)], images, paragraphs};
+}
+
+/**
+ * 正式发布时重读已签入候选的公告清单，返回各篇待在 diff 中核对的调整正文。
+ * 未复核的正文更正、缺少必需来源或图片处置均抛错；include 用于人工补标通用措辞。
+ */
+export async function fetchCoverageNotices(update, {fetchImpl = fetch} = {}) {
+  const reviews = update.noticeReviews;
+  if (!Array.isArray(reviews) || !reviews.length)
+    throw new Error('缺少逐篇官网公告审阅记录 noticeReviews');
+  const urls = reviews.map((review) => articleUrl(review.url));
+  if (
+    new Set(urls).size !== urls.length ||
+    ![update.announcementUrl, update.maintenanceNoticeUrl]
+      .filter(Boolean)
+      .every((url) => urls.includes(articleUrl(url)))
+  ) {
+    throw new Error('逐篇公告审阅记录须涵盖本次公告和维护更正，且来源不能重复');
+  }
+  const entries = await Promise.all(
+    reviews.map(async (review, index) => {
+      const url = urls[index];
+      const notice = extractCoverageNotice(await fetchPage(url, fetchImpl));
+      if (notice.url !== url || notice.digest !== review.digest)
+        throw new Error('官网公告内容与已审阅版本不符，请逐段重新核对：' + url);
+      const include = review.include ?? [];
+      if (
+        !Array.isArray(include) ||
+        include.some((line) => !notice.paragraphs.includes(line))
+      )
+        throw new Error('人工补标须引用该篇官网公告的原段落：' + url);
+      const images = review.images ?? [];
+      if (
+        !Array.isArray(images) ||
+        images.length !== notice.images.length ||
+        !notice.images.every((src) => images.some((image) => image.src === src))
+      )
+        throw new Error(
+          '请逐张核对公告图片，并登记调整原文或与调整无关的依据：' + url,
+        );
+      for (const image of images) {
+        const transcribed =
+          Array.isArray(image.lines) &&
+          image.lines.length &&
+          image.lines.every((line) => typeof line === 'string' && line.trim());
+        const explained =
+          typeof image.reason === 'string' && image.reason.trim();
+        if (!(
+          (transcribed && !image.reason) ||
+          (explained && image.lines === undefined)
+        ))
+          throw new Error(
+            '公告图片须填写调整原文 lines 或无关原因 reason：' + image.src,
+          );
+      }
+      return [
+        ...notice.lines,
+        ...include,
+        ...images.flatMap((image) => image.lines ?? []),
+      ];
+    }),
+  );
+  return [...new Set(entries.flat())];
 }
 
 function articleText(html) {
@@ -234,6 +384,15 @@ async function main(args) {
     const url = articleUrl(input);
     const html = await fetchPage(url, fetch);
     console.log(JSON.stringify({url, text: articleText(html)}, null, 2));
+  } else if (action === 'coverage' && input) {
+    const url = articleUrl(input);
+    console.log(
+      JSON.stringify(
+        extractCoverageNotice(await fetchPage(url, fetch)),
+        null,
+        2,
+      ),
+    );
   } else if (action === 'verify' && input) {
     console.log(
       JSON.stringify(
@@ -244,7 +403,7 @@ async function main(args) {
     );
   } else {
     throw new Error(
-      '用法：season:notice [discover | read <公告链接> | verify <更新记录.json>]',
+      '用法：season:notice [discover | read <公告链接> | coverage <公告链接> | verify <更新记录.json>]',
     );
   }
 }

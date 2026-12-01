@@ -5,6 +5,10 @@ import type {
   SeasonDefinition,
 } from '../../data/index.ts';
 import {matchScalingMetric} from '../lib/season/diff.ts';
+import {
+  compareLeaderHealth,
+  type LeaderHealthDelta,
+} from '../lib/season/leaderHealth.ts';
 import {round1} from '../lib/ui/dom.ts';
 import type {
   DiffCategory,
@@ -148,11 +152,9 @@ export interface LeaderHpDeltaBar {
   readonly name: string;
   readonly iconSrc: string;
   readonly status: 'added' | 'modified' | 'removed';
-  readonly beforeStandardHp: number | null;
-  readonly afterStandardHp: number | null;
-  readonly beforeUltimateHp: number | null;
-  readonly afterUltimateHp: number | null;
-  readonly deltaPercent: number | null;
+  readonly health: readonly LeaderHealthDelta[];
+  readonly hasIncreases: boolean;
+  readonly hasDecreases: boolean;
   readonly addedHiddenCore: boolean;
   readonly note: string;
 }
@@ -871,15 +873,13 @@ export function buildSeasonDiffInfographic(
     const next = nextLdMap.get(entry.name);
     const refLd = next ?? prev;
     if (!refLd) continue;
-    const deltaPercent =
-      prev && next && prev.hp[0] > 0
-        ? round1(((next.hp[0] - prev.hp[0]) / prev.hp[0]) * 100)
-        : null;
+    const health = compareLeaderHealth(from, to, prev, next);
     const addedHiddenCore = Boolean(
       prev && !prev.hiddenCore && next?.hiddenCore,
     );
-    const notes: string[] = [];
-    if (addedHiddenCore) notes.push('新增隐秘核心形态');
+    const notes = entry.notes.flatMap((note) =>
+      note.summary ? [note.summary] : [],
+    );
     if (prev && next && prev.profile.defense !== next.profile.defense) {
       notes.push(next.profile.defense);
     }
@@ -888,13 +888,17 @@ export function buildSeasonDiffInfographic(
       name: entry.name,
       iconSrc: `${IMG}/leaders/${refLd.id}.webp`,
       status: entry.status,
-      beforeStandardHp: prev?.hp[0] ?? null,
-      afterStandardHp: next?.hp[0] ?? null,
-      beforeUltimateHp: prev?.hp[3] ?? null,
-      afterUltimateHp: next?.hp[3] ?? null,
-      deltaPercent,
+      health,
+      hasIncreases: health.some(
+        (row) =>
+          row.before !== null && row.after !== null && row.after > row.before,
+      ),
+      hasDecreases: health.some(
+        (row) =>
+          row.before !== null && row.after !== null && row.after < row.before,
+      ),
       addedHiddenCore,
-      note: notes.join(' · ') || refLd.profile.summary,
+      note: notes.join(' · '),
     });
   }
   const bountyChanges = buildBountyChanges(from, to, comparison.entries);
@@ -1259,10 +1263,11 @@ export function buildSeasonDiffInfographic(
         if (leader.status === 'added') return `${leader.name}入池`;
         if (leader.status === 'removed') return `${leader.name}移出`;
         if (leader.addedHiddenCore) return `${leader.name}新增隐秘核心`;
-        const pct = leader.deltaPercent;
-        return pct
-          ? `${leader.name}标准生命 ${pct > 0 ? '+' : ''}${pct}%`
-          : `${leader.name}调整`;
+        if (leader.hasIncreases && leader.hasDecreases)
+          return `${leader.name}各档生命有升有降`;
+        if (leader.hasIncreases) return `${leader.name}部分档位生命上调`;
+        if (leader.hasDecreases) return `${leader.name}部分档位生命下调`;
+        return `${leader.name}调整`;
       });
       bossParts.push(leaders.join('、'));
     }

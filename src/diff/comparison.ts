@@ -208,6 +208,7 @@ const labels: Readonly<Record<string, string>> = {
   skill: '指挥技能',
   unlock: '解锁条件',
   hiddenCore: '隐秘核心生命',
+  hpByMode: '分难度与形态的生命',
   damage: '伤害类型',
   attackMode: '攻击方式',
   defense: '抗性与减伤',

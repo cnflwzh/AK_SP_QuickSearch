@@ -101,7 +101,7 @@
 
 .df-brand {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   min-width: 0;
 }
@@ -114,6 +114,16 @@
   line-height: 1.08;
   letter-spacing: 0.02em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-brand .df-back {
+  justify-content: center;
+  flex: 0 0 34px;
+  width: 34px;
+  padding-inline: 0;
+  cursor: pointer;
 }
 
 .df-peer-nav {

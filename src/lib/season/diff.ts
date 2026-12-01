@@ -11,6 +11,7 @@ import type {
   Strategy,
 } from '../../../data/types.ts';
 import {MAX_LAYERS} from './layers.ts';
+import {compareLeaderHealth} from './leaderHealth.ts';
 
 export interface FieldChange<T = string | number | null> {
   readonly field: string;
@@ -356,6 +357,21 @@ function inventory(
       source: {group: 'leaders', item: ld},
       fields: {
         hp: ld.hp.join('/'),
+        hpByMode: compareLeaderHealth(
+          season,
+          other,
+          ld,
+          other.leaders.find((item) => item.name === ld.name),
+        )
+          .filter(
+            (point) => point.before !== null && point.before !== point.after,
+          )
+          .map((point) => {
+            const mode = point.group === 'single' ? '个人' : '联合';
+            const form = point.form === 'hidden' ? '隐秘核心' : '普通形态';
+            return `${mode} · ${point.modeLabel} · ${form} ${point.before}`;
+          })
+          .join('\n'),
         hiddenCore: ld.hiddenCore?.join('/') ?? '',
         damage: list(ld.damage),
         ...ld.profile,

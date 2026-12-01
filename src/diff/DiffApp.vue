@@ -2,8 +2,6 @@
 import {
   computed,
   nextTick,
-  onMounted,
-  onUnmounted,
   ref,
   watch,
   watchEffect,
@@ -28,6 +26,7 @@ import {useComponentErrorDiagnostics} from '../lib/runtime/diagnosticErrors.ts';
 import {prefersReducedMotion} from '../lib/ui/dom.ts';
 import {normalize} from '../lib/ui/match.ts';
 import {matchesComparisonName} from './search.ts';
+import {useDiffHistory} from './history.ts';
 import {DIFF_LATEST_PATHS} from '../router/paths.ts';
 import SkipLink from '../lib/ui/SkipLink.vue';
 import PwaInstallNotice from '../lib/ui/PwaInstallNotice.vue';
@@ -181,6 +180,29 @@ const strategyCatFilter = ref(initial.strategyCat);
 const strategyKindFilter = ref<StrategyKindFilter>(initial.strategyKind);
 const panelDir = ref<SubTabDirection>('');
 const controlsAnchor = ref<HTMLElement | null>(null);
+const {canGoBack, write: writeHistory, back} = useDiffHistory(onPopState);
+let queryInput = false;
+let editingQuery = false;
+let replaceOnNextChange = false;
+
+function updateSearch(value: string): void {
+  if (value === searchQuery.value) return;
+  queryInput = true;
+  focusedKey.value = '';
+  searchQuery.value = value;
+}
+
+function backWithinDiff(): void {
+  if (canGoBack.value) {
+    back();
+    return;
+  }
+  // 从分享链接直接进入时，站内返回先展示所属分类，再回到图解。
+  replaceOnNextChange = true;
+  if (focusedKey.value) clearFocus();
+  else activeTab.value = 'infographic';
+  void nextTick(scrollToControls);
+}
 
 const fromVersion = computed(() => versions.get(fromId.value) ?? defaultFrom);
 const toVersion = computed(() => versions.get(toId.value) ?? defaultTo);
@@ -501,7 +523,7 @@ const matchingEntries = computed(() => {
   const query = normalize(searchQuery.value.trim());
   const covenant = showCovenantSelect.value ? covenantFilter.value : '';
   const tier = showTierSelect.value ? tierFilter.value : 0;
-  return categoryEntries.value.filter((entry) => {
+  const matches = categoryEntries.value.filter((entry) => {
     if (covenant && !entry.covenants.includes(covenant)) return false;
     if (tier === -1) {
       if (entry.subKind !== 'additional-operator') return false;
@@ -514,6 +536,19 @@ const matchingEntries = computed(() => {
     }
     if (!matchesStrategyFilters(entry)) return false;
     return matchesQuery(entry, query);
+  });
+  if (!query) return matches;
+  // 全局规则卡可能挂有多条公告，搜索敌人名时先显示命中该名称的说明。
+  return matches.map((entry) => {
+    if (entry.notes.length < 2) return entry;
+    const hits = entry.notes.filter((note) =>
+      normalize(`${note.summary ?? ''} ${note.text}`).includes(query),
+    );
+    if (!hits.length || hits.length === entry.notes.length) return entry;
+    return {
+      ...entry,
+      notes: [...hits, ...entry.notes.filter((note) => !hits.includes(note))],
+    };
   });
 });
 
@@ -582,22 +617,6 @@ function handleViewModeChange(index: number): void {
   viewMode.value = index === 0 ? 'split' : 'unified';
 }
 
-// 用户手动操作搜索框或下拉筛选时，自动退出单条聚焦模式
-watch(
-  [
-    searchQuery,
-    covenantFilter,
-    tierFilter,
-    strategyCatFilter,
-    strategyKindFilter,
-  ],
-  ([q, cov, tier, scat, skind]) => {
-    if (focusedKey.value && (q || cov || tier !== 0 || scat || skind)) {
-      focusedKey.value = '';
-    }
-  },
-);
-
 function buildShareUrl(): string {
   if (typeof location === 'undefined') return '';
   const url = new URL(location.href);
@@ -660,9 +679,10 @@ watch(
     const pathname = latest && !keepLatest ? '/diff.html' : location.pathname;
     const targetUrl =
       pathname + (nextSearch ? `?${nextSearch}` : '') + location.hash;
-    if (targetUrl !== location.pathname + location.search + location.hash) {
-      history.replaceState(null, '', targetUrl);
-    }
+    writeHistory(targetUrl, replaceOnNextChange || (queryInput && editingQuery));
+    editingQuery = queryInput;
+    queryInput = false;
+    replaceOnNextChange = false;
   },
 );
 
@@ -676,6 +696,10 @@ watchEffect(() => {
 });
 
 function onPopState(): void {
+  queryInput = false;
+  editingQuery = false;
+  replaceOnNextChange = false;
+  panelDir.value = '';
   const next = parseInitialUrlState();
   missingVersion.value = next.missingVersion;
   fromId.value = next.fromId;
@@ -692,12 +716,10 @@ function onPopState(): void {
   strategyKindFilter.value = next.strategyKind;
 }
 
-onMounted(() => {
-  window.addEventListener('popstate', onPopState);
-});
-onUnmounted(() => {
-  window.removeEventListener('popstate', onPopState);
-});
+const emptyRevision = computed(() =>
+  fromId.value === toId.value &&
+  (activeTab.value === 'infographic' || statusFilter.value !== 'all'),
+);
 </script>
 
 <template>
@@ -708,6 +730,13 @@ onUnmounted(() => {
   <header class="df-top">
     <div class="wrap df-top-inner">
       <div class="df-brand">
+        <button
+          v-if="canGoBack || activeTab !== 'infographic'"
+          type="button"
+          class="df-peer-link df-back"
+          aria-label="返回上一层对比"
+          title="返回上一层对比"
+          @click="backWithinDiff">←</button>
         <h1>版本更新对比</h1>
       </div>
       <nav class="df-peer-nav" aria-label="站点页面切换">
@@ -853,12 +882,13 @@ onUnmounted(() => {
 
       <!-- 仅在明细分类下显示搜索框与筛选栏，保持图解视图清爽 -->
       <template v-if="activeTab !== 'infographic'">
-        <div class="df-toolbar">
+        <div class="df-toolbar" @focusout="editingQuery = false">
           <SearchInput
-            v-model="searchQuery"
+            :model-value="searchQuery"
             class="df-toolbar-search"
             placeholder="搜名称 / 拼音 / 盟约 / 变动关键词…"
-            aria-label="搜索版本变更条目" />
+            aria-label="搜索版本变更条目"
+            @update:model-value="updateSearch" />
 
           <SelectInput
             v-if="showCovenantSelect"
@@ -866,7 +896,8 @@ onUnmounted(() => {
             class="df-toolbar-select"
             :options="availableCovenants"
             highlight-active
-            aria-label="按盟约筛选" />
+            aria-label="按盟约筛选"
+            @update:model-value="clearFocus" />
 
           <SelectInput
             v-if="showTierSelect"
@@ -874,7 +905,8 @@ onUnmounted(() => {
             class="df-toolbar-select"
             :options="tierSelectOptions"
             highlight-active
-            aria-label="按等阶或来源筛选" />
+            aria-label="按等阶或来源筛选"
+            @update:model-value="clearFocus" />
 
           <SelectInput
             v-if="showStrategySelects"
@@ -882,7 +914,8 @@ onUnmounted(() => {
             class="df-toolbar-select"
             :options="strategyCategoryOptions"
             highlight-active
-            aria-label="按策略分类筛选" />
+            aria-label="按策略分类筛选"
+            @update:model-value="clearFocus" />
 
           <SelectInput
             v-if="showStrategySelects"
@@ -890,7 +923,8 @@ onUnmounted(() => {
             class="df-toolbar-select"
             :options="strategyKindOptions"
             highlight-active
-            aria-label="按策略改动类型筛选" />
+            aria-label="按策略改动类型筛选"
+            @update:model-value="clearFocus" />
 
           <Segmented
             class="df-toolbar-view"
@@ -922,12 +956,7 @@ onUnmounted(() => {
     </div>
 
     <!-- 同版本对比空态 -->
-    <div
-      v-if="
-        fromId === toId &&
-        (activeTab === 'infographic' || statusFilter !== 'all')
-      "
-      v-bind="diffPanelAttrs">
+    <div v-if="emptyRevision" v-bind="diffPanelAttrs">
       <EmptyState
         card
         :message="
@@ -948,23 +977,23 @@ onUnmounted(() => {
     </div>
 
     <!-- 视图 A：可视化更新图解看板 -->
-    <div
-      v-else-if="activeTab === 'infographic'"
-      :key="`infographic:${fromId}:${toId}`"
-      v-bind="diffPanelAttrs"
-      :class="{'subtab-panel': !!panelDir}"
-      :data-dir="panelDir || undefined">
+    <KeepAlive :max="1">
       <SeasonDiffInfographic
+        v-if="!emptyRevision && activeTab === 'infographic'"
+        :key="`infographic:${fromId}:${toId}`"
+        v-bind="diffPanelAttrs"
+        :class="{'subtab-panel': !!panelDir}"
+        :data-dir="panelDir || undefined"
         :comparison="comparison"
         :from-label="fromShortLabel"
         :to-label="toShortLabel"
         :total-changes="comparison.totals.totalChanges"
         @select-category="handleSelectCategory"
         @inspect-entity="handleInspectEntity" />
-    </div>
+    </KeepAlive>
 
     <!-- 视图 B：图形化左右双栏 / 上下合并明细 -->
-    <div v-else v-bind="diffPanelAttrs">
+    <div v-if="!emptyRevision && activeTab !== 'infographic'" v-bind="diffPanelAttrs">
       <div
         v-if="viewMode === 'split' && filteredEntries.length > 0"
         class="df-col-banner"

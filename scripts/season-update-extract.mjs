@@ -17,6 +17,17 @@ export function fingerprint(value) {
     .digest('hex');
 }
 
+/** Bind a review to the exact upstream revisions, both snapshot fingerprints and all changed keys. */
+export function coverageSourceDigest(report) {
+  return fingerprint({
+    from: report.baseline.sha,
+    to: report.source.sha,
+    before: report.baseline.fingerprint,
+    after: report.fingerprint,
+    changes: report.diff.sectionChanges,
+  });
+}
+
 function dictionary(value, path) {
   if (
     !value ||
@@ -315,6 +326,91 @@ function enemyRows(config, common, handbook) {
   return {bosses, enemies};
 }
 
+const ruleTables = [
+  'modeDataDict',
+  'battleDataDict',
+  'shopLevelDataDict',
+  'shopCharChessInfoData',
+  'constData',
+  'stageDatasDict',
+  'periodicalRewards',
+  'difficultyFactorInfo',
+  'modeFactorInfo',
+  'specialEnemyInfoDict',
+  'enemyInfoDict',
+  'effectInfoDataDict',
+  'effectDescParamDataDict',
+  'effectBuffInfoDataDict',
+  'skillInfoDataDict',
+  'effectChoiceInfoDict',
+  'diyChessDict',
+];
+
+// 字典按稳定行键留存，列表保留顺序。空字典本身也可能随新赛季新增或删除。
+function unmodeledFields(source, modeled, coveredRows = new Map()) {
+  const result = [];
+  const pathPart = (key) => key.replaceAll('~', '~0').replaceAll('/', '~1');
+  for (const [field, value] of Object.entries(source)) {
+    if (modeled.has(field)) continue;
+    const key = pathPart(field);
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+      result.push([key, value]);
+      continue;
+    }
+    const covered = coveredRows.get(field);
+    if (!covered && !Object.keys(value).length) result.push([key, {}]);
+    for (const [id, row] of Object.entries(value)) {
+      if (!covered?.has(id)) result.push([`${key}/${pathPart(id)}`, row]);
+    }
+  }
+  return Object.fromEntries(result);
+}
+
+/**
+ * 从同一份原始活动表提取其余配置，供新快照和旧报告迁移共用。
+ * 当前活动已关联的实体、已完整收录的规则表与公共跨版本索引由原分区解释。
+ * 未关联的棋子、装备或特质行和新出现的公共分区进入逐项核对清单。
+ */
+export function extractOtherActivityData(config, common, snapshot) {
+  const operators = [...snapshot.operators, ...snapshot.hiddenOperators];
+  const slots = operators.map((op) => op.shop.chessId);
+  const chess = [...slots, ...operators.map((op) => op.shop.goldenChessId)];
+  const equipment = Object.values(snapshot.equipment);
+  const coveredRows = new Map([
+    ['charShopChessDatas', new Set(slots)],
+    ['charChessDataDict', new Set(chess)],
+    [
+      'garrisonDataDict',
+      new Set(chess.flatMap((id) => config.charChessDataDict[id].garrisonIds)),
+    ],
+    [
+      'trapChessDataDict',
+      new Set(equipment.flatMap(({shop}) => [shop.itemId, shop.goldenItemId])),
+    ],
+  ]);
+  const configTables = new Set([
+    ...ruleTables,
+    'bondInfoDict',
+    'bandDataListDict',
+    'trapShopChessDatas',
+    'bossInfoDict',
+  ]);
+  const commonTables = new Set([
+    'roundScoreDataList',
+    'enemyTypeDatas',
+    // 这些公共索引还含其他活动的行；当前版本使用的行已在相应实体/规则中保留。
+    'versionInfoDict',
+    'bondInfoDict',
+    'bossInfoDict',
+    'bandDataDict',
+    'randomEnemyAttributeDict',
+  ]);
+  return {
+    activityConfig: unmodeledFields(config, configTables, coveredRows),
+    activityCommon: unmodeledFields(common, commonTables),
+  };
+}
+
 /** Extract the selected game mode into a reviewable snapshot. Broken joins stop extraction to protect the old pool. */
 export function extractSnapshot(tables, activity, version) {
   const common = tables.activity_table.autoChessData;
@@ -364,25 +460,7 @@ export function extractSnapshot(tables, activity, version) {
     };
   });
   const rules = {};
-  for (const name of [
-    'modeDataDict',
-    'battleDataDict',
-    'shopLevelDataDict',
-    'shopCharChessInfoData',
-    'constData',
-    'stageDatasDict',
-    'periodicalRewards',
-    'difficultyFactorInfo',
-    'modeFactorInfo',
-    'specialEnemyInfoDict',
-    'enemyInfoDict',
-    'effectInfoDataDict',
-    'effectDescParamDataDict',
-    'effectBuffInfoDataDict',
-    'skillInfoDataDict',
-    'effectChoiceInfoDict',
-    'diyChessDict',
-  ]) {
+  for (const name of ruleTables) {
     rules[name] = required(config[name], name);
   }
   rules.roundScores = required(
@@ -405,7 +483,7 @@ export function extractSnapshot(tables, activity, version) {
         Object.hasOwn(enemies, key) || Object.hasOwn(enemies, row.enemyKey),
     ),
   );
-  return {
+  const snapshot = {
     version,
     ...operatorRows(config, tables),
     additionalOperators: additionalPool(
@@ -420,6 +498,7 @@ export function extractSnapshot(tables, activity, version) {
     enemies,
     rules,
   };
+  return {...snapshot, ...extractOtherActivityData(config, common, snapshot)};
 }
 
 /** Compare operator identities across two fixed pools and report changed snapshot sections. */

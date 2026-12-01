@@ -394,6 +394,8 @@ const showEnemyRuleSection = computed(
       <EnemyRulePanel
         v-if="showEnemyRuleSection"
         :leaders="data.leaderDeltas"
+        :from-label="fromLabel"
+        :to-label="toLabel"
         :bounties="data.bountyChanges"
         :rule-changes="data.ruleChanges"
         @select-category="(cat) => emit('selectCategory', cat)"

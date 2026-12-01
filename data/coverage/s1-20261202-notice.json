@@ -1,0 +1,667 @@
+[
+  {
+    "line": "修复「卫戍协议·规程」中，完成模拟并返回同盟后，部分情况下再次开启模拟时，局内敌方配置未按预期刷新的问题",
+    "targets": [
+      {
+        "note": "s1-20261202-simulation-fixes",
+        "terms": ["重开模拟", "敌人配置刷新异常"]
+      }
+    ]
+  },
+  {
+    "line": "修复「卫戍协议·规程」中，盟约【突袭】与盟约【不屈】的部署效果同时触发时，干员异常消失的问题",
+    "targets": [
+      {
+        "note": "s1-20261202-deploy-fix",
+        "entry": "covenant:突袭",
+        "terms": ["异常退场"]
+      },
+      {
+        "note": "s1-20261202-deploy-fix",
+        "entry": "covenant:不屈",
+        "terms": ["异常退场"]
+      }
+    ]
+  },
+  {
+    "line": "修复「卫戍协议·规程」中，敌人【假想敌：鳍】路径异常的问题",
+    "targets": [
+      {
+        "note": "s1-20261202-simulation-fixes",
+        "terms": ["假想敌：鳍", "路径异常"]
+      }
+    ]
+  },
+  {
+    "line": "修复「卫戍协议·规程」中，干员【鸿雪】、【麦哲伦】、【温蒂】召唤物相关效果异常触发的问题",
+    "targets": [
+      {
+        "note": "s1-20261202-summon-fix",
+        "entry": "operator:鸿雪",
+        "terms": ["召唤物相关效果"]
+      },
+      {
+        "note": "s1-20261202-summon-fix",
+        "entry": "additional-operator:麦哲伦",
+        "terms": ["召唤物相关效果"]
+      },
+      {
+        "note": "s1-20261202-summon-fix",
+        "entry": "operator:温蒂",
+        "terms": ["召唤物相关效果"]
+      }
+    ]
+  },
+  {
+    "line": "修复「卫戍协议·规程」中，百炼嘉维尔策略【意志鼓舞】、桑葚策略【药枚实验】、Misery策略【消解空间】的拖拽使用效果触发后，出售触发该效果的单位时，其他干员异常获得该策略效果的问题",
+    "targets": [
+      {
+        "note": "s1-20261202-drag-strategies-fix",
+        "entry": "strategy:百炼嘉维尔",
+        "terms": ["意志鼓舞"]
+      },
+      {
+        "note": "s1-20261202-drag-strategies-fix",
+        "entry": "strategy:桑葚",
+        "terms": ["药枚实验"]
+      },
+      {
+        "note": "s1-20261202-drag-strategies-fix",
+        "entry": "strategy:Misery",
+        "terms": ["消解空间"]
+      }
+    ]
+  },
+  {
+    "line": "修复「卫戍协议·规程」中，大帝策略【加急调派】、卡莱莎策略【食腐之蝶】、陈策略【以己之长】、伊奥莱塔·罗素策略【统御号令】、阿米娅策略【众志合一】、克莱门莎策略【崇高牺牲】的部分被动效果，在移动端、联防阶段等特定情况下异常对其他队友生效的问题",
+    "targets": [
+      {
+        "note": "s1-20261202-passives-fix",
+        "entry": "strategy:大帝",
+        "terms": ["加急调派"]
+      },
+      {
+        "note": "s1-20261202-passives-fix",
+        "entry": "strategy:卡莱莎",
+        "terms": ["食腐之蝶"]
+      },
+      {
+        "note": "s1-20261202-passives-fix",
+        "entry": "strategy:陈",
+        "terms": ["以己之长"]
+      },
+      {
+        "note": "s1-20261202-passives-fix",
+        "entry": "strategy:伊奥莱塔·罗素",
+        "terms": ["统御号令"]
+      },
+      {
+        "note": "s1-20261202-passives-fix",
+        "entry": "strategy:阿米娅",
+        "terms": ["众志合一"]
+      },
+      {
+        "note": "s1-20261202-passives-fix",
+        "entry": "strategy:克莱门莎",
+        "terms": ["崇高牺牲"]
+      }
+    ]
+  },
+  {
+    "line": "修复「卫戍协议·规程」中，寻宝人策略【宝藏探机】在特定情况下存在<“模拟宝藏”>未正常消失、且可额外结算资金的问题",
+    "targets": [
+      {
+        "note": "s1-20261202-treasure-fix",
+        "entry": "strategy:寻宝人",
+        "terms": ["模拟宝藏", "额外结算资金"]
+      }
+    ]
+  },
+  {
+    "line": "修正「卫戍协议·规程」中，干员【凛御银灰】特质“叠层上限提升”描述未包含自身的问题",
+    "targets": [
+      {
+        "entry": "operator:凛御银灰",
+        "fields": ["trait", "elite"],
+        "terms": ["自身及身前一格"]
+      }
+    ]
+  },
+  {
+    "line": "修复「卫戍协议·规程」在特定情况下模拟开始动画播放异常的问题",
+    "targets": [
+      {
+        "note": "s1-20261202-simulation-fixes",
+        "terms": ["开局动画"]
+      }
+    ]
+  },
+  {
+    "line": "修复「卫戍协议·规程」中，装置【射击台】在特定情况下与角色交互时表现异常的问题",
+    "targets": [
+      {
+        "note": "s1-20261202-simulation-fixes",
+        "terms": ["射击台交互异常"]
+      }
+    ]
+  },
+  {
+    "line": "优化「卫戍协议·规程」战斗场景的光照效果",
+    "targets": [
+      {
+        "note": "s1-20261202-simulation-fixes",
+        "terms": ["战斗场景光照"]
+      }
+    ]
+  },
+  {
+    "line": "盟约【炎】，<在场6名不同【炎】干员>战斗开始时，【炎】干员每次攻击时造成更高攻击力比例的随机元素损伤；全场敌人元素损伤恢复速度额外提升（受层数影响）",
+    "targets": [
+      {
+        "entry": "covenant:炎",
+        "fields": ["bonus", "scaling"],
+        "terms": ["随机元素损伤", "元素损伤恢复速度"]
+      }
+    ]
+  },
+  {
+    "line": "盟约【叙拉古】，<在场6名不同【叙拉古】干员>的效果调整为：【叙拉古】干员部署后进入等时长的隐匿状态，【叙拉古】干员隐匿状态下和脱离隐匿一段时间内对敌人攻击时有概率造成一定真实伤害（受层数影响）并恐惧一段时间",
+    "targets": [
+      {
+        "entry": "covenant:叙拉古",
+        "fields": ["bonus", "scaling"],
+        "terms": ["等时长", "脱离隐匿", "恐惧"]
+      }
+    ]
+  },
+  {
+    "line": "盟约【谢拉格】，<在场6名不同【谢拉格】干员>的效果调整为：战场上每隔一段时间吹过一阵寒风使场上的敌人寒冷一定时间（受层数影响）",
+    "targets": [
+      {
+        "entry": "covenant:谢拉格",
+        "fields": ["bonus", "scaling"],
+        "terms": ["寒风", "寒冷"]
+      }
+    ]
+  },
+  {
+    "line": "盟约【萨尔贡】，<在场6名不同【萨尔贡】干员>的效果中，【萨尔贡】干员技能持续期间，攻击范围内的流沙地面使敌人每秒受到一定法术伤害（受层数影响），提升其中的法术伤害效果",
+    "targets": [
+      {
+        "entry": "covenant:萨尔贡",
+        "fields": ["bonus", "scaling"],
+        "terms": ["流沙", "每秒造成"]
+      }
+    ]
+  },
+  {
+    "line": "盟约【卡西米尔】，<在场6名不同【卡西米尔】干员>的效果中，【卡西米尔】干员开启技能或部署后一定时间内攻击时附带攻击力一定比例的真实伤害，调整真实伤害对应的攻击力比例",
+    "targets": [
+      {
+        "entry": "covenant:卡西米尔",
+        "field": "bonus",
+        "terms": ["部署后30秒", "55%攻击力真伤"]
+      }
+    ]
+  },
+  {
+    "line": "策略【引星棘刺】，取消【出航时刻】效果的【伊比利亚】盟约激活人数达到指定数量时解锁的条件",
+    "targets": [
+      {
+        "entry": "strategy:引星棘刺",
+        "field": "effect",
+        "terms": ["伊比利亚", "每回合2次"]
+      }
+    ]
+  },
+  {
+    "line": "策略【耶拉】，【不融信念】被动效果调整为：在指定回合进入休整期时获得1名【谢拉格】干员<耶拉>；<在场6名不同【谢拉格】干员> 效果调整为：战斗开始时召唤可自主行动的“不眠雪山”，其攻击力和生命值随谢拉格层数提升而提升。其中“不眠雪山”的部分属性提升，技力消耗降低",
+    "targets": [
+      {
+        "entry": "strategy:耶拉",
+        "field": "effect",
+        "terms": ["休整期", "自主行动"]
+      },
+      {
+        "note": "s1-20261202-yera-summon",
+        "entry": "strategy:耶拉",
+        "terms": ["33000", "1500", "牵引"]
+      }
+    ]
+  },
+  {
+    "line": "策略【裁度】，<在场6名不同【叙拉古】干员>效果调整为：【叙拉古】干员每次攻击时有一定概率为敌人随机附加一个异常状态，持续一定时间（受层数影响）；敌人存在2种或以上异常状态时，每秒对自身及周围的敌人造成真实伤害。其中攻击附加异常状态的概率提升，异常状态的持续时间提升，每秒对自身及周围的敌人造成的真实伤害提升",
+    "targets": [
+      {
+        "entry": "strategy:裁度",
+        "field": "effect",
+        "terms": ["65%", "持续", "真实伤害"]
+      }
+    ]
+  },
+  {
+    "line": "策略【复奏】，初始生命值调整为18",
+    "targets": [
+      {
+        "entry": "strategy:复奏",
+        "field": "hp",
+        "terms": ["18"]
+      }
+    ]
+  },
+  {
+    "line": "装备【定期存折】，效果调整为：装备时销毁，获得1资金（持有时每回合增加资金）",
+    "targets": [
+      {
+        "entry": "equipment:定期存折",
+        "field": "effect",
+        "terms": ["1资金"]
+      }
+    ]
+  },
+  {
+    "line": "新增预设干员：镜匠、截云、诗怀雅，暂离预设干员：矩、乌有",
+    "targets": [
+      {
+        "entry": "operator:镜匠",
+        "field": "added"
+      },
+      {
+        "entry": "operator:截云",
+        "field": "added"
+      },
+      {
+        "entry": "operator:诗怀雅",
+        "field": "added"
+      },
+      {
+        "entry": "operator:矩",
+        "field": "removed"
+      },
+      {
+        "entry": "operator:乌有",
+        "field": "removed"
+      }
+    ]
+  },
+  {
+    "line": "调整部分预设干员的所属盟约：归溟幽灵鲨、荒芜拉普兰德、溯光星源、星源、拉普兰德、幽灵鲨、初雪、真理、余、灵知、陨星、拜松、卡达、铃兰、艾丽妮、黑键、海沫、蕾缪安、维伊、折光",
+    "targets": [
+      {
+        "entry": "operator:归溟幽灵鲨",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:荒芜拉普兰德",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:溯光星源",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:星源",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:拉普兰德",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:幽灵鲨",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:初雪",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:真理",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:余",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:灵知",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:陨星",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:拜松",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:卡达",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:铃兰",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:艾丽妮",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:黑键",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:海沫",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:蕾缪安",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:维伊",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:折光",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "line": "调整部分预设干员的特质：艾丝黛尔、慕斯、角峰、深靛、卡达、杰克、拜松、褐果、陨星、拉普兰德、地灵、折光、泡泡、复奏、奥斯塔、哈洛德、承曦格雷伊、宴、铸铁、极光、忍冬、黑键、森蚺、W、霍尔海雅、艾丽妮、棘刺、贝洛内、隐德来希、老鲤、焰尾、冻河、引星棘刺、史尔特尔、锏、蕾缪安",
+    "targets": [
+      {
+        "entry": "operator:艾丝黛尔",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:慕斯",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:角峰",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:深靛",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:卡达",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:杰克",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:拜松",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:褐果",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:陨星",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:拉普兰德",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:地灵",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:折光",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:泡泡",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:复奏",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:奥斯塔",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:哈洛德",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:承曦格雷伊",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:宴",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:铸铁",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:极光",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:忍冬",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:黑键",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:森蚺",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:W",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:霍尔海雅",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:艾丽妮",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:棘刺",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:贝洛内",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:隐德来希",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:老鲤",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:焰尾",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:冻河",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:引星棘刺",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:史尔特尔",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:锏",
+        "fields": ["trait", "elite"]
+      },
+      {
+        "entry": "operator:蕾缪安",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "line": "调整部分模拟难度对应的模拟强度",
+    "targets": [
+      {
+        "note": "s1-20261202-intensity",
+        "terms": ["模拟强度", "仍待确认"]
+      }
+    ]
+  },
+  {
+    "line": "调整领袖敌人的部分属性",
+    "targets": [
+      {
+        "entry": "leader:假想敌：胄",
+        "field": "hp"
+      },
+      {
+        "entry": "leader:假想敌：铳",
+        "field": "hp"
+      },
+      {
+        "entry": "leader:假想敌：管",
+        "field": "hp"
+      },
+      {
+        "entry": "leader:盐风主教昆图斯",
+        "field": "hp"
+      },
+      {
+        "entry": "leader:阿利斯泰尔，帝国余晖",
+        "field": "hp"
+      },
+      {
+        "entry": "leader:“萨米的意志”",
+        "field": "hp"
+      },
+      {
+        "entry": "leader:假想敌：械",
+        "field": "hp"
+      },
+      {
+        "entry": "leader:假想敌：茧",
+        "field": "hp"
+      },
+      {
+        "entry": "leader:假想敌：鳍",
+        "field": "hp"
+      },
+      {
+        "entry": "leader:矩兽",
+        "field": "hp"
+      }
+    ]
+  },
+  {
+    "line": "调整部分敌人组合、属性及能力，移除【“左手”泰特斯·白杨】",
+    "targets": [
+      {
+        "note": "s1-20261202-enemies",
+        "terms": ["泰特斯·白杨", "妖怪MKII", "御4", "骨海漂流体"]
+      },
+      {
+        "note": "s1-20261202-enemy-pool",
+        "terms": [
+          "马特奥的近卫",
+          "联合政府军犬pro",
+          "无畏掷弹兵",
+          "神勇的帕拉杜利斯",
+          "丛生",
+          "影役",
+          "宿主士兵",
+          "后半场"
+        ]
+      },
+      {
+        "note": "s1-20261202-enemy-budget",
+        "terms": ["拳师囚犯", "明鉴", "深池伙友影刃精英"]
+      },
+      {
+        "note": "s1-20261202-enemy-gear",
+        "terms": ["攻坚装备", "最大生命值"]
+      },
+      {
+        "note": "s1-20261202-mech-wave",
+        "entry": "leader:假想敌：械",
+        "terms": ["搏命享受者", "乌萨斯突击者队长"]
+      }
+    ]
+  },
+  {
+    "line": "调整【“一个小节”】【“一个乐部”】自身每次流失生命的比例",
+    "targets": [
+      {
+        "note": "s1-20261202-leithanien-hp",
+        "entry": "covenant:莱塔尼亚",
+        "terms": ["一个小节", "一个乐部", "15%"]
+      }
+    ]
+  },
+  {
+    "line": "调整部分领袖敌人的移动路径，优先在地图下方移动",
+    "targets": [
+      {
+        "note": "s1-20261202-routes",
+        "terms": ["铳", "鳍", "矩兽", "下半场"]
+      }
+    ]
+  },
+  {
+    "line": "调整部分地图的出现权重",
+    "targets": [
+      {
+        "note": "s1-20261202-routes",
+        "terms": ["场地 09", "12", "50", "10"]
+      }
+    ]
+  },
+  {
+    "line": "本次调整因涉及到【物资调配处】修改，可能存在部分干员的技能和模组设置变回默认状态的情况，详情请参照游戏内【物资调配处】",
+    "targets": [
+      {
+        "note": "s1-20261202-loadout",
+        "terms": ["物资调配处", "技能和模组", "恢复默认"]
+      }
+    ]
+  },
+  {
+    "line": "◆修复干员【凛御银灰】技能【变革已至】在特定情况下，交换基础部署费用效果结算异常的问题",
+    "targets": [
+      {
+        "note": "s1-20261202-silverash-skill",
+        "entry": "operator:凛御银灰",
+        "terms": ["变革已至", "交换基础部署费用"]
+      }
+    ]
+  },
+  {
+    "line": "◆修复干员【凛御银灰】技能【变革已至】在特定情况下索敌逻辑异常的问题",
+    "targets": [
+      {
+        "note": "s1-20261202-silverash-skill",
+        "entry": "operator:凛御银灰",
+        "terms": ["变革已至", "索敌"]
+      }
+    ]
+  }
+]

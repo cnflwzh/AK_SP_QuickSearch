@@ -14,11 +14,17 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {CURRENT_SEASON} from '../data/season.ts';
 import {
   compareSnapshots,
+  coverageSourceDigest,
+  extractOtherActivityData,
   extractSnapshot,
   fingerprint,
   selectVersion,
 } from './season-update-extract.mjs';
 import {extractBattlefield} from './season-update-levels.mjs';
+import {
+  battleTemplateFile,
+  extractBattleTemplates,
+} from './season-update-battle.mjs';
 
 const repo = 'Kengxxiao/ArknightsGameData';
 const sourceTables = [
@@ -36,9 +42,11 @@ const options = Object.fromEntries(
     'version',
     'sha',
     'source-dir',
+    'battle-dir',
     'levels-dir',
     'baseline',
     'baseline-source-dir',
+    'baseline-battle-dir',
     'baseline-levels-dir',
     'baseline-version',
     'baseline-activity',
@@ -53,6 +61,8 @@ node scripts/season-update-source.mjs [--update <更新记录.json>] [--sha <完
   --source-dir <国服excel目录>                       用本地同版六张表重放，需 --sha
   --baseline-source-dir <旧国服excel目录>            从更新记录的基线 SHA 重放旧版
   --levels-dir <国服levels目录>                     默认是 excel 的同级目录 levels
+  --battle-dir <国服battle目录>                     默认是 excel 的同级目录 battle，读取 buff_template_data.json
+  --baseline-battle-dir <旧国服battle目录>           同上，供基线重放使用
   --baseline-levels-dir <旧国服levels目录>          同上，供基线重放使用
   --cache-dir <缓存目录>                            复用已下载的不可变 SHA 资源
   --baseline-activity <活动ID> --baseline-version <版本ID>  指定旧版活动，适用于跨赛季
@@ -143,12 +153,50 @@ async function cached(path, load) {
   return contents;
 }
 
+async function readBattleTemplates(
+  commit,
+  {sourceDir, battleDir, cacheDir},
+  historical,
+) {
+  const local = battleDir ?? (sourceDir && resolve(sourceDir, '..', 'battle'));
+  const fromUpstream = () =>
+    request(
+      `https://raw.githubusercontent.com/${repo}/${commit}/${battleTemplateFile}`,
+    );
+  const raw = local
+    ? await readFile(join(local, 'buff_template_data.json'), 'utf8')
+    : await cached(
+        cacheDir && join(cacheDir, commit, battleTemplateFile),
+        fromUpstream,
+      );
+  const digest = createHash('sha256').update(raw).digest('hex');
+  // 历史报告原来没有记录模板指纹；显式提供的本地文件不能仅凭目录名证明来自指定提交。
+  if (historical) {
+    const expected =
+      historical.digest ??
+      (local &&
+        createHash('sha256')
+          .update(await fromUpstream())
+          .digest('hex'));
+    if (expected && expected !== digest)
+      throw new Error('旧报告的战斗模板与指定上游提交不符');
+  }
+  return {templates: JSON.parse(raw.replace(/^\uFEFF/, '')), digest};
+}
+
 /** Fetch one immutable CN snapshot. Load large source tables in sequence to bound peak memory and request load. */
 async function capture(
   commit,
   activity,
   versionId,
-  {sourceDir, levelsDir, cacheDir, extraLevels = [], ruleVersion = null},
+  {
+    sourceDir,
+    levelsDir,
+    battleDir,
+    cacheDir,
+    extraLevels = [],
+    ruleVersion = null,
+  },
 ) {
   const tables = {};
   const files = {};
@@ -208,6 +256,17 @@ async function capture(
       (path) => readSource('levels', path),
     ),
   );
+  const {templates, digest} = await readBattleTemplates(commit, {
+    sourceDir,
+    battleDir,
+    cacheDir,
+  });
+  files[battleTemplateFile] = digest;
+  snapshot.battleTemplates = extractBattleTemplates(
+    activity,
+    snapshot,
+    templates,
+  );
   return {
     source: {
       repo,
@@ -260,6 +319,76 @@ async function readBaseline(args, update, expected, activity) {
       throw new Error('旧候选的来源、状态或快照指纹无效');
     }
     sha(baseline.source.sha);
+    // 早期的完整报告只投影当时已知的分区。按同一 SHA 补读活动表，
+    // 先校验其原始哈希，再扩充旧快照，避免将新纳入核对的整张表误报为新增。
+    if (
+      !baseline.snapshot.activityConfig ||
+      !baseline.snapshot.activityCommon
+    ) {
+      const path = 'zh_CN/gamedata/excel/activity_table.json';
+      const commit = baseline.source.sha;
+      const dir = args['baseline-source-dir'];
+      const raw = dir
+        ? await readFile(join(dir, 'activity_table.json'), 'utf8')
+        : await cached(
+            args['cache-dir'] && join(args['cache-dir'], commit, path),
+            () =>
+              request(
+                `https://raw.githubusercontent.com/${repo}/${commit}/${path}`,
+              ),
+          );
+      if (
+        createHash('sha256').update(raw).digest('hex') !==
+        baseline.source.files?.[path]
+      )
+        throw new Error(
+          '旧报告的活动表指纹与重放文件不符，请用同版完整来源重新生成基线',
+        );
+      const table = JSON.parse(raw.replace(/^\uFEFF/, ''));
+      const config =
+        table.activity?.AUTOCHESS?.[baseline.source.activity]?.[
+          baseline.source.version
+        ];
+      if (!config)
+        throw new Error('旧报告的活动与修订无法在其原始活动表中定位');
+      Object.assign(
+        baseline.snapshot,
+        extractOtherActivityData(
+          config,
+          table.autoChessData,
+          baseline.snapshot,
+        ),
+      );
+      baseline.fingerprint = fingerprint(baseline.snapshot);
+    } else if (
+      args['baseline-source-dir'] &&
+      baseline.snapshot.battleTemplates
+    ) {
+      throw new Error(
+        '所给旧报告已包含完整分区，无需另给 --baseline-source-dir',
+      );
+    }
+    if (!baseline.snapshot.battleTemplates) {
+      const {templates, digest} = await readBattleTemplates(
+        baseline.source.sha,
+        {
+          sourceDir: args['baseline-source-dir'],
+          battleDir: args['baseline-battle-dir'],
+          cacheDir: args['cache-dir'],
+        },
+        {digest: baseline.source.files?.[battleTemplateFile]},
+      );
+      baseline.snapshot.battleTemplates = extractBattleTemplates(
+        baseline.source.activity,
+        baseline.snapshot,
+        templates,
+      );
+      baseline.source.files = {
+        ...baseline.source.files,
+        [battleTemplateFile]: digest,
+      };
+      baseline.fingerprint = fingerprint(baseline.snapshot);
+    }
     return baseline;
   }
   if (!expected?.sha) {
@@ -278,6 +407,7 @@ async function readBaseline(args, update, expected, activity) {
   return capture(expected.sha, oldActivity, version, {
     sourceDir: args['baseline-source-dir'],
     levelsDir: args['baseline-levels-dir'],
+    battleDir: args['baseline-battle-dir'],
     cacheDir: args['cache-dir'],
     extraLevels:
       update.baselineLevelPaths ??
@@ -384,8 +514,13 @@ async function build(args) {
     (args['baseline-levels-dir'] && !args['baseline-source-dir'])
   )
     throw new Error('本地关卡目录须与对应本地 excel 表一起使用');
-  if (args.baseline && args['baseline-source-dir'])
-    throw new Error('--baseline 与 --baseline-source-dir 只能选一个');
+  if (
+    (args['battle-dir'] && !args['source-dir']) ||
+    (args['baseline-battle-dir'] &&
+      !args['baseline-source-dir'] &&
+      !args.baseline)
+  )
+    throw new Error('本地战斗模板目录须与同版 excel 表或旧基线报告一起使用');
   const commit = args.sha ? sha(args.sha) : await headSha();
   const expected = expectedBaseline(update);
   const baseline = await readBaseline(args, update, expected, activity);
@@ -400,6 +535,7 @@ async function build(args) {
     {
       sourceDir: args['source-dir'],
       levelsDir: args['levels-dir'],
+      battleDir: args['battle-dir'],
       cacheDir: args['cache-dir'],
       extraLevels: update?.levelPaths,
       ruleVersion,
@@ -420,7 +556,7 @@ async function build(args) {
     );
   }
   const checks = updateChecks(update, expected, baseline, report, diff);
-  return {
+  const result = {
     schemaVersion: 1,
     status: baseline
       ? diff.sections.length
@@ -442,6 +578,9 @@ async function build(args) {
     checks,
     issues: [],
   };
+  if (result.status === 'changed')
+    result.coverageSourceDigest = coverageSourceDigest(result);
+  return result;
 }
 
 async function atomicWrite(path, body) {

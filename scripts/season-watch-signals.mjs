@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {inSameWatchSlot} from './season-watch-interval.mjs';
+import {battleTemplateFile} from './season-update-battle.mjs';
 import {
   articleUrl,
   parseNewsArticle,
@@ -224,7 +225,11 @@ async function observeNews(
   const noticeUrls = (records) =>
     new Set(
       records.flatMap((update) =>
-        [update.announcementUrl, update.maintenanceNoticeUrl]
+        [
+          update.announcementUrl,
+          update.maintenanceNoticeUrl,
+          ...(update.noticeReviews ?? []).map((review) => review.url),
+        ]
           .filter(Boolean)
           .map(articleUrl),
       ),
@@ -314,6 +319,7 @@ function sourcePaths(update) {
     throw new Error('活动 ID 无效');
   return [
     ...monitoredTables.map((name) => excel + name + '.json'),
+    battleTemplateFile,
     levels + 'enemydata/enemy_database.json',
     levels + 'activities/' + update.activityId.toLowerCase(),
     ...(update.levelPaths ?? []).map((path) => {

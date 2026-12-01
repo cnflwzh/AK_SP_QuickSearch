@@ -1,7 +1,8 @@
 /** 按本次更新的源数据、发布范围和线上版本核验候选；仅 --publish 推进 main。 */
 import {execFileSync} from 'node:child_process';
-import {readFile} from 'node:fs/promises';
-import {dirname, resolve} from 'node:path';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {dirname, join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import {MIRROR_ORIGIN, PRIMARY_ORIGIN} from '../src/lib/runtime/siteOrigins.ts';
@@ -258,6 +259,41 @@ async function verifySites(origins, sha, update, report, wait) {
   }
 }
 
+// A release plan can be resumed from any worktree. Load exactly the candidate's
+// data, renderer and signed review records, even when the caller has local edits.
+async function verifyCandidateCoverage(sha, updatePath, sourceReport) {
+  const reviewDir = await mkdtemp(join(tmpdir(), 'aksp-diff-review-'));
+  try {
+    const archive = join(reviewDir, 'candidate.tar');
+    git(
+      'archive',
+      '--format=tar',
+      '--output',
+      archive,
+      sha,
+      '--',
+      'package.json',
+      'data',
+      'src',
+      'scripts',
+    );
+    execFileSync('tar', ['-xf', archive], {cwd: reviewDir, windowsHide: true});
+    execFileSync(
+      process.execPath,
+      [
+        'scripts/season-update-coverage.mjs',
+        '--update',
+        updatePath,
+        '--report',
+        sourceReport,
+      ],
+      {cwd: reviewDir, stdio: 'inherit', windowsHide: true},
+    );
+  } finally {
+    await rm(reviewDir, {recursive: true, force: true});
+  }
+}
+
 async function run(argv) {
   const publish = argv[0] === '--publish';
   const [planFile, ...rest] = publish ? argv.slice(1) : argv;
@@ -276,9 +312,8 @@ async function run(argv) {
     typeof plan.sourceReport === 'string' && plan.sourceReport.length,
     '发布计划缺少 sourceReport 路径。',
   );
-  const report = JSON.parse(
-    await readFile(resolve(dirname(planFile), plan.sourceReport), 'utf8'),
-  );
+  const sourceReport = resolve(dirname(planFile), plan.sourceReport);
+  const report = JSON.parse(await readFile(sourceReport, 'utf8'));
   git(
     'fetch',
     '--no-tags',
@@ -311,15 +346,17 @@ async function run(argv) {
     await verifySites(liveSites, candidateSha, update, report, publish);
     return;
   }
-  promoteCommit(candidateSha, {checkOnly: true, expectedMain: baseSha});
+  const releaseOptions = {expectedMain: baseSha, seasonUpdate: update.id};
+  promoteCommit(candidateSha, {...releaseOptions, checkOnly: true});
   await verifySites([preview], candidateSha, update, report, publish);
+  await verifyCandidateCoverage(candidateSha, plan.update, sourceReport);
   // 源报告生成和预览验收可能横跨公告更正，故在真正快进 main 前重读官方维护窗口。
   await verifyMaintenance(update);
   if (!publish) {
     console.log('候选可发布。使用 --publish 推进 main 并验收双站。');
     return;
   }
-  promoteCommit(candidateSha, {expectedMain: baseSha});
+  promoteCommit(candidateSha, releaseOptions);
   await verifySites(liveSites, candidateSha, update, report, true);
 }
 

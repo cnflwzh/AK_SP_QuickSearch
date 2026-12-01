@@ -15,6 +15,7 @@ import ts from 'typescript';
 import {COMPARISON_VERSIONS} from '../data/comparison/index.ts';
 import {CURRENT_SEASON} from '../data/season.ts';
 import {fingerprint} from './season-update-extract.mjs';
+import {extractLeaderHealth} from './season-leader-health.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const json = (data) => JSON.stringify(data, null, 2) + '\n';
@@ -478,6 +479,8 @@ export function prepareSeasonUpdate(update, candidate, outDir) {
   const files = freezePrevious(previous);
   files.set('update.json', json(update));
   files.set('candidate.json', json(candidate));
+  const leaderHealth = extractLeaderHealth(candidate.snapshot);
+  if (leaderHealth) files.set('leader-health.json', json(leaderHealth));
   files.set(
     'prepare.json',
     json({

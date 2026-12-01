@@ -1,0 +1,1998 @@
+[
+  {
+    "section": "version",
+    "change": "changed",
+    "ids": [
+      "contentType",
+      "enrollId",
+      "expireVersion",
+      "sortId",
+      "startTime",
+      "versionId"
+    ],
+    "reason": "版本登记字段。V3_1_1 是此次季中扩充修订，更新编号、报名标识、顺序、起点与旧内容过期标记随版本切换，玩家可在版本选择器查看两个正式修订。"
+  },
+  {
+    "section": "operators",
+    "change": "added",
+    "ids": ["char_308_swire"],
+    "targets": [
+      {
+        "entry": "operator:诗怀雅",
+        "field": "added"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "added",
+    "ids": ["char_4078_bdhkgt"],
+    "targets": [
+      {
+        "entry": "operator:截云",
+        "field": "added"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "added",
+    "ids": ["char_4169_caledo"],
+    "targets": [
+      {
+        "entry": "operator:镜匠",
+        "field": "added"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "removed",
+    "ids": ["char_4221_ju"],
+    "targets": [
+      {
+        "entry": "operator:矩",
+        "field": "removed"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "removed",
+    "ids": ["char_455_nothin"],
+    "targets": [
+      {
+        "entry": "operator:乌有",
+        "field": "removed"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": [
+      "char_002_amiya",
+      "char_1036_fang2",
+      "char_171_bldsk",
+      "char_194_leto",
+      "char_218_cuttle",
+      "char_249_mlyss",
+      "char_274_astesi",
+      "char_291_aglina",
+      "char_341_sntlla",
+      "char_4016_kazema",
+      "char_4054_malist",
+      "char_4055_bgsnow",
+      "char_4082_qiubai",
+      "char_4147_mitm",
+      "char_4162_cathy",
+      "char_4163_rosesa",
+      "char_4179_monstr",
+      "char_4230_mcnist",
+      "char_4245_alga",
+      "char_4247_oxi",
+      "char_472_pasngr",
+      "char_485_pallas",
+      "char_488_buildr"
+    ],
+    "reason": "普通和精锐棋子的槽位或内部编号随固定池进出顺延。按干员 ID 还原后，等阶、盟约、招募与特质未变。"
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_1023_ghost2"],
+    "targets": [
+      {
+        "entry": "operator:归溟幽灵鲨",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_1027_greyy2"],
+    "targets": [
+      {
+        "entry": "operator:承曦格雷伊",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_1038_whitw2"],
+    "targets": [
+      {
+        "entry": "operator:荒芜拉普兰德",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_1039_thorn2"],
+    "targets": [
+      {
+        "entry": "operator:引星棘刺",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_1045_svash2"],
+    "targets": [
+      {
+        "entry": "operator:凛御银灰",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_1047_halo2"],
+    "targets": [
+      {
+        "entry": "operator:溯光星源",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_113_cqbw"],
+    "targets": [
+      {
+        "entry": "operator:W",
+        "fields": ["type", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_127_estell"],
+    "targets": [
+      {
+        "entry": "operator:艾丝黛尔",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_135_halo"],
+    "targets": [
+      {
+        "entry": "operator:星源",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_140_whitew"],
+    "targets": [
+      {
+        "entry": "operator:拉普兰德",
+        "fields": ["covenants", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_143_ghost"],
+    "targets": [
+      {
+        "entry": "operator:幽灵鲨",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_174_slbell"],
+    "targets": [
+      {
+        "entry": "operator:初雪",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_183_skgoat"],
+    "targets": [
+      {
+        "entry": "operator:地灵",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_185_frncat"],
+    "targets": [
+      {
+        "entry": "operator:慕斯",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_195_glassb"],
+    "targets": [
+      {
+        "entry": "operator:真理",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_199_yak"],
+    "targets": [
+      {
+        "entry": "operator:角峰",
+        "fields": ["type", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_2015_dusk", "char_4222_taraxa", "char_4228_closur"],
+    "reason": "初始和精锐特质只删除时机标签后的空格，逐项核对数值与触发条件相同。伴随变更的内部编号不影响卡牌身份。"
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_2026_yu"],
+    "targets": [
+      {
+        "entry": "operator:余",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_206_gnosis"],
+    "targets": [
+      {
+        "entry": "operator:灵知",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_219_meteo"],
+    "targets": [
+      {
+        "entry": "operator:陨星",
+        "fields": ["covenants", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_293_thorns"],
+    "targets": [
+      {
+        "entry": "operator:棘刺",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_322_lmlee"],
+    "targets": [
+      {
+        "entry": "operator:老鲤",
+        "fields": ["type", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_325_bison"],
+    "targets": [
+      {
+        "entry": "operator:拜松",
+        "fields": ["covenants", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_328_cammou"],
+    "targets": [
+      {
+        "entry": "operator:卡达",
+        "fields": ["covenants", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_333_sidero"],
+    "targets": [
+      {
+        "entry": "operator:铸铁",
+        "fields": ["type", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_337_utage"],
+    "targets": [
+      {
+        "entry": "operator:宴",
+        "fields": ["type", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_346_aosta"],
+    "targets": [
+      {
+        "entry": "operator:奥斯塔",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_347_jaksel"],
+    "targets": [
+      {
+        "entry": "operator:杰克",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_350_surtr"],
+    "targets": [
+      {
+        "entry": "operator:史尔特尔",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_358_lisa"],
+    "targets": [
+      {
+        "entry": "operator:铃兰",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_381_bubble"],
+    "targets": [
+      {
+        "entry": "operator:泡泡",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4009_irene"],
+    "targets": [
+      {
+        "entry": "operator:艾丽妮",
+        "fields": ["covenants", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4010_etlchi"],
+    "targets": [
+      {
+        "entry": "operator:隐德来希",
+        "fields": ["type", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4026_vulpis"],
+    "targets": [
+      {
+        "entry": "operator:忍冬",
+        "fields": ["type", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4027_heyak"],
+    "targets": [
+      {
+        "entry": "operator:霍尔海雅",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4031_liesel"],
+    "targets": [
+      {
+        "entry": "operator:复奏",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4037_demetr"],
+    "targets": [
+      {
+        "entry": "operator:贝洛内",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4041_chnut"],
+    "targets": [
+      {
+        "entry": "operator:褐果",
+        "fields": ["type", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4046_ebnhlz"],
+    "targets": [
+      {
+        "entry": "operator:黑键",
+        "fields": ["covenants", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4066_highmo"],
+    "targets": [
+      {
+        "entry": "operator:海沫",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4114_harold"],
+    "targets": [
+      {
+        "entry": "operator:哈洛德",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4116_blkkgt"],
+    "targets": [
+      {
+        "entry": "operator:锏",
+        "fields": ["type", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_416_zumama"],
+    "targets": [
+      {
+        "entry": "operator:森蚺",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4193_lemuen"],
+    "targets": [
+      {
+        "entry": "operator:蕾缪安",
+        "fields": ["covenants", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_420_flamtl"],
+    "targets": [
+      {
+        "entry": "operator:焰尾",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4226_veen"],
+    "targets": [
+      {
+        "entry": "operator:维伊",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_422_aurora"],
+    "targets": [
+      {
+        "entry": "operator:极光",
+        "fields": ["type", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_4244_tocka"],
+    "targets": [
+      {
+        "entry": "operator:冻河",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_469_indigo"],
+    "targets": [
+      {
+        "entry": "operator:深靛",
+        "fields": ["trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "operators",
+    "change": "changed",
+    "ids": ["char_499_kaitou"],
+    "targets": [
+      {
+        "entry": "operator:折光",
+        "fields": ["covenants", "trait", "elite"]
+      }
+    ]
+  },
+  {
+    "section": "hiddenOperators",
+    "change": "changed",
+    "ids": ["char_616_pithst"],
+    "reason": "隐藏棋子的普通/精锐槽位及排序随固定池进出顺延，按干员 ID 还原仍为同一干员和玩法数据。"
+  },
+  {
+    "section": "hiddenOperators",
+    "change": "changed",
+    "ids": ["char_618_acrbot"],
+    "reason": "隐藏单位调整内部编号；技能各等级将“生命力”明确为“生命上限”并更新颜色和术语标记，黑板数值和机制相同。"
+  },
+  {
+    "section": "additionalOperators",
+    "change": "added",
+    "ids": ["char_4152_morphs"],
+    "targets": [
+      {
+        "entry": "additional-operator:莫菲丝",
+        "field": "added"
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["arcaneShip"],
+    "targets": [
+      {
+        "entry": "operator:维伊",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:荒芜拉普兰德",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:真理",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": [
+      "deputShip",
+      "egirShip",
+      "iberiaShip",
+      "maniShip",
+      "raidShip",
+      "ursusShip",
+      "victoriaShip",
+      "visiShip"
+    ],
+    "reason": "盟约成员表引用的棋子槽位顺延。分别按两版商店的普通/精锐槽位还原干员后，成员名单一致。"
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["docShip"],
+    "targets": [
+      {
+        "entry": "operator:铃兰",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["emptyShip"],
+    "targets": [
+      {
+        "entry": "operator:镜匠",
+        "field": "added"
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["indomShip"],
+    "targets": [
+      {
+        "entry": "operator:海沫",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:归溟幽灵鲨",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:幽灵鲨",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["kazimierzShip"],
+    "targets": [
+      {
+        "entry": "covenant:卡西米尔",
+        "field": "bonus"
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["kjeragShip"],
+    "targets": [
+      {
+        "entry": "covenant:谢拉格",
+        "fields": ["bonus", "scaling"]
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["miraShip"],
+    "targets": [
+      {
+        "entry": "operator:星源",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["preciShip"],
+    "targets": [
+      {
+        "entry": "operator:黑键",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:折光",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:截云",
+        "field": "added"
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["sargonShip"],
+    "targets": [
+      {
+        "entry": "covenant:萨尔贡",
+        "fields": ["bonus", "scaling"]
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["siracusaShip"],
+    "targets": [
+      {
+        "entry": "covenant:叙拉古",
+        "fields": ["bonus", "scaling"]
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["skillfulShip"],
+    "targets": [
+      {
+        "entry": "operator:海沫",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:卡达",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:陨星",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["soloShip"],
+    "targets": [
+      {
+        "entry": "operator:艾丽妮",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:拉普兰德",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["steadShip"],
+    "targets": [
+      {
+        "entry": "operator:余",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:拜松",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["swiftShip"],
+    "targets": [
+      {
+        "entry": "operator:灵知",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:初雪",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:溯光星源",
+        "field": "covenants"
+      },
+      {
+        "entry": "operator:蕾缪安",
+        "field": "covenants"
+      }
+    ]
+  },
+  {
+    "section": "covenants",
+    "change": "changed",
+    "ids": ["yanShip"],
+    "targets": [
+      {
+        "entry": "covenant:炎",
+        "fields": ["bonus", "scaling"]
+      },
+      {
+        "entry": "operator:乌有",
+        "field": "removed"
+      },
+      {
+        "entry": "operator:矩",
+        "field": "removed"
+      },
+      {
+        "entry": "operator:截云",
+        "field": "added"
+      },
+      {
+        "entry": "operator:诗怀雅",
+        "field": "added"
+      }
+    ]
+  },
+  {
+    "section": "equipment",
+    "change": "changed",
+    "ids": [
+      "chess_item_1_01_e_a",
+      "chess_item_1_02_e_a",
+      "chess_item_1_03_e_a",
+      "chess_item_1_04_e_a",
+      "chess_item_1_05_e_a",
+      "chess_item_1_06_e_a",
+      "chess_item_1_07_e_a",
+      "chess_item_2_01_e_a",
+      "chess_item_2_02_e_a",
+      "chess_item_2_03_e_a",
+      "chess_item_2_04_e_a",
+      "chess_item_2_05_e_a",
+      "chess_item_2_06_e_a",
+      "chess_item_2_07_e_a",
+      "chess_item_2_08_e_a",
+      "chess_item_2_09_e_a",
+      "chess_item_2_10_e_a",
+      "chess_item_3_01_e_a",
+      "chess_item_3_02_e_a",
+      "chess_item_3_03_e_a",
+      "chess_item_3_04_e_a",
+      "chess_item_3_05_e_a",
+      "chess_item_3_06_e_a",
+      "chess_item_3_07_e_a",
+      "chess_item_3_08_e_a",
+      "chess_item_3_09_e_a",
+      "chess_item_3_10_e_a",
+      "chess_item_3_11_e_a",
+      "chess_item_3_12_e_a",
+      "chess_item_3_13_e_a",
+      "chess_item_3_14_e_a",
+      "chess_item_3_16_e_a",
+      "chess_item_4_01_e_a",
+      "chess_item_4_02_e_a",
+      "chess_item_4_03_e_a",
+      "chess_item_4_04_e_a",
+      "chess_item_4_05_e_a",
+      "chess_item_4_07_e_a",
+      "chess_item_4_08_e_a",
+      "chess_item_4_09_e_a",
+      "chess_item_4_10_e_a",
+      "chess_item_4_11_e_a",
+      "chess_item_4_12_e_a",
+      "chess_item_4_13_e_a",
+      "chess_item_4_14_e_a",
+      "chess_item_4_15_e_a",
+      "chess_item_5_01_e_a",
+      "chess_item_5_02_e_a",
+      "chess_item_5_03_e_a",
+      "chess_item_5_04_e_a",
+      "chess_item_5_05_e_a",
+      "chess_item_5_06_e_a",
+      "chess_item_5_07_e_a",
+      "chess_item_5_08_e_a",
+      "chess_item_5_09_e_a",
+      "chess_item_5_10_e_a",
+      "chess_item_5_11_e_a",
+      "chess_item_5_12_e_a",
+      "chess_item_6_01_e_a",
+      "chess_item_6_02_e_a",
+      "chess_item_6_03_e_a",
+      "chess_item_6_05_e_a",
+      "chess_item_6_06_e_a",
+      "chess_item_6_07_e_a",
+      "chess_item_6_08_e_a",
+      "chess_item_6_09_e_a",
+      "chess_item_6_10_e_a",
+      "chess_item_6_11_e_a",
+      "chess_item_6_12_e_a"
+    ],
+    "reason": "普通/进阶装备的棋子内部 identifier 随卡池顺延，对照价格、效果、合成配方均未变化。"
+  },
+  {
+    "section": "equipment",
+    "change": "changed",
+    "ids": ["chess_item_3_15_e_a"],
+    "targets": [
+      {
+        "entry": "equipment:定期存折",
+        "field": "effect"
+      }
+    ]
+  },
+  {
+    "section": "strategies",
+    "change": "changed",
+    "ids": [
+      "band_amedic",
+      "band_bond",
+      "band_breakaway",
+      "band_cannot",
+      "band_clementia",
+      "band_closeout",
+      "band_damaztic",
+      "band_ducklord",
+      "band_egir",
+      "band_equipment",
+      "band_fang",
+      "band_fund",
+      "band_gain",
+      "band_harold",
+      "band_high",
+      "band_kazimier",
+      "band_kjerag",
+      "band_lethania",
+      "band_limit",
+      "band_lmlee",
+      "band_mech",
+      "band_mess",
+      "band_mlynar",
+      "band_pepe",
+      "band_pith",
+      "band_prepfin",
+      "band_protect",
+      "band_pudd",
+      "band_random",
+      "band_rich",
+      "band_sargon",
+      "band_sell",
+      "band_substitute",
+      "band_support",
+      "band_treasure",
+      "band_upgrade",
+      "band_ursus",
+      "band_victoria",
+      "band_weakness",
+      "band_yan",
+      "band_yan2"
+    ],
+    "reason": "通用策略资料的 unlockDesc 从中文说明改为对应的条件类型标识。玩法配置、生命和策略文本没有变化。"
+  },
+  {
+    "section": "strategies",
+    "change": "changed",
+    "ids": ["band_bonus"],
+    "targets": [
+      {
+        "entry": "strategy:复奏",
+        "field": "hp"
+      }
+    ]
+  },
+  {
+    "section": "strategies",
+    "change": "changed",
+    "ids": ["band_iberia"],
+    "targets": [
+      {
+        "entry": "strategy:引星棘刺",
+        "field": "effect"
+      }
+    ]
+  },
+  {
+    "section": "strategies",
+    "change": "changed",
+    "ids": ["band_kjerag2"],
+    "targets": [
+      {
+        "entry": "strategy:耶拉",
+        "field": "effect"
+      }
+    ]
+  },
+  {
+    "section": "strategies",
+    "change": "changed",
+    "ids": ["band_siracusa"],
+    "targets": [
+      {
+        "entry": "strategy:裁度",
+        "field": "effect"
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_1"],
+    "targets": [
+      {
+        "entry": "leader:假想敌：胄",
+        "field": "hp"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["胄"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_10"],
+    "targets": [
+      {
+        "entry": "leader:假想敌：管",
+        "field": "hiddenCore"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["管"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_11"],
+    "targets": [
+      {
+        "entry": "leader:假想敌：械",
+        "field": "hp"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["械"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_12"],
+    "targets": [
+      {
+        "entry": "leader:假想敌：茧",
+        "field": "hp"
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_13"],
+    "targets": [
+      {
+        "entry": "leader:假想敌：鳍",
+        "field": "hp"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["鳍"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_14"],
+    "targets": [
+      {
+        "entry": "leader:假想敌：械",
+        "field": "hiddenCore"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["械"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_15"],
+    "targets": [
+      {
+        "entry": "leader:假想敌：茧",
+        "field": "hiddenCore"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["茧"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_16"],
+    "targets": [
+      {
+        "entry": "leader:假想敌：鳍",
+        "field": "hiddenCore"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["鳍"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_17"],
+    "targets": [
+      {
+        "entry": "leader:矩兽",
+        "field": "hp"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["矩兽"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_2"],
+    "targets": [
+      {
+        "entry": "leader:假想敌：铳",
+        "field": "hp"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["铳"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_3"],
+    "targets": [
+      {
+        "entry": "leader:假想敌：管",
+        "field": "hp"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["管"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_4"],
+    "targets": [
+      {
+        "entry": "leader:盐风主教昆图斯",
+        "field": "hp"
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_6"],
+    "targets": [
+      {
+        "entry": "leader:阿利斯泰尔，帝国余晖",
+        "field": "hp"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["阿利斯泰尔，帝国余晖"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_7"],
+    "targets": [
+      {
+        "entry": "leader:“萨米的意志”",
+        "field": "hp"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["萨米的意志"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_8"],
+    "targets": [
+      {
+        "entry": "leader:假想敌：胄",
+        "field": "hiddenCore"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["胄"]
+      }
+    ]
+  },
+  {
+    "section": "bosses",
+    "change": "changed",
+    "ids": ["boss_9"],
+    "targets": [
+      {
+        "entry": "leader:假想敌：铳",
+        "field": "hiddenCore"
+      },
+      {
+        "note": "s1-20261202-solo-boss-hp",
+        "terms": ["铳"]
+      }
+    ]
+  },
+  {
+    "section": "enemies",
+    "change": "added",
+    "ids": ["enemy_1401_pogpro_2"],
+    "targets": [
+      {
+        "note": "s1-20261202-enemy-pool",
+        "terms": ["联合政府军犬pro"]
+      }
+    ]
+  },
+  {
+    "section": "enemies",
+    "change": "removed",
+    "ids": ["enemy_10163_mnctur_2"],
+    "targets": [
+      {
+        "note": "s1-20261202-enemy-pool",
+        "terms": ["神勇的帕拉杜利斯"]
+      }
+    ]
+  },
+  {
+    "section": "enemies",
+    "change": "removed",
+    "ids": ["enemy_1405_boomer_2"],
+    "targets": [
+      {
+        "note": "s1-20261202-enemy-pool",
+        "terms": ["无畏掷弹兵"]
+      }
+    ]
+  },
+  {
+    "section": "enemies",
+    "change": "changed",
+    "ids": [
+      "enemy_1521_dslily",
+      "enemy_1559_vtlionk",
+      "enemy_2021_syfish",
+      "enemy_2025_syufo",
+      "enemy_2054_smdeer",
+      "enemy_2124_dyjsfg",
+      "enemy_9006_actoxi",
+      "enemy_9007_acelem",
+      "enemy_9008_acbunn",
+      "enemy_9009_acfort",
+      "enemy_9010_acpupp",
+      "enemy_9011_acrefr",
+      "enemy_9013_acstmk",
+      "enemy_9013_acstmk_2",
+      "enemy_9017_achunt",
+      "enemy_9017_achunt_2",
+      "enemy_9021_acduml",
+      "enemy_9021_acduml_2",
+      "enemy_9029_acfnc",
+      "enemy_9030_acpara",
+      "enemy_9031_acrefd",
+      "enemy_9034_acblk",
+      "enemy_9035_acspider",
+      "enemy_9037_aceel",
+      "enemy_9039_acrefm",
+      "enemy_9040_accrit"
+    ],
+    "reason": "手册排序号变动，个别介绍同时将换行从 LF 改为 CRLF。去除换行编码差异后原文与战斗数据相同。"
+  },
+  {
+    "section": "rules",
+    "change": "changed",
+    "ids": ["effectBuffInfoDataDict"],
+    "targets": [
+      {
+        "entry": "covenant:炎",
+        "field": "bonus"
+      },
+      {
+        "entry": "covenant:叙拉古",
+        "field": "bonus"
+      },
+      {
+        "entry": "covenant:谢拉格",
+        "field": "bonus"
+      },
+      {
+        "entry": "covenant:卡西米尔",
+        "field": "bonus"
+      },
+      {
+        "entry": "strategy:引星棘刺",
+        "field": "effect"
+      },
+      {
+        "entry": "strategy:耶拉",
+        "field": "effect"
+      },
+      {
+        "entry": "strategy:裁度",
+        "field": "effect"
+      },
+      {
+        "note": "s1-20261202-enemy-gear",
+        "terms": ["攻坚装备"]
+      },
+      {
+        "entry": "covenant:萨尔贡",
+        "field": "bonus"
+      },
+      {
+        "entry": "equipment:定期存折",
+        "field": "effect"
+      }
+    ]
+  },
+  {
+    "section": "rules",
+    "change": "changed",
+    "ids": ["effectInfoDataDict"],
+    "targets": [
+      {
+        "entry": "covenant:炎",
+        "field": "bonus"
+      },
+      {
+        "entry": "covenant:叙拉古",
+        "field": "bonus"
+      },
+      {
+        "entry": "covenant:谢拉格",
+        "field": "bonus"
+      },
+      {
+        "entry": "covenant:卡西米尔",
+        "field": "bonus"
+      },
+      {
+        "entry": "strategy:引星棘刺",
+        "field": "effect"
+      },
+      {
+        "entry": "strategy:耶拉",
+        "field": "effect"
+      },
+      {
+        "entry": "strategy:裁度",
+        "field": "effect"
+      },
+      {
+        "note": "s1-20261202-enemy-gear",
+        "terms": ["攻坚装备"]
+      }
+    ]
+  },
+  {
+    "section": "rules",
+    "change": "changed",
+    "ids": ["enemyInfoDict"],
+    "targets": [
+      {
+        "note": "s1-20261202-enemy-pool",
+        "terms": ["联合政府军犬pro", "无畏掷弹兵", "神勇的帕拉杜利斯"]
+      }
+    ]
+  },
+  {
+    "section": "rules",
+    "change": "changed",
+    "ids": ["randomEnemyAttributes"],
+    "targets": [
+      {
+        "note": "s1-20261202-enemy-pool",
+        "terms": ["联合政府军犬pro", "无畏掷弹兵", "神勇的帕拉杜利斯"]
+      },
+      {
+        "note": "s1-20261202-enemies",
+        "terms": ["妖怪MKII", "御4", "骨海漂流体"]
+      },
+      {
+        "note": "s1-20261202-enemy-budget",
+        "terms": [
+          "拳师囚犯",
+          "明鉴",
+          "身观",
+          "雅气",
+          "深池伙友卫队",
+          "深池重甲卫士",
+          "深池暗影术师",
+          "深池方阵战士",
+          "深池侦察队长",
+          "深池重甲卫士队长",
+          "假想敌：镜膜",
+          "深池伙友影刃精英"
+        ]
+      }
+    ]
+  },
+  {
+    "section": "rules",
+    "change": "changed",
+    "ids": ["skillInfoDataDict"],
+    "targets": [
+      {
+        "entry": "strategy:引星棘刺",
+        "field": "effect"
+      },
+      {
+        "entry": "strategy:耶拉",
+        "field": "effect"
+      }
+    ]
+  },
+  {
+    "section": "rules",
+    "change": "changed",
+    "ids": ["specialEnemyInfoDict"],
+    "targets": [
+      {
+        "note": "s1-20261202-enemies",
+        "terms": ["白杨"]
+      },
+      {
+        "note": "s1-20261202-enemy-pool",
+        "terms": [
+          "马特奥的近卫",
+          "影役",
+          "假想敌：丛生",
+          "注能魂灵法骸",
+          "粹影魂灵法骸"
+        ]
+      }
+    ]
+  },
+  {
+    "section": "rules",
+    "change": "changed",
+    "ids": ["stageDatasDict"],
+    "targets": [
+      {
+        "note": "s1-20261202-routes",
+        "terms": ["场地 09", "12", "50", "10"]
+      }
+    ]
+  },
+  {
+    "section": "levels",
+    "change": "changed",
+    "ids": [
+      "activities/act3autochess/level_act3autochess_h07_02.json",
+      "activities/act3autochess/level_act3autochess_h08_02.json"
+    ],
+    "targets": [
+      {
+        "note": "s1-20261202-routes",
+        "terms": ["铳", "下路"]
+      },
+      {
+        "note": "s1-20261202-gunner-music",
+        "terms": ["背景音乐"]
+      },
+      {
+        "entry": "leader:假想敌：铳",
+        "field": "targeting"
+      }
+    ]
+  },
+  {
+    "section": "levels",
+    "change": "changed",
+    "ids": [
+      "activities/act3autochess/level_act3autochess_h07_02_s.json",
+      "activities/act3autochess/level_act3autochess_h08_02_s.json"
+    ],
+    "targets": [
+      {
+        "note": "s1-20261202-routes",
+        "terms": ["铳", "下路"]
+      },
+      {
+        "note": "s1-20261202-gunner-music",
+        "terms": ["背景音乐"]
+      }
+    ]
+  },
+  {
+    "section": "levels",
+    "change": "changed",
+    "ids": [
+      "activities/act3autochess/level_act3autochess_h07_08.json",
+      "activities/act3autochess/level_act3autochess_h07_08_s.json",
+      "activities/act3autochess/level_act3autochess_h08_04.json",
+      "activities/act3autochess/level_act3autochess_h08_04_s.json"
+    ],
+    "targets": [
+      {
+        "note": "s1-20261202-mech-wave",
+        "terms": ["乌萨斯突击者队长", "搏命享受者", "24000"]
+      }
+    ]
+  },
+  {
+    "section": "levels",
+    "change": "changed",
+    "ids": [
+      "activities/act3autochess/level_act3autochess_h07_10.json",
+      "activities/act3autochess/level_act3autochess_h07_10_s.json",
+      "activities/act3autochess/level_act3autochess_h08_06.json",
+      "activities/act3autochess/level_act3autochess_h08_06_s.json"
+    ],
+    "targets": [
+      {
+        "note": "s1-20261202-routes",
+        "terms": ["鳍", "下路"]
+      }
+    ]
+  },
+  {
+    "section": "levels",
+    "change": "changed",
+    "ids": [
+      "activities/act3autochess/level_act3autochess_h07_11.json",
+      "activities/act3autochess/level_act3autochess_h07_11_s.json"
+    ],
+    "targets": [
+      {
+        "note": "s1-20261202-routes",
+        "terms": ["矩兽", "下路"]
+      }
+    ]
+  },
+  {
+    "section": "enemyStats",
+    "change": "added",
+    "ids": ["enemy_1111_ucommd_2"],
+    "targets": [
+      {
+        "note": "s1-20261202-mech-wave",
+        "terms": ["乌萨斯突击者队长", "搏命享受者", "24000"]
+      }
+    ]
+  },
+  {
+    "section": "enemyStats",
+    "change": "added",
+    "ids": ["enemy_1401_pogpro_2"],
+    "targets": [
+      {
+        "note": "s1-20261202-enemy-pool",
+        "terms": ["联合政府军犬pro"]
+      }
+    ]
+  },
+  {
+    "section": "enemyStats",
+    "change": "removed",
+    "ids": ["enemy_10163_mnctur_2"],
+    "targets": [
+      {
+        "note": "s1-20261202-enemy-pool",
+        "terms": ["神勇的帕拉杜利斯"]
+      }
+    ]
+  },
+  {
+    "section": "enemyStats",
+    "change": "removed",
+    "ids": ["enemy_10196_ubba_2"],
+    "targets": [
+      {
+        "note": "s1-20261202-mech-wave",
+        "terms": ["乌萨斯突击者队长", "搏命享受者", "24000"]
+      }
+    ]
+  },
+  {
+    "section": "enemyStats",
+    "change": "removed",
+    "ids": ["enemy_1405_boomer_2"],
+    "targets": [
+      {
+        "note": "s1-20261202-enemy-pool",
+        "terms": ["无畏掷弹兵"]
+      }
+    ]
+  },
+  {
+    "section": "enemyStats",
+    "change": "changed",
+    "ids": ["enemy_9024_acsgnt"],
+    "targets": [
+      {
+        "note": "s1-20261202-yera-summon",
+        "terms": ["不眠雪山", "33000", "1500", "每 1 层", "2%", "1%"]
+      }
+    ]
+  },
+  {
+    "section": "enemyStats",
+    "change": "changed",
+    "ids": ["enemy_9025_aclts"],
+    "targets": [
+      {
+        "note": "s1-20261202-leithanien-hp",
+        "terms": ["一个小节", "15%"]
+      }
+    ]
+  },
+  {
+    "section": "enemyStats",
+    "change": "changed",
+    "ids": ["enemy_9026_acltm"],
+    "targets": [
+      {
+        "note": "s1-20261202-leithanien-hp",
+        "terms": ["一个乐部", "15%"]
+      }
+    ]
+  },
+  {
+    "section": "activityConfig",
+    "change": "added",
+    "ids": [
+      "chessNormalIdLookupDict/chess_char_1_20_a",
+      "chessNormalIdLookupDict/chess_char_1_20_b"
+    ],
+    "targets": [
+      {
+        "entry": "operator:镜匠",
+        "field": "added"
+      }
+    ]
+  },
+  {
+    "section": "activityConfig",
+    "change": "changed",
+    "ids": [
+      "charChessDataDict/chess_char_5_diy1_a",
+      "charChessDataDict/chess_char_5_diy1_b",
+      "charChessDataDict/chess_char_5_diy2_a",
+      "charChessDataDict/chess_char_5_diy2_b",
+      "charChessDataDict/chess_char_5_diy3_a",
+      "charChessDataDict/chess_char_5_diy3_b",
+      "charChessDataDict/chess_char_5_diy4_a",
+      "charChessDataDict/chess_char_5_diy4_b",
+      "charChessDataDict/chess_char_5_diy5_a",
+      "charChessDataDict/chess_char_5_diy5_b",
+      "charChessDataDict/chess_char_5_diy6_a",
+      "charChessDataDict/chess_char_5_diy6_b",
+      "charChessDataDict/chess_char_6_diy1_a",
+      "charChessDataDict/chess_char_6_diy1_b",
+      "charChessDataDict/chess_char_6_diy2_a",
+      "charChessDataDict/chess_char_6_diy2_b",
+      "charChessDataDict/chess_char_6_diy3_a",
+      "charChessDataDict/chess_char_6_diy3_b",
+      "charChessDataDict/chess_char_6_diy4_a",
+      "charChessDataDict/chess_char_6_diy4_b",
+      "charChessDataDict/chess_char_6_diy5_a",
+      "charChessDataDict/chess_char_6_diy5_b",
+      "charChessDataDict/chess_char_6_diy6_a",
+      "charChessDataDict/chess_char_6_diy6_b"
+    ],
+    "reason": "自选干员各槽位的棋子内部 identifier 统一顺延两位，招募、合成、所属盟约、属性与特质均相同。"
+  },
+  {
+    "section": "activityConfig",
+    "change": "changed",
+    "ids": ["seasonShop/startTime"],
+    "reason": "赛季商店的起点随本次修订更新。逐字段核对商品、价格和其余商店配置相同。"
+  },
+  {
+    "section": "activityCommon",
+    "change": "added",
+    "ids": ["shopStateTokenDict/token_10072_roland_rabbtr"],
+    "reason": "罗兰召唤物在调度中心的通用显示登记。罗兰是五星，既不在本次固定、自选或替补池，也没有策略或关卡引用该召唤物。"
+  },
+  {
+    "section": "activityCommon",
+    "change": "added",
+    "ids": ["shopStateTokenDict/token_10073_morphs_ghost"],
+    "targets": [
+      {
+        "entry": "additional-operator:莫菲丝",
+        "field": "added"
+      }
+    ]
+  },
+  {
+    "section": "battleTemplates",
+    "change": "added",
+    "ids": [
+      "caledo_s_2[damage]",
+      "caledo_s_2[damage_convert]",
+      "caledo_s_2[self_ep]"
+    ],
+    "targets": [
+      {
+        "entry": "operator:镜匠",
+        "field": "added"
+      }
+    ]
+  },
+  {
+    "section": "battleTemplates",
+    "change": "removed",
+    "ids": [
+      "ju_s_2",
+      "ju_s_2[damage]",
+      "ju_s_2[damage_dalay]",
+      "ju_s_2[damage_trigger]"
+    ],
+    "targets": [
+      {
+        "entry": "operator:矩",
+        "field": "removed"
+      }
+    ]
+  },
+  {
+    "section": "battleTemplates",
+    "change": "removed",
+    "ids": ["nothin_s_2[a]"],
+    "targets": [
+      {
+        "entry": "operator:乌有",
+        "field": "removed"
+      }
+    ]
+  },
+  {
+    "section": "battleTemplates",
+    "change": "changed",
+    "ids": [
+      "act1autochess_band19_buff",
+      "act1autochess_bond_eff_stead[ex]",
+      "act1autochess_gar_eff_chaos",
+      "act2autochess_bond_eff_siracusa[ex][buff]",
+      "act3autochess_band19_buff",
+      "act3autochess_equip_acarm140_global_buff",
+      "act3autochess_gar_effect_firstdamgecold[flag]",
+      "aurora_s_2[freezeattack]",
+      "c2e_cold",
+      "c2e_freeze[double_cold]",
+      "c2e_freeze[holder]",
+      "cammou_s_2",
+      "kjera_s_2",
+      "lumen_s_3[ammo]",
+      "palsy[stack]",
+      "zumama_s_3"
+    ],
+    "reason": "效果添加节点显式保存 _failIfNotAdded=false，没有新增失败条件。"
+  },
+  {
+    "section": "battleTemplates",
+    "change": "changed",
+    "ids": [
+      "act1autochess_bond_eff_egir",
+      "act1autochess_bond_eff_egir[eat_mark]",
+      "act1autochess_bond_eff_kjerag[storm]",
+      "act1autochess_bond_eff_raid",
+      "act1autochess_bond_eff_raid[attack]",
+      "act1autochess_bond_eff_raid[trig]",
+      "act2autochess_bond_eff_kazimierz[ex][damage]",
+      "act2autochess_bond_eff_sargon[share][buff]",
+      "act3autochess_bond_eff_egir",
+      "act3autochess_bond_eff_egir[eat_mark]",
+      "act3autochess_bond_eff_iberia[char][p_source]",
+      "act3autochess_bond_eff_iberia[enemy]",
+      "act3autochess_bond_eff_iberia[enemy][splash]",
+      "act3autochess_bond_eff_siracusa_power[enemy]",
+      "act3autochess_bond_eff_victoria_power[share_equip]",
+      "act3autochess_equip_acarm145_buff[enemy]",
+      "act3autochess_equip_acarm148_global_buff",
+      "act3autochess_equip_acarm151_global_buff[splash]",
+      "act3autochess_gar_effect_addsp_inrange",
+      "act3autochess_gar_effect_attrbybond_inrange",
+      "act3autochess_gar_effect_bondstackmax",
+      "act3autochess_gar_effect_triggergar_inrange",
+      "brigid_s2[cut]",
+      "cetsyr_s_3[cal_hp_ratio]",
+      "cetsyr_s_3[collect_hp_ratio]",
+      "judge_s_2[aoe]",
+      "mantra_s_3[ally]",
+      "mantra_s_3[self]",
+      "shu_s_3",
+      "slow_down"
+    ],
+    "reason": "目标筛选器显式保存 excludedBuffKeys=null，没有增加任何排除的效果名称。"
+  },
+  {
+    "section": "battleTemplates",
+    "change": "changed",
+    "ids": [
+      "act1autochess_gar_event_enemy_abflag_inrange",
+      "act2autochess_gar_event_allyenemy_sleepstun_inrange",
+      "jesca2_s_3[bomb]",
+      "shu_s_3[enemy][mark]"
+    ],
+    "reason": "异常状态检查显式保存 _strictCombo=false，所检查的异常和组合相同。"
+  },
+  {
+    "section": "battleTemplates",
+    "change": "changed",
+    "ids": ["act3autochess_bond_eff_doc[aura]"],
+    "reason": "效果添加节点显式保存 _failIfNotAdded=false，没有新增失败条件。数值读取节点显式保存 _useRawValue=false，数值、系数和输入参数相同。"
+  },
+  {
+    "section": "battleTemplates",
+    "change": "changed",
+    "ids": [
+      "act3autochess_bond_eff_iberia[enemy][dot]",
+      "entlec_a[update_attributes]",
+      "hbound_s_2[weight_detector]",
+      "judge_t_1",
+      "judge_t_1[effect]",
+      "lemuen_s3_end",
+      "varkis_s2[shield]"
+    ],
+    "reason": "数值读取节点显式保存 _useRawValue=false，数值、系数和输入参数相同。"
+  },
+  {
+    "section": "battleTemplates",
+    "change": "changed",
+    "ids": ["act3autochess_bond_eff_siracusa_power"],
+    "reason": "读取战斗时间的节点显式记录 FIXED_PLAY_TIME；触发间隔、计时参数和时间比较条件相同。旧表没有此字段，未见可确认的时间或频率数值调整。"
+  },
+  {
+    "section": "battleTemplates",
+    "change": "changed",
+    "ids": ["act3autochess_gar_effect_block_eprecoverspeed"],
+    "targets": [
+      {
+        "note": "s1-20261202-clementia-erosion",
+        "terms": ["侵蚀损伤冷却", "阻挡检查"]
+      }
+    ]
+  },
+  {
+    "section": "battleTemplates",
+    "change": "changed",
+    "ids": ["clemnt_s2[projectile_hit]"],
+    "targets": [
+      {
+        "note": "s1-20261202-clementia-skill",
+        "terms": ["风暴潮", "巨型首领", "免疫传送"]
+      }
+    ]
+  },
+  {
+    "section": "battleTemplates",
+    "change": "changed",
+    "ids": [
+      "svash2_s_3[bird_on_self]",
+      "svash2_s_3[bird_on_target]",
+      "svash2_s_3[summon_bird]"
+    ],
+    "targets": [
+      {
+        "note": "s1-20261202-silverash-skill",
+        "terms": ["变革已至", "索敌"]
+      }
+    ]
+  },
+  {
+    "section": "battleTemplates",
+    "change": "changed",
+    "ids": ["svash2_s_3[deck_build]"],
+    "targets": [
+      {
+        "note": "s1-20261202-silverash-skill",
+        "terms": ["变革已至", "交换基础部署费用"]
+      }
+    ]
+  }
+]

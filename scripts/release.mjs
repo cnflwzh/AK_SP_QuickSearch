@@ -52,11 +52,70 @@ export function validateRun(sha, run, jobs) {
   }
 }
 
+/** An ordinary site promotion must leave formal season updates to season:release. */
+function requireSeasonReview(base, head, seasonUpdate) {
+  const changed = read('git', [
+    'diff',
+    '--name-only',
+    '--no-renames',
+    base,
+    head,
+    '--',
+    'data/updates',
+    'data/coverage',
+  ]);
+  const touchedIds = new Set();
+  for (const path of changed.split('\n')) {
+    const coverage =
+      /^data\/coverage\/([a-z0-9_-]+)-(?:source|notice)\.json$/.exec(path);
+    const update = /^data\/updates\/([a-z0-9_-]+)\.json$/.exec(path);
+    const id = coverage?.[1] ?? update?.[1];
+    if (id) touchedIds.add(id);
+  }
+  const records = new Set();
+  for (const id of touchedIds) {
+    const path = 'data/updates/' + id + '.json';
+    for (const rev of [head, base]) {
+      if (!read('git', ['ls-tree', '--name-only', rev, '--', path])) continue;
+      const record = JSON.parse(read('git', ['show', rev + ':' + path]));
+      if (record.publication) records.add(id);
+    }
+  }
+  if ([...records].some((id) => id !== seasonUpdate)) {
+    throw new Error(
+      '正式赛季变更需要通过 season:release 和逐项核对：' +
+        [...records].join('、'),
+    );
+  }
+  if (!seasonUpdate) {
+    const revision = read('git', [
+      'diff',
+      '--unified=0',
+      base,
+      head,
+      '--',
+      'data/season.ts',
+      'data/seasons/*/meta.ts',
+    ]);
+    if (
+      /^[+-][^+-].*\b(?:CURRENT_SEASON|ruleVersion|ruleSource)\b/m.test(
+        revision,
+      )
+    )
+      throw new Error(
+        '正式赛季或规则来源已变化，请登记更新并使用 season:release 逐项核对。',
+      );
+  }
+}
+
 /**
  * 核验 develop 上的完整提交号、CI 与签名。checkOnly 为真时在推送前返回。
  * 提供 expectedMain 时，使用该完整基线限制原子推送。成功无返回值，任一外部检查失败则抛错。
  */
-export function promoteCommit(sha, {checkOnly = false, expectedMain} = {}) {
+export function promoteCommit(
+  sha,
+  {checkOnly = false, expectedMain, seasonUpdate} = {},
+) {
   if (
     !/^[0-9a-f]{40}$/.test(sha ?? '') ||
     (expectedMain !== undefined && !/^[0-9a-f]{40}$/.test(expectedMain))
@@ -84,6 +143,7 @@ export function promoteCommit(sha, {checkOnly = false, expectedMain} = {}) {
     throw new Error(
       `main 已从验收基线 ${expectedMain} 变为 ${main}，请重新核对完整发布范围。`,
     );
+  requireSeasonReview(main, sha, seasonUpdate);
 
   const [run] = JSON.parse(
     read('gh', [

@@ -342,6 +342,22 @@ export interface LeaderProfile {
 /** 伤害与损伤类型，速查卡片按类型上色 */
 export type LeaderDamage = '物理' | '法术' | '真实' | '侵蚀' | '凋亡' | '神经';
 
+/** 上游模式 ID 跨修订匹配；每个数组按联合档位、个人档位顺序存放，null 表示此档没有该战斗。 */
+export interface LeaderHealthTable {
+  readonly modes: Readonly<
+    Record<'multi' | 'single', readonly {id: string; label: string}[]>
+  >;
+  readonly leaders: Readonly<
+    Record<
+      string,
+      {
+        readonly normal: readonly (number | null)[];
+        readonly hidden?: readonly (number | null)[];
+      }
+    >
+  >;
+}
+
 export interface Leader {
   readonly name: string;
   /** 敌人 ID，也是 public/assets/img/leaders/ 下的图片文件名 */
@@ -755,6 +771,8 @@ export interface SeasonDefinition {
   readonly coreBuilds: Readonly<Record<string, CoreBuild>>;
   readonly mixedBuilds: readonly MixedBuild[];
   readonly leaders: readonly Leader[];
+  /** 已核实的逐模式领袖生命；旧快照可能只有 Leader 上的联合模拟四档。 */
+  readonly leaderHealth?: LeaderHealthTable;
   readonly leaderBattlefields: readonly LeaderBattlefield[];
   readonly leaderMovements: Readonly<Record<string, MovementBranches>>;
   readonly leaderMap: LeaderMapConfig;

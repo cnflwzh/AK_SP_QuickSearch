@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue';
-import {wan} from '../lib/ui/dom.ts';
+import type {LeaderHealthDelta} from '../lib/season/leaderHealth.ts';
+import Segmented from '../quickref/components/Segmented.vue';
 import SectionHeading from '../quickref/components/SectionHeading.vue';
 import type {DiffCategory} from './comparison.ts';
 import type {
@@ -13,6 +14,8 @@ const props = defineProps<{
   leaders: readonly LeaderHpDeltaBar[];
   bounties: readonly BountyDiffChip[];
   ruleChanges: readonly GlobalRuleChangeTag[];
+  fromLabel: string;
+  toLabel: string;
 }>();
 
 const emit = defineEmits<{
@@ -29,8 +32,121 @@ const visibleBounties = computed(() =>
     : props.bounties.slice(0, BOUNTY_PREVIEW),
 );
 
-const maxLeaderPct = computed(() =>
-  Math.max(15, ...props.leaders.map((l) => Math.abs(l.deltaPercent ?? 0))),
+const modeOptions = [
+  {id: 'multi', label: '联合模拟'},
+  {id: 'single', label: '个人模拟'},
+] as const;
+const formOptions = [
+  {id: 'normal', label: '普通形态'},
+  {id: 'hidden', label: '隐秘核心'},
+] as const;
+const selectedMode = ref<LeaderHealthDelta['group']>('multi');
+const selectedForm = ref<LeaderHealthDelta['form']>('normal');
+const allRows = computed(() => props.leaders.flatMap((ld) => ld.health));
+const modes = computed(() =>
+  modeOptions.filter((m) => allRows.value.some((r) => r.group === m.id)),
+);
+const mode = computed(
+  () => modes.value.find((m) => m.id === selectedMode.value) ?? modes.value[0],
+);
+const forms = computed(() =>
+  formOptions.filter((f) =>
+    allRows.value.some((r) => r.group === mode.value?.id && r.form === f.id),
+  ),
+);
+const form = computed(
+  () => forms.value.find((f) => f.id === selectedForm.value) ?? forms.value[0],
+);
+const integer = new Intl.NumberFormat('zh-CN');
+const percent = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 2});
+
+function displayHp(value: number | null) {
+  return value === null ? '—' : integer.format(value);
+}
+
+function describeHp(row: LeaderHealthDelta) {
+  const delta =
+    row.before !== null && row.after !== null ? row.after - row.before : null;
+  const rate =
+    delta !== null && row.before !== null && row.before > 0
+      ? (100 * delta) / row.before
+      : null;
+  const direction: 'unknown' | 'up' | 'down' | 'flat' =
+    delta === null ? 'unknown' : delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
+  const sign = direction === 'up' ? '+' : '−';
+  const percentage =
+    rate === null || delta === 0
+      ? ''
+      : Math.abs(rate) < 0.01
+        ? '<0.01%'
+        : `${sign}${percent.format(Math.abs(rate))}%`;
+  return {
+    ...row,
+    direction,
+    rate,
+    percentage,
+    difference:
+      delta === null
+        ? '无可比数据'
+        : delta === 0
+          ? '持平'
+          : sign + integer.format(Math.abs(delta)),
+  } as const;
+}
+
+// 个人模拟有许多相邻规程等级。默认给出连续区间的方向，逐档精确数值可展开。
+function directionRanges(rows: ReturnType<typeof describeHp>[]): string {
+  const labels = {
+    up: '↑ 上调',
+    down: '↓ 下调',
+    flat: '持平',
+    unknown: '无可比数据',
+  };
+  const ranges: string[] = [];
+  for (let start = 0; start < rows.length;) {
+    const first = rows[start]!;
+    let end = start;
+    while (
+      end + 1 < rows.length &&
+      rows[end + 1]!.direction === first.direction
+    ) {
+      const left = /^(.*?)(\d+)(\D*)$/.exec(rows[end]!.modeLabel);
+      const right = /^(.*?)(\d+)(\D*)$/.exec(rows[end + 1]!.modeLabel);
+      if (
+        !left ||
+        !right ||
+        left[1] !== right[1] ||
+        left[3] !== right[3] ||
+        Number(right[2]) !== Number(left[2]) + 1
+      )
+        break;
+      end++;
+    }
+    const last = rows[end]!;
+    const label =
+      start === end ? first.modeLabel : `${first.modeLabel}至${last.modeLabel}`;
+    ranges.push(`${label} ${labels[first.direction]}`);
+    start = end + 1;
+  }
+  return ranges.join(' · ');
+}
+
+const cards = computed(() =>
+  props.leaders.flatMap((leader) => {
+    const rows = leader.health
+      .filter((r) => r.group === mode.value?.id && r.form === form.value?.id)
+      .map(describeHp);
+    if (!rows.length && leader.health.length) return [];
+    return [{leader, rows, ranges: directionRanges(rows)}];
+  }),
+);
+const maxRate = computed(() =>
+  Math.max(
+    1,
+    ...cards.value.flatMap(({rows}) =>
+      rows.map((row) => Math.abs(row.rate ?? 0)),
+    ),
+  ),
 );
 
 const totalCount = computed(
@@ -59,74 +175,103 @@ const totalCount = computed(
       </template>
     </SectionHeading>
 
-    <!-- Boss 领袖血量双向柱图 -->
-    <div v-if="leaders.length" class="er-boss-list">
-      <button
-        v-for="ld in leaders"
-        :key="ld.key"
-        type="button"
-        class="er-boss-row"
-        @click="emit('inspectEntity', 'rules', ld.name, ld.key)">
-        <div class="er-boss-head">
+    <div v-if="leaders.length" class="er-hp">
+      <div v-if="modes.length || forms.length" class="er-hp-filters">
+        <Segmented
+          v-if="modes.length > 1"
+          :labels="modes.map((m) => m.label)"
+          :active="modes.findIndex((m) => m.id === mode?.id)"
+          attr="boss-simulation"
+          aria-label="领袖生命模拟模式"
+          @change="(i) => (selectedMode = modes[i]?.id ?? selectedMode)" />
+        <span v-else>{{ mode?.label }}</span>
+        <Segmented
+          v-if="forms.length > 1"
+          :labels="forms.map((f) => f.label)"
+          :active="forms.findIndex((f) => f.id === form?.id)"
+          attr="boss-form"
+          aria-label="领袖形态"
+          @change="(i) => (selectedForm = forms[i]?.id ?? selectedForm)" />
+        <span v-else>{{ form?.label }}</span>
+      </div>
+
+      <article
+        v-for="{leader, rows, ranges} in cards"
+        :key="`${leader.key}/${mode?.id}/${form?.id}`"
+        class="er-boss-row">
+        <header class="er-boss-head">
           <img
             class="er-boss-av"
-            :src="ld.iconSrc"
+            :src="leader.iconSrc"
             alt=""
             width="34"
             height="34"
             loading="lazy"
             decoding="async" />
-          <div class="er-boss-meta">
-            <div class="er-boss-title">
-              <b>{{ ld.name }}</b>
-              <span v-if="ld.addedHiddenCore" class="er-hc-pill">
-                ★ 新增隐秘核心
-              </span>
-              <span
-                v-if="ld.status === 'removed'"
-                class="er-mini-tag is-removed">
-                −移出轮换
-              </span>
-              <span v-if="ld.status === 'added'" class="er-mini-tag is-added">
-                +新入池
-              </span>
-            </div>
-            <small>{{ ld.note }}</small>
-          </div>
-          <span
-            v-if="ld.deltaPercent !== null && ld.deltaPercent !== 0"
-            :class="['ig-delta-chip', ld.deltaPercent < 0 ? 'up' : 'down']">
-            {{ ld.deltaPercent > 0 ? '+' : '' }}{{ ld.deltaPercent }}% 血量
-          </span>
-        </div>
-
-        <div v-if="ld.status === 'modified'" class="er-diverge-wrap">
-          <span class="er-div-num">
-            标准 {{ wan(ld.beforeStandardHp ?? 0) }} →
-            {{ wan(ld.afterStandardHp ?? 0) }}
-          </span>
-          <div class="er-diverge-track" aria-hidden="true">
-            <i class="er-diverge-mid"></i>
+          <div class="er-boss-title">
+            <b>{{ leader.name }}</b>
+            <span v-if="leader.addedHiddenCore" class="er-hc-pill">
+              新增隐秘核心
+            </span>
             <span
-              v-if="ld.deltaPercent !== null && ld.deltaPercent !== 0"
-              :class="[
-                'er-diverge-bar',
-                ld.deltaPercent < 0 ? 'is-down' : 'is-up',
-              ]"
-              :style="{
-                left:
-                  ld.deltaPercent < 0
-                    ? `${50 - (Math.abs(ld.deltaPercent) / maxLeaderPct) * 46}%`
-                    : '50%',
-                width: `${(Math.abs(ld.deltaPercent) / maxLeaderPct) * 46}%`,
-              }"></span>
+              v-if="leader.status === 'removed'"
+              class="er-mini-tag is-removed">
+              移出轮换
+            </span>
+            <span v-if="leader.status === 'added'" class="er-mini-tag is-added">
+              新入池
+            </span>
           </div>
-          <span class="er-div-num">
-            终极 {{ wan(ld.beforeUltimateHp ?? 0) }} →
-            {{ wan(ld.afterUltimateHp ?? 0) }}
-          </span>
-        </div>
-      </button>
+          <button
+            type="button"
+            class="er-boss-link"
+            :aria-label="`查看${leader.name}完整差异`"
+            @click="emit('inspectEntity', 'rules', leader.name, leader.key)">
+            详情 ▸
+          </button>
+        </header>
+        <p v-if="leader.note" class="er-boss-note">{{ leader.note }}</p>
+        <details
+          v-if="rows.length"
+          class="er-hp-details"
+          :open="rows.length <= 6">
+          <summary
+            :aria-label="`${leader.name} · ${mode?.label} · ${form?.label}逐档生命，${ranges}`">
+            {{ ranges }}
+          </summary>
+          <table class="er-hp-table">
+            <caption class="sr-only">
+              {{ leader.name }} · {{ mode?.label }} · {{ form?.label }}生命值
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">难度</th>
+                <th scope="col">{{ fromLabel }}</th>
+                <th scope="col">{{ toLabel }}</th>
+                <th scope="col">生命差值</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in rows" :key="row.modeId">
+                <th scope="row">{{ row.modeLabel }}</th>
+                <td>{{ displayHp(row.before) }}</td>
+                <td>{{ displayHp(row.after) }}</td>
+                <td :class="['er-hp-change', `is-${row.direction}`]">
+                  <strong>{{ row.difference }}</strong>
+                  <small v-if="row.percentage">{{ row.percentage }}</small>
+                  <span v-if="row.rate" class="er-track" aria-hidden="true">
+                    <i
+                      :style="{
+                        width: `${(Math.abs(row.rate) / maxRate) * 50}%`,
+                      }"></i>
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </details>
+        <p v-else class="er-no-values">此版本组合没有可核对的逐档生命数据。</p>
+      </article>
     </div>
 
     <!-- 悬赏敌人变动 -->
@@ -197,75 +342,69 @@ const totalCount = computed(
 </template>
 
 <style scoped>
-.er-boss-list {
+.er-hp {
+  container: boss-health / inline-size;
   display: grid;
   gap: 8px;
-}
-.er-boss-row {
-  display: grid;
-  gap: 7px;
-  padding: 9px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--surface2);
-  cursor: pointer;
-  text-align: left;
   min-width: 0;
 }
-.er-boss-row:hover {
-  border-color: var(--accent);
-}
-.er-boss-head {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-.er-boss-av {
-  width: 36px;
-  height: 36px;
-  border-radius: 6px;
-  flex: none;
-  background: #160d0d;
-  border: 1px solid color-mix(in srgb, var(--red) 50%, transparent);
-  object-fit: cover;
-}
-.er-boss-meta {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-}
-.er-boss-title {
+.er-hp-filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  font-size: 13.5px;
+  gap: 4px 10px;
 }
-.er-boss-meta small {
-  font-size: 11.5px;
+.er-hp-filters > span {
   color: var(--ink2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 12px;
 }
-.er-hc-pill {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: rgba(154, 92, 200, 0.16);
-  border: 1px solid rgba(154, 92, 200, 0.45);
-  color: #9a5cc8;
+.er-hp-filters :deep(.seg button),
+.er-boss-link {
+  min-height: 34px;
 }
-.er-mini-tag {
-  font-family: var(--fn);
-  font-size: 11px;
-  font-weight: 700;
+.er-boss-row {
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface2);
+}
+.er-boss-head,
+.er-boss-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.er-boss-av {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  object-fit: cover;
+}
+.er-boss-title {
+  flex-wrap: wrap;
+  min-width: 0;
+  font-size: 14px;
+}
+.er-boss-link {
+  margin-left: auto;
+  flex: none;
   padding: 0 5px;
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  cursor: pointer;
+}
+.er-mini-tag,
+.er-hc-pill {
+  padding: 1px 5px;
+  font-size: 11px;
+  font-weight: 600;
   border-radius: 4px;
 }
+.er-hc-pill,
 .er-mini-tag.is-added {
   background: var(--df-add-bg-strong);
   color: var(--df-add-ink);
@@ -274,60 +413,112 @@ const totalCount = computed(
   background: var(--df-del-bg-strong);
   color: var(--df-del-ink);
 }
-
-.er-diverge-wrap {
-  display: grid;
-  grid-template-columns: auto minmax(80px, 1fr) auto;
-  align-items: center;
-  gap: 8px;
+.er-hp-details > summary {
+  padding-block: 7px;
+  min-height: 34px;
+  font-size: 12px;
+  color: var(--ink2);
+  cursor: pointer;
 }
-.er-div-num {
-  font-family: var(--fn);
-  font-size: 11.5px;
-  color: var(--ink3);
-  white-space: nowrap;
+.er-hp-details[open] > summary {
+  border-bottom: 1px solid var(--line);
 }
-.er-diverge-track {
+.er-hp-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.er-hp-table :is(th, td) {
+  padding: 5px 3px;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.er-hp-table th:first-child {
+  text-align: left;
+  width: 20%;
+}
+.er-hp-table thead th {
+  font-weight: 500;
+  color: var(--ink2);
+}
+.er-hp-table th:last-child {
+  width: 27%;
+}
+.er-hp-table tbody tr + tr {
+  border-top: 1px solid var(--line);
+}
+.er-hp-change {
   position: relative;
-  height: 10px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  overflow: hidden;
 }
-.er-diverge-mid {
+.er-hp-change :is(strong, small) {
+  display: block;
+}
+.er-hp-change small {
+  font-size: 0.9em;
+}
+.er-hp-change.is-up {
+  color: var(--df-del-ink);
+}
+.er-hp-change.is-down {
+  color: var(--df-add-ink);
+}
+.er-hp-change:is(.is-flat, .is-unknown) {
+  color: var(--ink3);
+}
+.er-track {
+  position: relative;
+  display: block;
+  height: 3px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.er-track::before {
   position: absolute;
   left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 1.5px;
+  width: 1px;
+  height: 100%;
   background: var(--ink3);
-  z-index: 1;
+  content: '';
 }
-.er-diverge-bar {
+.er-track i {
   position: absolute;
-  top: 1px;
-  bottom: 1px;
-  border-radius: 999px;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 2px;
+  background: currentColor;
 }
-.er-diverge-bar.is-down {
-  background: var(--green);
+.is-up .er-track i {
+  left: 50%;
 }
-.er-diverge-bar.is-up {
-  background: var(--red);
+.is-down .er-track i {
+  right: 50%;
 }
-
-@container diff-view (max-width: 480px) {
-  .er-diverge-wrap {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 5px 8px;
+.er-boss-note,
+.er-no-values {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: var(--ink3);
+}
+@container boss-health (max-width: 370px) {
+  .er-boss-row {
+    padding: 5px;
   }
-  .er-diverge-track {
-    grid-column: 1 / -1;
-    order: 3;
+  .er-hp-table :is(th, td) {
+    padding-inline: 2px;
   }
-  .er-div-num:last-child {
-    text-align: right;
+  .er-hp-table {
+    font-size: 11.5px;
+  }
+}
+@media (max-height: 600px) {
+  .er-boss-row {
+    padding-block: 4px;
+  }
+  .er-hp-table :is(th, td) {
+    padding-block: 3px;
   }
 }
 

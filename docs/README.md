@@ -151,6 +151,8 @@ PRTS 阅读文档的 CSSOM 和 HTML 序列化需要真实浏览器。启动 `npm
 
 ## 从开发预览发布到正式站
 
+涉及正式赛季修订或其差异核对清单时，执行[国服赛季更新工作流](season-update.md)中的 `season:release`，对照官网原文、实装数据和差异页逐项验收。普通站点功能使用以下发布命令。
+
 日常在 `develop` 上创建签名提交（`git commit -S`）并推送。用手机验收[开发预览](https://develop-ak-sp-quicksearch.cnflwzh.workers.dev)后，记下该版本的完整 SHA。页脚版本号的 `title` 包含完整 SHA，也可以在 GitHub 的对应提交页复制。之后即使 `develop` 有新提交，也能只发布验收过的版本。
 
 仓库所有者在本地登录 GitHub CLI 后，执行以下命令。将 `<SHA>` 替换为验收版本的 40 位提交号。
