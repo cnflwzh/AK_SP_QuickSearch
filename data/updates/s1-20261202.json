@@ -40,7 +40,7 @@
   "maintenanceStart": "2026-12-02T06:00:00+08:00",
   "additions": ["镜匠", "截云", "诗怀雅"],
   "departures": ["矩", "乌有"],
-  "buildsUnderReview": ["乌萨斯", "莱塔尼亚"],
+  "buildsUnderReview": [],
   "publication": {
     "ruleVersion": "act3autochess.V3_1_1 / CN 2.8.01",
     "sourceSha": "9a71210244df6a1db918b9637a43418c4727a5fd",

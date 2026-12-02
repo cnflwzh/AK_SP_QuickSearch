@@ -516,13 +516,17 @@ test('box insights classify operator status, rank builds by fit, and recommend b
 });
 
 test('two remaining borrows can complete the 谢拉格 lineup instead of splitting its slots with 炎', () => {
-  const sources = ['谢拉格', '炎'].map((key) => ({
+  // 固定两套各缺两人、三人的核心阵容，使助战分配用例独立于赛季预设轮换。
+  const sources = Object.entries({
+    谢拉格: ['锏', '圣聆初雪'],
+    炎: ['烛煌', '仇白', '老鲤'],
+  }).map(([key, names]) => ({
     key,
     name: key,
     builtin: true,
-    ops: builtinPlan(key).ops,
+    ops: names.map((name) => ({...newSlot(name), core: true})),
   }));
-  const missing = new Set(['锏', '圣聆初雪', '烛煌', '仇白', '老鲤']);
+  const missing = new Set(sources.flatMap(({ops}) => ops.map((slot) => slot.name)));
   const box = Object.fromEntries(
     BORROWABLE_SIX_STARS.filter((op) => !missing.has(op.name)).map((op) => [
       op.avatar,

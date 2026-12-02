@@ -129,7 +129,7 @@ export function drawBuild(name: string) {
           </div>
         </div>
         <div>
-          <p class="lab">成型 8 人阵容（悬停/长按头像看特质）</p>
+          <p class="lab">成型阵容 · ${build.lineup.length} 人（悬停/长按头像看特质）</p>
           <div class="fin">${lineup}</div>
           <p class="lab" style="margin-top:16px">前中后期三步公式化运营</p>
           <ol class="steps">

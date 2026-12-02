@@ -10,7 +10,8 @@ export const S1_META: SeasonMeta = {
   ruleSource:
     'https://github.com/Kengxxiao/ArknightsGameData/blob/9a71210244df6a1db918b9637a43418c4727a5fd/zh_CN/gamedata/excel/activity_table.json',
   defaultCovenant: '乌萨斯',
-  defaultBuild: '炎',
+  guideStarterBuilds: ['伊比利亚', '叙拉古'],
+  defaultBuild: '伊比利亚 · 精简池入门',
   baseDeploymentLimit: 8,
   defaultEliteCopies: 3,
   tierBasePrices: [0, 2, 3, 3, 3, 4, 4],

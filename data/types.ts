@@ -619,6 +619,8 @@ export interface SeasonMeta {
   readonly skland?: {readonly season: string; readonly version: string};
   readonly ruleSource: string;
   readonly defaultCovenant: string;
+  /** 图解教程中优先展示的核心流派，按新手推荐顺序排列。 */
+  readonly guideStarterBuilds?: readonly string[];
   readonly defaultBuild: string;
   readonly baseDeploymentLimit: number;
   readonly defaultEliteCopies: number;
