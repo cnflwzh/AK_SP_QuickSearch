@@ -93,6 +93,42 @@ test('正式复核涵盖主公告与更正，公告改写、缺少图片审阅�
 });
 
 const url = 'https://ak.hypergryph.com/news/9001';
+
+test('勘误仅继承同一篇已审正文中有历史展示记录的条文，新出处与重新核读的原文仍要对账', async () => {
+  const correction = 'https://ak.hypergryph.com/news/9002';
+  const line = '调整军犬强度';
+  const main = articlePage(
+    '9001',
+    '卫戍协议调整',
+    '<p>' + line + '</p><p>调整回合</p>',
+  );
+  const extra = articlePage('9002', '卫戍协议更正', '<p>' + line + '</p>');
+  const initial = {url, digest: extractCoverageNotice(main).digest};
+  const followup = {
+    url: correction,
+    digest: extractCoverageNotice(extra).digest,
+  };
+  const input = {announcementUrl: url, noticeReviews: [initial]};
+  const options = {
+    fetchImpl: async (link) => ({
+      ok: true,
+      text: async () => (link === url ? main : extra),
+    }),
+    inherited: {reviews: [initial], lines: new Set([line])},
+  };
+  assert.deepEqual(await fetchCoverageNotices(input, options), ['调整回合']);
+  input.noticeReviews.push(followup);
+  assert.deepEqual(await fetchCoverageNotices(input, options), [
+    '调整回合',
+    line,
+  ]);
+  input.noticeReviews = [{...initial, include: ['调整回合']}];
+  assert.deepEqual(await fetchCoverageNotices(input, options), [
+    line,
+    '调整回合',
+  ]);
+});
+
 const start = '2028-03-10T07:30:00+08:00';
 const notice = {cid: '9001', title: '03月10日维护公告', displayTime: 100};
 const update = {announcementUrl: url, maintenanceStart: start};

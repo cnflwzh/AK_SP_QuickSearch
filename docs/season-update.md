@@ -43,6 +43,8 @@ npm run season:watch -- --status
 | `buildsUnderReview`、`publication` | 待重新校订的内置流派名；公告期写空数组和 `null`。正式候选填入 `publication.ruleVersion` 和 `publication.sourceSha`。公告名单有出入时附上 `publication.rosterCorrection` 的实际进出名单和证据。 |
 | `publication.coverageSourceDigest`、`publication.coverageIndexDigest` | 前者取自 `season:source` 报告，绑定基线与候选的上游 SHA、快照指纹和分区差异；后者按首次完整逐项核对输出的值登记，供 CI 在离线检查时复核覆盖清单。重新取数或修改清单后，以重新核对的结果为准。 |
 | `maintenanceChecks` | 本次公告的专项复核项，例如特质文字、图解标签或旧档兼容。执行器处理事件时读取此清单。 |
+| `battleTemplateKeys` | 自选干员或召唤物涉及公共模板时，先以活动表和技能、天赋核实关联，再逐个填写确切模板键。取数器按同一组键读取新旧版本。使用历史报告时可用 `--baseline-battle-dir` 指向已核实的旧模板表。 |
+| `previousNoticeUpdate` | 同一主公告的后续勘误填上一正式修订的更新 ID，并保留逐篇 `noticeReviews`。覆盖检查重新读取官网，已由相同正文和审阅记录覆盖的条文可在原差异页查阅。新公告、已更正的公告及本次补实的条文要在本次清单中关联。 |
 
 ## 维护中取数和准备
 

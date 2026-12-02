@@ -60,6 +60,12 @@ function validateReviewIndex(update, {lines, sourceIds}) {
   const digest = fingerprint({
     lines: [...lines].sort(),
     sourceIds: [...sourceIds].sort(),
+    ...(update.previousNoticeUpdate === undefined
+      ? {}
+      : {
+          previousNoticeUpdate: update.previousNoticeUpdate,
+          noticeReviews: update.noticeReviews,
+        }),
   });
   if (update.publication.coverageIndexDigest !== digest)
     throw new Error(
@@ -67,6 +73,43 @@ function validateReviewIndex(update, {lines, sourceIds}) {
         ' 的清单与已核对条目不符。通过在线逐项核对后登记 coverageIndexDigest：' +
         digest,
     );
+}
+
+// 每次勘误均以其直接正式基线为起点；历史原文在最初处理它的版本对中核对。
+async function inheritedNoticeCoverage(update) {
+  const lines = new Set();
+  const seen = new Set([update.id]);
+  let reviews = [];
+  let current = update;
+  while (current.previousNoticeUpdate !== undefined) {
+    const previous = updateRecords.find(
+      (item) => item.id === current.previousNoticeUpdate,
+    );
+    if (
+      !previous?.publication ||
+      seen.has(previous.id) ||
+      previous.seasonId !== current.seasonId ||
+      previous.activityId !== current.activityId ||
+      previous.announcementUrl !== current.announcementUrl ||
+      previous.publication.ruleVersion !== current.fromRuleVersion ||
+      previous.publication.sourceSha !== current.baselineSourceSha
+    )
+      throw new Error(current.id + ' 的公告继承记录与上一正式修订不符。');
+    if (
+      !previous.noticeReviews?.length ||
+      !previous.noticeReviews.every((review) =>
+        current.noticeReviews?.some((item) => item.url === review.url),
+      )
+    )
+      throw new Error(current.id + ' 未保留上一修订逐篇核对的官网出处。');
+    if (current === update) reviews = previous.noticeReviews;
+    const coverage = validateCoverageTargets(await recordedCoverage(previous));
+    validateReviewIndex(previous, coverage);
+    for (const line of coverage.lines) lines.add(line);
+    seen.add(previous.id);
+    current = previous;
+  }
+  return {reviews, lines};
 }
 
 async function main(args) {
@@ -82,6 +125,7 @@ async function main(args) {
     for (const update of updateRecords.filter((record) => record.publication)) {
       if (!/^[0-9a-f]{64}$/.test(update.publication.coverageSourceDigest ?? ''))
         throw new Error(update.id + ' 缺少已核对的实装报告指纹。');
+      await inheritedNoticeCoverage(update);
       validateReviewIndex(
         update,
         validateCoverageTargets(await recordedCoverage(update)),
@@ -99,10 +143,13 @@ async function main(args) {
     readJson(values.report),
   ]);
   validateReviewedSource(update, report);
-  const [recorded, officialLines] = await Promise.all([
+  const [recorded, inherited] = await Promise.all([
     recordedCoverage(update),
-    fetchCoverageNotices(update),
+    inheritedNoticeCoverage(update),
   ]);
+  // 同一条旧公告若在本勘误补实了新数值，可再次关联当次差异页的具体字段。
+  for (const {line} of recorded.notices) inherited.lines.delete(line);
+  const officialLines = await fetchCoverageNotices(update, {inherited});
   const counts = validateDiffCoverage({...recorded, officialLines, report});
   validateLeaderHealth(update, report, recorded.comparison);
   validateReviewIndex(update, validateCoverageTargets(recorded));

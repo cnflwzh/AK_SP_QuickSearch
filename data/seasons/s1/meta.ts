@@ -5,10 +5,10 @@ export const S1_META: SeasonMeta = {
   id: LEGACY_SEASON_ID,
   title: '卫戍协议·规程',
   guideSubtitle: '规程 · 序列Ⅰ',
-  ruleVersion: 'act3autochess.V3_1_1 / CN 2.8.01',
+  ruleVersion: 'act3autochess.V3_1_1 / CN 2.8.01 r2',
   skland: {season: 'act3autochess', version: 'V3_1_1'},
   ruleSource:
-    'https://github.com/Kengxxiao/ArknightsGameData/blob/35949bf82406c91c122011149f099281104d4698/zh_CN/gamedata/excel/activity_table.json',
+    'https://github.com/Kengxxiao/ArknightsGameData/blob/9a71210244df6a1db918b9637a43418c4727a5fd/zh_CN/gamedata/battle/buff_template_data.json',
   defaultCovenant: '乌萨斯',
   defaultBuild: '炎',
   baseDeploymentLimit: 8,

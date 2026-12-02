@@ -18,9 +18,15 @@ function visitReferences(value, visit) {
 /**
  * 从国服公共模板字典选出指定活动拥有的模板和该活动快照引用的模板，保留原始动作供审阅。
  * 跨季沿用的卫戍模板可能由客户端动态选择同名 [派生] 分支；非卫戍模板只跟随确切引用。
+ * extraKeys 是更新记录已核实的额外模板键，按原表是否存在分别取数，以支持新增和移除。
  * 循环引用通过已选集合终止。返回以真实 templateKey 索引的字典。
  */
-export function extractBattleTemplates(activity, snapshot, templates) {
+export function extractBattleTemplates(
+  activity,
+  snapshot,
+  templates,
+  extraKeys = [],
+) {
   if (
     !templates ||
     Array.isArray(templates) ||
@@ -29,7 +35,9 @@ export function extractBattleTemplates(activity, snapshot, templates) {
   )
     throw new Error('国服公共战斗模板表缺失或格式无效');
   const scope = activity.toLowerCase() + '_';
-  const selected = new Set();
+  const selected = new Set(
+    extraKeys.filter((key) => Object.hasOwn(templates, key)),
+  );
   const families = new Map();
   // 固定池已实际选用的技能可带入卫戍。仅收录该技能完整编号对应的模板族；
   // 例如 skchr_svash2_3 对应 svash2_s_3 和其分支，不含同干员其他技能或所有自选干员。
@@ -55,7 +63,12 @@ export function extractBattleTemplates(activity, snapshot, templates) {
     if (Object.hasOwn(templates, ref)) selected.add(ref);
     for (const key of families.get(ref.split('[')[0]) ?? []) selected.add(key);
   }
-  visitReferences(snapshot, include);
+  // 旧报告里已投影的模板属于上次的范围，重新取数时只从活动数据和本次指定键出发。
+  for (const [section, rows] of Object.entries(snapshot)) {
+    if (section === 'battleTemplates') continue;
+    include(section);
+    visitReferences(rows, include);
+  }
   for (const key of selected) {
     if (templates[key]?.templateKey !== key || !templates[key].eventToActions)
       throw new Error('战斗模板内容无法核实：' + key);

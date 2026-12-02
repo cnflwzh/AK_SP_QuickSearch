@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {isDeepStrictEqual} from 'node:util';
 
 const origin = 'https://ak.hypergryph.com';
 const newsIndex = origin + '/news';
@@ -225,8 +226,12 @@ export function extractCoverageNotice(html) {
 /**
  * 正式发布时重读已签入候选的公告清单，返回各篇待在 diff 中核对的调整正文。
  * 未复核的正文更正、缺少必需来源或图片处置均抛错；include 用于人工补标通用措辞。
+ * inherited 由正式基线清单提供。只有逐篇审阅一致且已在旧版展示的条文才可沿用。
  */
-export async function fetchCoverageNotices(update, {fetchImpl = fetch} = {}) {
+export async function fetchCoverageNotices(
+  update,
+  {fetchImpl = fetch, inherited} = {},
+) {
   const reviews = update.noticeReviews;
   if (!Array.isArray(reviews) || !reviews.length)
     throw new Error('缺少逐篇官网公告审阅记录 noticeReviews');
@@ -275,11 +280,16 @@ export async function fetchCoverageNotices(update, {fetchImpl = fetch} = {}) {
             '公告图片须填写调整原文 lines 或无关原因 reason：' + image.src,
           );
       }
-      return [
+      const lines = [
         ...notice.lines,
         ...include,
         ...images.flatMap((image) => image.lines ?? []),
       ];
+      const previous = inherited?.reviews.find(
+        (item) => item.url === review.url,
+      );
+      if (!previous || !isDeepStrictEqual(review, previous)) return lines;
+      return lines.filter((line) => !inherited.lines.has(line));
     }),
   );
   return [...new Set(entries.flat())];

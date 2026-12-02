@@ -104,6 +104,7 @@ async function fixture(
     missingSkill = false,
     futureEntry,
     formerEntry = true,
+    battleTemplates = {},
   },
 ) {
   const operators = {};
@@ -224,6 +225,7 @@ async function fixture(
     await put(join(root, 'excel', key + '.json'), data);
   await put(join(root, 'battle', 'buff_template_data.json'), {
     futurechess_buff: {templateKey: 'futurechess_buff', eventToActions: {}},
+    ...battleTemplates,
   });
   const level = {
     mapData: {map: [[0]], tiles: [{tileKey: 'tile_road'}]},
@@ -355,32 +357,78 @@ test('同版、无关提交、分批与完整更新分别核对，缺表与错�
   assert.match(incomplete.issues[0], /skill_table/);
 });
 
-test('新活动分区与公共配置的未建模行参与对账，旧报告可按活动表指纹重放', async (t) => {
+test('未建模活动字段与指定的池外技能模板参与对账，可按旧报告的表指纹重放', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'ak-sp-season-extra-'));
   t.after(() => rm(dir, {recursive: true, force: true}));
   const old = join(dir, 'old');
   const next = join(dir, 'next');
-  await fixture(old, {members: ['甲']});
+  const optionalSkill = (power) => ({
+    templateKey: 'optional_s_1',
+    eventToActions: {attack: {power}},
+  });
+  await fixture(old, {
+    members: ['甲'],
+    battleTemplates: {optional_s_1: optionalSkill(1)},
+  });
   await fixture(next, {
     members: ['甲'],
     futureEntry: {reward: 3},
     formerEntry: false,
+    battleTemplates: {optional_s_1: optionalSkill(2)},
   });
-  const run = (args) => {
+  const run = (args, expectedStatus = 0) => {
     const p = spawnSync(
       process.execPath,
       [cli, '--activity', activity, ...args],
       {encoding: 'utf8'},
     );
-    assert.equal(p.status, 0, p.stderr);
+    assert.equal(p.status, expectedStatus, p.stderr);
     return JSON.parse(p.stdout);
   };
   const baseline = run(['--source-dir', join(old, 'excel'), '--sha', oldSha]);
+  assert.equal(
+    Object.hasOwn(baseline.snapshot.battleTemplates, 'optional_s_1'),
+    false,
+  );
+  const path = join(dir, 'old.json');
+  await put(path, baseline);
+  const updatePath = join(dir, 'update.json');
+  await put(updatePath, {
+    id: 'future-skills',
+    seasonId: 'future',
+    activityId: activity,
+    fromRuleVersion: 'old',
+    baselineSourceSha: oldSha,
+    battleTemplateKeys: ['optional_s_1'],
+    additions: [],
+    departures: [],
+    expectedSections: ['battleTemplates'],
+  });
+  const compareSkills = [
+    '--update',
+    updatePath,
+    '--baseline',
+    path,
+    '--source-dir',
+    join(next, 'excel'),
+    '--sha',
+    newSha,
+    '--baseline-battle-dir',
+  ];
+  const skills = run([...compareSkills, join(old, 'battle')]);
+  assert.equal(skills.checks.updateMatched, true);
+  assert.deepEqual(skills.diff.sectionChanges.battleTemplates, {
+    added: [],
+    removed: [],
+    changed: ['optional_s_1'],
+  });
+  const wrong = run([...compareSkills, join(next, 'battle')], 1);
+  assert.match(wrong.issues[0], /旧报告的战斗模板与指定上游提交不符/);
+
   delete baseline.snapshot.activityConfig;
   delete baseline.snapshot.activityCommon;
   delete baseline.snapshot.battleTemplates;
   baseline.fingerprint = fingerprint(baseline.snapshot);
-  const path = join(dir, 'old.json');
   await put(path, baseline);
   const result = run([
     '--baseline',

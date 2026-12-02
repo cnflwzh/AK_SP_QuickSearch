@@ -1,0 +1,43 @@
+{
+  "id": "s1-20261202-r2",
+  "seasonId": "s1",
+  "activityId": "act3autochess",
+  "fromRuleVersion": "act3autochess.V3_1_1 / CN 2.8.01",
+  "baselineSourceSha": "35949bf82406c91c122011149f099281104d4698",
+  "baselineVersion": "V3_1_1",
+  "confirmedSourceSha": "9a71210244df6a1db918b9637a43418c4727a5fd",
+  "expectedSections": ["battleTemplates"],
+  "battleTemplateKeys": [
+    "morphs_ghost_t_1[guard]",
+    "morphs_s_1_token[check]",
+    "morphs_t_1[token_dead]",
+    "morphs_t_2"
+  ],
+  "maintenanceChecks": [
+    "按卫戍自选名单、休整期召唤物配置及莫菲丝的技能与天赋核实卡尔顿受伤、掉层、重生与天赋触发的适用条件。",
+    "对照上游两次提交的五个文件。战斗日志移除的 OUTOUT_ELEMENT_DAMAGE_TOTAL、OUTOUT_EP_BREAK_CNT 均为空项，活动未引用。职业表仅将阵地射手的分类序号从 77 改为 78，技能与属性相同。版本文件只更新构建号和日期，资源索引更换五个包名，依赖关系相同。",
+    "沿用首版的固定池、分享编号、离池身份、玩家装备及备选；保留首版完整快照、公告与原差异链接。"
+  ],
+  "announcementUrl": "https://ak.hypergryph.com/news/6239",
+  "previousNoticeUpdate": "s1-20261202",
+  "noticeReviews": [
+    {
+      "url": "https://ak.hypergryph.com/news/6239",
+      "digest": "2bec7c53e73ac81ad778389f14701cfb090cdefed6d9dc124e2c4fe57e6a8bb1",
+      "include": [
+        "◆修复干员【凛御银灰】技能【变革已至】在特定情况下，交换基础部署费用效果结算异常的问题",
+        "◆修复干员【凛御银灰】技能【变革已至】在特定情况下索敌逻辑异常的问题"
+      ]
+    }
+  ],
+  "maintenanceStart": "2026-12-02T06:00:00+08:00",
+  "additions": [],
+  "departures": [],
+  "buildsUnderReview": ["乌萨斯", "莱塔尼亚"],
+  "publication": {
+    "ruleVersion": "act3autochess.V3_1_1 / CN 2.8.01 r2",
+    "sourceSha": "9a71210244df6a1db918b9637a43418c4727a5fd",
+    "coverageSourceDigest": "ede351b686715ca1bf13fa925de58823936d1bcbe64a3a0725ba6bfaa04acbd9",
+    "coverageIndexDigest": "1d39971407c5417842226daaef2e163bc5f494bb8788b57067e6c5395c72a249"
+  }
+}

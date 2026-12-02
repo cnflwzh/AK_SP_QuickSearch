@@ -62,7 +62,7 @@ node scripts/season-update-source.mjs [--update <更新记录.json>] [--sha <完
   --baseline-source-dir <旧国服excel目录>            从更新记录的基线 SHA 重放旧版
   --levels-dir <国服levels目录>                     默认是 excel 的同级目录 levels
   --battle-dir <国服battle目录>                     默认是 excel 的同级目录 battle，读取 buff_template_data.json
-  --baseline-battle-dir <旧国服battle目录>           同上，供基线重放使用
+  --baseline-battle-dir <旧国服battle目录>           按旧报告的表指纹重放，包括更新记录 battleTemplateKeys 指定的模板
   --baseline-levels-dir <旧国服levels目录>          同上，供基线重放使用
   --cache-dir <缓存目录>                            复用已下载的不可变 SHA 资源
   --baseline-activity <活动ID> --baseline-version <版本ID>  指定旧版活动，适用于跨赛季
@@ -80,7 +80,7 @@ function names(value, field) {
     value.some((name) => typeof name !== 'string' || !name.trim()) ||
     new Set(value).size !== value.length
   ) {
-    throw new Error(`${field} 应为无重复的干员名称数组`);
+    throw new Error(`${field} 应为无重复的非空字符串数组`);
   }
   return [...value].sort();
 }
@@ -195,6 +195,7 @@ async function capture(
     battleDir,
     cacheDir,
     extraLevels = [],
+    battleTemplateKeys,
     ruleVersion = null,
   },
 ) {
@@ -266,6 +267,7 @@ async function capture(
     activity,
     snapshot,
     templates,
+    battleTemplateKeys,
   );
   return {
     source: {
@@ -275,6 +277,7 @@ async function capture(
       version: version.versionId,
       ruleVersion,
       kind: sourceDir ? 'local' : 'github',
+      ...(battleTemplateKeys.length ? {battleTemplateKeys} : {}),
       files,
     },
     fingerprint: fingerprint(snapshot),
@@ -306,7 +309,13 @@ function expectedBaseline(update) {
   };
 }
 
-async function readBaseline(args, update, expected, activity) {
+async function readBaseline(
+  args,
+  update,
+  expected,
+  activity,
+  battleTemplateKeys,
+) {
   if (args.baseline) {
     const baseline = await readJson(args.baseline);
     if (
@@ -319,6 +328,12 @@ async function readBaseline(args, update, expected, activity) {
       throw new Error('旧候选的来源、状态或快照指纹无效');
     }
     sha(baseline.source.sha);
+    // 两份快照必须使用同一模板范围，否则新纳入的旧技能会被误报为新增。
+    const replayBattle =
+      !baseline.snapshot.battleTemplates ||
+      JSON.stringify(baseline.source.battleTemplateKeys ?? []) !==
+        JSON.stringify(battleTemplateKeys) ||
+      Boolean(args['baseline-battle-dir']);
     // 早期的完整报告只投影当时已知的分区。按同一 SHA 补读活动表，
     // 先校验其原始哈希，再扩充旧快照，避免将新纳入核对的整张表误报为新增。
     if (
@@ -360,15 +375,12 @@ async function readBaseline(args, update, expected, activity) {
         ),
       );
       baseline.fingerprint = fingerprint(baseline.snapshot);
-    } else if (
-      args['baseline-source-dir'] &&
-      baseline.snapshot.battleTemplates
-    ) {
+    } else if (args['baseline-source-dir'] && !replayBattle) {
       throw new Error(
         '所给旧报告已包含完整分区，无需另给 --baseline-source-dir',
       );
     }
-    if (!baseline.snapshot.battleTemplates) {
+    if (replayBattle) {
       const {templates, digest} = await readBattleTemplates(
         baseline.source.sha,
         {
@@ -382,7 +394,11 @@ async function readBaseline(args, update, expected, activity) {
         baseline.source.activity,
         baseline.snapshot,
         templates,
+        battleTemplateKeys,
       );
+      if (battleTemplateKeys.length)
+        baseline.source.battleTemplateKeys = battleTemplateKeys;
+      else delete baseline.source.battleTemplateKeys;
       baseline.source.files = {
         ...baseline.source.files,
         [battleTemplateFile]: digest,
@@ -409,6 +425,7 @@ async function readBaseline(args, update, expected, activity) {
     levelsDir: args['baseline-levels-dir'],
     battleDir: args['baseline-battle-dir'],
     cacheDir: args['cache-dir'],
+    battleTemplateKeys,
     extraLevels:
       update.baselineLevelPaths ??
       (activity === oldActivity ? update.levelPaths : []) ??
@@ -523,7 +540,17 @@ async function build(args) {
     throw new Error('本地战斗模板目录须与同版 excel 表或旧基线报告一起使用');
   const commit = args.sha ? sha(args.sha) : await headSha();
   const expected = expectedBaseline(update);
-  const baseline = await readBaseline(args, update, expected, activity);
+  const battleTemplateKeys = names(
+    update?.battleTemplateKeys === undefined ? [] : update.battleTemplateKeys,
+    'battleTemplateKeys',
+  );
+  const baseline = await readBaseline(
+    args,
+    update,
+    expected,
+    activity,
+    battleTemplateKeys,
+  );
   const ruleVersion =
     activity === published.skland?.season && commit === publishedSha
       ? published.ruleVersion
@@ -538,9 +565,17 @@ async function build(args) {
       battleDir: args['battle-dir'],
       cacheDir: args['cache-dir'],
       extraLevels: update?.levelPaths,
+      battleTemplateKeys,
       ruleVersion,
     },
   );
+  for (const key of battleTemplateKeys) {
+    if (
+      !Object.hasOwn(report.snapshot.battleTemplates, key) &&
+      !Object.hasOwn(baseline?.snapshot.battleTemplates ?? {}, key)
+    )
+      throw new Error(`battleTemplateKeys 中的模板无法在来源中定位：${key}`);
+  }
   const diff = baseline
     ? compareSnapshots(baseline.snapshot, report.snapshot)
     : null;
