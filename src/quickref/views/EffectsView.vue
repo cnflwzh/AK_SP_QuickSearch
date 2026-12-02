@@ -6,6 +6,13 @@ import {
   isBannableCovenant,
   isCoreCovenant,
 } from '../../../data/index.ts';
+import {
+  COVENANT_TAGS,
+  covenantOverviewSummary,
+  type CovenantTagId,
+} from '../../lib/season/covenantOverview.ts';
+import {OVERVIEW_LAYERS, queryText} from '../../router/location.ts';
+import {routeQuery, updateQuery} from '../../router/navigation.ts';
 import {color} from '../format.ts';
 import {covenantEffectCard} from '../covenantEffect.ts';
 import {useQuickrefActions} from '../state.ts';
@@ -18,19 +25,23 @@ import {
   toggleBan,
 } from '../planStore.ts';
 import RunBanner from '../components/RunBanner.vue';
+import Segmented from '../components/Segmented.vue';
 import SubTabs, {
   type SubTabDirection,
   type SubTabItem,
 } from '../components/SubTabs.vue';
 import EmptyState from '../components/EmptyState.vue';
 import CovenantIcon from '../components/CovenantIcon.vue';
-/**
- * 盟约效果一览：所有盟约的激活 / 强化效果平铺成卡片，局内扫一眼就能查到。
- * 本局流派里有的盟约标出人数进度；填过层数的按该层数代入数值，并支持就地勾选禁池。
- */
-import {routeQuery, updateQuery} from '../../router/navigation.ts';
-import {queryText} from '../../router/location.ts';
 const actions = useQuickrefActions();
+const overviews = ALL_COVENANTS.map((name) => ({
+  name,
+  core: isCoreCovenant(name),
+  summary: covenantOverviewSummary(name),
+}));
+const tagLabels = new Map(COVENANT_TAGS.map(({id, label}) => [id, label]));
+const layerLabels = OVERVIEW_LAYERS.map((layers) =>
+  layers ? `${layers}层` : '公式',
+);
 const groups = ['', 'core', 'addon'];
 const filter = computed({
   get: () => Math.max(0, groups.indexOf(queryText(routeQuery.value, 'group'))),
@@ -39,47 +50,78 @@ const filter = computed({
   },
 });
 const panelDir = ref<SubTabDirection>('');
-const onlyRunFx = ref(false);
+type TagFilter = '' | CovenantTagId;
+const tag = computed<TagFilter>({
+  get: () =>
+    COVENANT_TAGS.find(({id}) => id === queryText(routeQuery.value, 'tag'))
+      ?.id ?? '',
+  set: (value) => {
+    void updateQuery({tag: value || null}, true);
+  },
+});
+const previewLayers = computed(
+  () =>
+    OVERVIEW_LAYERS.find(
+      (layers) => String(layers) === queryText(routeQuery.value, 'layers'),
+    ) ?? 0,
+);
+function selectPreview(index: number): void {
+  void updateQuery({layers: OVERVIEW_LAYERS[index] || null}, true);
+}
 const banEditMode = ref(false);
 const filterToRunFx = computed(
-  () => onlyRunFx.value && !!run.value && runStat.value.size > 0,
+  () =>
+    queryText(routeQuery.value, 'run') === '1' &&
+    !!run.value &&
+    runStat.value.size > 0,
 );
 const scopedCovenants = computed(() =>
   filterToRunFx.value
-    ? ALL_COVENANTS.filter((name) => runStat.value.has(name))
-    : ALL_COVENANTS,
+    ? overviews.filter(({name}) => runStat.value.has(name))
+    : overviews,
 );
 const groupTabs = computed<readonly SubTabItem<number>[]>(() => {
   const all = scopedCovenants.value;
-  const coreCount = all.filter((name) => isCoreCovenant(name)).length;
+  const coreCount = all.filter(({core}) => core).length;
   return [
     {id: 0, label: '全部', count: all.length},
     {id: 1, label: '核心', count: coreCount},
     {id: 2, label: '附加', count: all.length - coreCount},
   ];
 });
-const list = computed(() =>
+const groupCovenants = computed(() =>
   scopedCovenants.value.filter(
-    (name) =>
-      filter.value === 0 || isCoreCovenant(name) === (filter.value === 1),
+    ({core}) => filter.value === 0 || core === (filter.value === 1),
   ),
 );
+// 数量取自上一级范围，选中一个定位后仍能看见其他定位有多少可选。
+const tagTabs = computed<SubTabItem<TagFilter>[]>(() => [
+  {id: '', label: '全部', count: groupCovenants.value.length},
+  ...COVENANT_TAGS.map((item) => ({
+    ...item,
+    count: groupCovenants.value.filter(({summary}) =>
+      summary.tags.includes(item.id),
+    ).length,
+  })),
+]);
 const cards = computed(() =>
-  list.value.map((name) => {
-    const cov = COVENANTS[name],
-      stat = runStat.value.get(name);
-    const layers = stat ? (runFormation.value?.layers[name] ?? 0) : 0;
-    return {
-      name,
-      need: cov.need,
-      core: isCoreCovenant(name),
-      bannable: isBannableCovenant(name),
-      stat,
-      layers,
-      banned: runBans.value.includes(name),
-      ...covenantEffectCard(cov, layers),
-    };
-  }),
+  groupCovenants.value
+    .filter(({summary}) => !tag.value || summary.tags.includes(tag.value))
+    .map(({name, summary}) => {
+      const cov = COVENANTS[name],
+        stat = runStat.value.get(name);
+      const runLayers = runFormation.value?.layers[name] ?? 0;
+      return {
+        name,
+        summary,
+        need: cov.need,
+        bannable: isBannableCovenant(name),
+        stat,
+        runLayers,
+        banned: runBans.value.includes(name),
+        ...covenantEffectCard(cov, previewLayers.value || runLayers),
+      };
+    }),
 );
 </script>
 <template>
@@ -94,19 +136,26 @@ const cards = computed(() =>
         aria-label="盟约分类"
         attr="fxf"
         @change="(_, dir) => (panelDir = dir)" />
+      <Segmented
+        class="fxv-preview"
+        aria-label="实战层数预览"
+        :labels="layerLabels"
+        :active="OVERVIEW_LAYERS.indexOf(previewLayers)"
+        attr="fx-layers"
+        @change="selectPreview" />
       <button
         v-if="run && runStat.size"
         type="button"
         :class="['run-filter-btn', {on: filterToRunFx}]"
         :aria-pressed="filterToRunFx"
-        @click="onlyRunFx = !onlyRunFx">
+        @click="updateQuery({run: filterToRunFx ? null : '1'}, true)">
         只看本局 {{ runStat.size }}
       </button>
       <button
         type="button"
         :class="['run-ban-btn', {on: banEditMode || runBans.length > 0}]"
         :aria-pressed="banEditMode"
-        title="勾选本局随机被 ban 的盟约，同步过滤干员图鉴、抓牌概率和流派替补"
+        title="勾选本局随机被 ban 的盟约，同步过滤干员图鉴与流派替补"
         @click="banEditMode = !banEditMode">
         {{
           banEditMode
@@ -124,6 +173,13 @@ const cards = computed(() =>
         清空禁池
       </button>
     </div>
+    <SubTabs
+      v-model="tag"
+      class="fxv-tags"
+      :items="tagTabs"
+      :level="3"
+      aria-label="按效果找盟约"
+      attr="fx-tag" />
     <div
       :key="filter"
       :class="['fxg', {'subtab-panel': !!panelDir}]"
@@ -165,18 +221,102 @@ const cards = computed(() =>
             {{ c.banned ? '✕ 已禁' : '标禁' }}
           </button>
           <span v-else-if="c.banned" class="ban">被 ban</span>
-          <span v-if="c.stat" class="mine" :title="c.stat.members.join('、')">
-            本局 {{ c.stat.count }}
-            <template v-if="c.layers">· {{ c.layers }} 层</template>
+          <span
+            v-if="c.stat || c.runLayers"
+            class="mine"
+            :title="c.stat?.members.join('、')">
+            本局
+            <template v-if="c.stat">{{ c.stat.count }} 人</template>
+            <template v-if="c.runLayers">
+              {{ c.stat ? ' · ' : ' ' }}{{ c.runLayers }} 层
+            </template>
           </span>
         </header>
+        <div class="fxc-badges">
+          <span v-if="previewLayers" class="fxc-preview">
+            预览 {{ previewLayers }} 层
+          </span>
+          <span v-for="id in c.summary.tags" :key="id">
+            {{ tagLabels.get(id) }}
+          </span>
+          <span
+            v-for="node in c.summary.milestones"
+            :key="node"
+            class="fxc-milestone">
+            {{ node }}
+          </span>
+        </div>
         <p v-html="c.effect"></p>
         <p v-if="c.bonus" class="bn">
           <span class="tag a">{{ c.bonusLabel }}</span>
           <span v-html="c.bonus"></span>
         </p>
       </article>
-      <EmptyState v-if="!cards.length" message="当前筛选下没有盟约" />
+      <EmptyState
+        v-if="!cards.length"
+        class="fxv-empty"
+        message="当前筛选下没有盟约"
+        action-label="清空筛选"
+        @action="updateQuery({group: null, tag: null, run: null}, true)" />
     </div>
   </div>
 </template>
+
+<style scoped>
+.fxv-bar,
+.fxv-tags {
+  margin-bottom: 8px;
+}
+.fxv-preview {
+  flex-wrap: nowrap;
+}
+.fxv-bar > button,
+.fxv-preview :deep(button),
+.fxv-tags.is-l3 :deep(button.subtabs-btn),
+.fxc header button {
+  min-height: 34px;
+}
+.fxc header,
+.fxc-badges {
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.fxc-badges {
+  display: flex;
+  align-items: baseline;
+}
+.fxc-badges > span {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface2);
+  color: var(--ink2);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.fxc-badges .fxc-milestone {
+  background: transparent;
+  border-inline-start: 2px solid var(--line2);
+  border-radius: 0;
+}
+.fxc-badges .fxc-preview {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.fxv-empty {
+  grid-column: 1 / -1;
+}
+@media (max-height: 600px) {
+  .fxv-bar {
+    row-gap: 4px;
+  }
+  .fxv-bar,
+  .fxv-tags {
+    margin-bottom: 4px;
+  }
+  .fxc {
+    gap: 3px;
+    padding-block: 4px;
+  }
+}
+</style>

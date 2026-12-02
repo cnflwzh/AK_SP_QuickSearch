@@ -8,6 +8,7 @@ import {
   OPERATOR_TYPE_IDS,
   STRATEGY_CATEGORY_IDS,
 } from '../../data/index.ts';
+import {COVENANT_TAGS} from '../lib/season/covenantOverview.ts';
 import {covenantId, covenantName, detailFromId} from './entities.ts';
 import {PAGE_PATHS} from './paths.ts';
 export {PAGE_PATHS};
@@ -55,6 +56,7 @@ export const TRIGGER_IDS: Readonly<Record<string, string>> = {
 export const TYPE_IDS = OPERATOR_TYPE_IDS;
 export const ROLE_IDS: Readonly<Record<string, string>> = COMBAT_ROLE_IDS;
 export const CATEGORY_IDS = STRATEGY_CATEGORY_IDS;
+export const OVERVIEW_LAYERS = [0, 30, 60, 100] as const;
 
 /** Repeated URL parameters are interpreted consistently by taking the first value. */
 export function queryText(
@@ -115,7 +117,12 @@ export function normalizeQuery(
     const name = covenantName(read('covenant'));
     if (name) normalized.covenant = covenantId(name);
   };
-  if (tab === 'fx') keep('group', ['core', 'addon']);
+  if (tab === 'fx') {
+    keep('group', ['core', 'addon']);
+    keep('tag', COVENANT_TAGS.map(({id}) => id));
+    keep('layers', OVERVIEW_LAYERS.slice(1).map(String));
+    keep('run', ['1']);
+  }
   if (tab === 'op') {
     const target = rosterOperator(read('roster'));
     if (target) normalized.roster = target.avatar;
