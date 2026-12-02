@@ -99,7 +99,8 @@ function defaultViewModeForViewport(): ViewMode {
 function parseInitialUrlState() {
   const params = new URLSearchParams(location.search);
   const latest = DIFF_LATEST_PATHS.includes(location.pathname);
-  const rawFrom = latest ? null : params.get('from');
+  // 部分浏览工具会把 from 当作追踪参数移除；新链接使用 base，旧链接继续可读。
+  const rawFrom = latest ? null : (params.get('base') ?? params.get('from'));
   const rawTo = latest ? null : params.get('to');
   const {fromId, toId} = resolveComparisonLink(rawFrom, rawTo);
   const query = (params.get('q') ?? '').trim().slice(0, 80);
@@ -609,7 +610,8 @@ function buildShareUrl(): string {
   if (typeof location === 'undefined') return '';
   const url = new URL(location.href);
   if (DIFF_LATEST_PATHS.includes(url.pathname)) url.pathname = '/diff.html';
-  url.searchParams.set('from', fromId.value);
+  url.searchParams.delete('from');
+  url.searchParams.set('base', fromId.value);
   url.searchParams.set('to', toId.value);
   return url.href;
 }
@@ -638,7 +640,7 @@ watch(
       latest && fromId.value === defaultFrom.id && toId.value === defaultTo.id;
     const params = new URLSearchParams();
     if (!keepLatest) {
-      params.set('from', fromId.value);
+      params.set('base', fromId.value);
       params.set('to', toId.value);
     }
     if (activeTab.value !== 'infographic') {
