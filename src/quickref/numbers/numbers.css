@@ -22,12 +22,16 @@
 .nt-threshold-list { grid-row: 1; }
 .nt-cycle-list { grid-row: 2; }
 .nt-headcount-list { grid-row: 3; }
-.nt-layer-detail { grid-column: 2; grid-row: 1 / 4; position: sticky; top: calc(var(--qbar-height, 96px) + 12px); max-height: calc(100dvh - var(--qbar-height, 96px) - 24px); overflow-y: auto; border-radius: 8px; }
+.nt-layer-detail {
+  grid-column: 2; grid-row: 1 / 4; position: sticky; top: calc(var(--qbar-height, 96px) + 12px);
+  max-height: calc(100dvh - var(--qbar-height, 96px) - 24px); overflow-y: auto;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--qr-card-shadow);
+}
 .nt-headcount-list .nt-heading { flex-wrap: wrap; }
 .numbers-tools .nt-headcount-list > p { margin-bottom: 8px; }
 .numbers-tools .nt-threshold-list { padding: 0; overflow: clip; }
 .nt-threshold-heading, .nt-threshold-row { display: grid; grid-template-columns: 96px 95px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px 14px; }
-.nt-threshold-heading { background: var(--surface2); color: var(--ink3); font-size: 12px; }
+.nt-threshold-heading { background: var(--surface2); color: var(--ink2); font-size: 12px; font-weight: 500; }
 .nt-threshold-row { width: 100%; min-height: 54px; text-align: left; border: 0; border-top: 1px solid var(--line); border-left: 3px solid transparent; border-radius: 0; color: var(--ink); background: transparent; transition: background-color .15s, border-color .15s; }
 .nt-threshold-row:hover { background: var(--surface2); }
 .nt-threshold-row.selected { border-left-color: var(--c); background: var(--accent-soft); }
@@ -37,7 +41,7 @@
 .nt-threshold-number { color: var(--accent); font: 600 23px var(--fn); white-space: nowrap; }
 .nt-threshold-effect { display: flex; align-items: center; justify-content: space-between; gap: 8px; line-height: 1.55; font-size: 13px; }
 .nt-threshold-effect i, .nt-reference-row i { font-style: normal; color: var(--ink3); }
-.numbers-tools .nt-calculator { min-width: 0; margin: 0; align-content: start; animation: number-reveal .18s ease-out; }
+.numbers-tools .nt-calculator { min-width: 0; margin: 0; align-content: start; border: 0; background: transparent; animation: number-reveal .18s ease-out; }
 .nt-calculator .nt-heading { margin: 0; }
 .nt-calc-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .nt-calc-title .cv-emblem { --cv-emblem-size: 30px; padding: 4px; border-radius: 6px; }
@@ -245,7 +249,7 @@
 .nt-dealer-card.best-pick.shielded .nt-dealer-pic img { filter: grayscale(.3); opacity: .82; }
 .nt-dealer-tier {
   position: absolute; top: -4px; right: -6px; font-style: normal; padding: 0 4px; border-radius: 4px;
-  background: var(--tc, var(--surface2)); color: #fff; font: 700 10px/1.45 var(--fn);
+  background: var(--tier-label-bg, var(--tc, var(--surface2))); color: #fff; font: 700 10px/1.45 var(--fn);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
 }
 .nt-dealer-card[data-t="0"] .nt-dealer-tier { background: var(--ink2); color: var(--surface); }
@@ -440,8 +444,16 @@
   .nt-threshold-number { white-space: normal; text-align: right; }
 }
 /* 安卓横屏小窗：压缩头尾与商店卡片纵向留白，保持控件 >= 34px 并尽量一屏操作。 */
+@media (any-pointer: coarse), (max-height: 600px) {
+  .nt-calculator .q button, .nt-calculator input[type=range], .nt-reference-row,
+  .nt-dispatch-table button, .nt-excuse-copy, .nt-excuse-text, .nt-text-button { min-height: 34px; }
+  .numbers-tools details.nt-inline-details > summary, .numbers-tools a.nt-match-link { min-height: 34px; }
+  .nt-links a { display: inline-flex; align-items: center; min-height: 34px; }
+}
 @media (max-height: 600px) {
-  .nt-excuse-roll, .nt-excuse-copy, .nt-excuse-more, .nt-excuse-submit { min-height: 34px; }
+  .nt-layer-layout { gap: 8px; }
+  .nt-layer-layout .nt-links { gap: 4px 12px; padding-top: 4px; }
+  .nt-excuse-roll, .nt-excuse-more, .nt-excuse-submit { min-height: 34px; }
   .nt-excuse-actions { gap: 6px; }
   .nt-excuses { gap: 6px; }
   .nt-excuse-grid { gap: 7px; }

@@ -279,7 +279,7 @@ function onKeydown(event: KeyboardEvent): void {
   width: fit-content;
   max-width: 100%;
   min-width: 0;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--line2) 65%, var(--line));
   background: var(--surface2);
 }
 
@@ -397,7 +397,7 @@ function onKeydown(event: KeyboardEvent): void {
   font-style: normal;
   border-radius: 999px;
   background: color-mix(in srgb, var(--line) 55%, transparent);
-  color: var(--ink3);
+  color: var(--ink2);
   transition:
     background-color 0.18s ease,
     color 0.18s ease;
@@ -417,7 +417,7 @@ function onKeydown(event: KeyboardEvent): void {
 .subtabs.is-l2 .subtabs-pill,
 .subtabs.is-l2 .subtabs-btn.is-fallback {
   border-radius: 7.5px;
-  background: var(--accent);
+  background: color-mix(in srgb, var(--accent) 90%, var(--ink));
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.16),
     0 4px 10px -4px color-mix(in srgb, var(--accent) 45%, transparent);
@@ -445,7 +445,7 @@ function onKeydown(event: KeyboardEvent): void {
   padding: 1px 6.5px;
 }
 .subtabs.is-l2 .subtabs-btn.on .subtabs-count {
-  background: color-mix(in srgb, var(--accent-ink) 20%, transparent);
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
   color: var(--accent-ink);
 }
 
@@ -455,9 +455,9 @@ function onKeydown(event: KeyboardEvent): void {
 .subtabs.is-l3 {
   --st-l3-track: color-mix(in srgb, var(--line) 22%, var(--surface2));
   --st-l3-pill-bg: var(--surface);
-  --st-l3-pill-border: color-mix(in srgb, var(--accent) 40%, var(--line2));
+  --st-l3-pill-border: color-mix(in srgb, var(--accent) 50%, var(--ink3));
   --st-l3-pill-shadow: 0 1px 2px rgba(18, 34, 32, 0.09);
-  --st-l3-active-ink: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  --st-l3-active-ink: color-mix(in srgb, var(--accent) 76%, var(--ink));
 }
 .subtabs.is-l3 .subtabs-shell {
   border-radius: 8px;
@@ -520,7 +520,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 /* 触屏设备：保证三级按钮同样满足 >= 34px 触控高度，但视觉体量仍小于二级 */
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .subtabs.is-l2 .subtabs-btn {
     min-height: 38px;
   }

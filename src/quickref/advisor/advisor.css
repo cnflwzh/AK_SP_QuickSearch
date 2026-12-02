@@ -72,7 +72,7 @@
 .ra-slot-portrait { position: relative; width: 50px; height: 50px; flex: 0 0 auto; }
 .ra-slot-portrait > img { display: block; width: 100%; height: 100%; border-radius: 4px; object-fit: cover; background: var(--tc); }
 .ra-slot-portrait i, .ra-slot-badge { position: absolute; font-style: normal; font: 600 11px var(--fn); padding: 0 3px; line-height: 15px; border-radius: 2px; color: #fff; }
-.ra-slot-portrait i { bottom: 0; left: 0; background: var(--tc, #536361); }
+.ra-slot-portrait i { bottom: 0; left: 0; background: var(--tier-label-bg, var(--tc, var(--t1))); }
 .ra-slot-badge { right: -4px; top: -4px; background: var(--accent); }
 .ra-slot > strong { display: block; width: 100%; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 12px; font-weight: 500; line-height: 18px; }
 .ra-slot-gear { display: flex; gap: 3px; height: 16px; }
@@ -233,8 +233,8 @@ html:has(dialog.ra-overlay[open]) { overflow: hidden; }
 .ra-pick-entity:not(:disabled):active { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 .ra-picker-picture { position: relative; width: 44px; height: 44px; margin-bottom: 2px; }
 .ra-picker-picture img { width: 100%; height: 100%; border-radius: 4px; object-fit: cover; }
-.ra-picker-picture :is(i, b) { position: absolute; color: #fff; background: var(--tc, var(--teal)); border-radius: 2px; padding: 0 3px; font: 600 10px/14px var(--fn); }
-.ra-picker-picture i { bottom: 0; left: 0; }
+.ra-picker-picture :is(i, b) { position: absolute; color: #fff; border-radius: 2px; padding: 0 3px; font: 600 10px/14px var(--fn); }
+.ra-picker-picture i { bottom: 0; left: 0; background: var(--tier-label-bg, var(--tc, var(--teal))); }
 .ra-picker-picture b { top: -3px; right: -6px; background: var(--teal); }
 .ra-pick-entity strong { font-size: 12px; line-height: 17px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ra-pick-entity small { font-size: 10px; color: var(--ink3); line-height: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -349,7 +349,7 @@ const tierRows = computed(() =>
   font-weight: 700;
   padding: 0 7px;
   border-radius: 4px;
-  background: var(--tc, #666);
+  background: var(--tier-label-bg, var(--tc, #666));
   color: #fff;
 }
 .op-tier-mod-cnt {

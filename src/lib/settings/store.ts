@@ -36,6 +36,8 @@ function writeStoredSettings(current: UserSettings): boolean {
 
 function updateThemeColorMeta(theme: UserSettings['theme']): void {
   if (typeof document === 'undefined') return;
+  const lightColor = '#f4f6f9';
+  const darkColor = '#0b0f16';
   const lightMeta = document.querySelector<HTMLMetaElement>(
     'meta[name="theme-color"][media*="light"]',
   );
@@ -43,10 +45,10 @@ function updateThemeColorMeta(theme: UserSettings['theme']): void {
     'meta[name="theme-color"][media*="dark"]',
   );
   if (lightMeta) {
-    lightMeta.content = theme === 'dark' ? '#0a1214' : '#edf1f0';
+    lightMeta.content = theme === 'dark' ? darkColor : lightColor;
   }
   if (darkMeta) {
-    darkMeta.content = theme === 'light' ? '#edf1f0' : '#0a1214';
+    darkMeta.content = theme === 'light' ? lightColor : darkColor;
   }
 }
 

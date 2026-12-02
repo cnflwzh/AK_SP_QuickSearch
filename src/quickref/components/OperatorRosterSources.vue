@@ -798,7 +798,7 @@ defineExpose({visibleOwnable, rosterFilters});
   font-size: 11.5px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: var(--tc, var(--teal));
+  background: var(--tier-label-bg, var(--tc, var(--teal)));
   color: #fff;
 }
 .rs-rule-note,
@@ -1185,7 +1185,7 @@ button.rs-choice-main {
   top: 0;
   padding: 0 4px;
   border-bottom-right-radius: 4px;
-  background: var(--tc, rgba(10, 18, 20, 0.8));
+  background: var(--tier-label-bg, var(--tc, var(--t1)));
   color: #fff;
   font-style: normal;
   font: 700 9.5px/1.35 var(--fn);

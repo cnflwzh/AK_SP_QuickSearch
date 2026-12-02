@@ -1275,11 +1275,13 @@ function handleResetAll(): void {
 .settings-toggle-row {
   cursor: pointer;
 }
+/* 点击热区由整行标签提供，开关本体保持固定尺寸。 */
 .settings-switch {
   appearance: none;
   position: relative;
   width: 38px;
   height: 22px;
+  min-height: 0;
   margin: 0;
   flex: none;
   border-radius: 999px;
@@ -1293,10 +1295,11 @@ function handleResetAll(): void {
 .settings-switch::after {
   content: '';
   position: absolute;
-  top: 2px;
+  inset-block: 0;
   left: 2px;
   width: 16px;
   height: 16px;
+  margin-block: auto;
   border-radius: 999px;
   background: var(--ink3);
   transition:
@@ -1377,11 +1380,12 @@ function handleResetAll(): void {
   font-size: 13px;
   color: var(--ink2);
   cursor: pointer;
-  min-height: 32px;
+  min-height: 34px;
 }
 .settings-inline-check input[type='checkbox'] {
   width: 17px;
   height: 17px;
+  min-height: 0;
   flex: none;
   accent-color: var(--accent);
   cursor: pointer;
@@ -1623,8 +1627,10 @@ function handleResetAll(): void {
   }
   .settings-row,
   .settings-toggle-row {
-    min-height: 36px;
     padding-block: 4px;
+  }
+  .settings-row {
+    min-height: 36px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

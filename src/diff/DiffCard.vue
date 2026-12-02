@@ -950,7 +950,7 @@ function sideIconClass(side: EntitySideSnapshot): string {
   padding: 0 6px;
   margin-right: 7px;
   border-radius: 4px;
-  background: var(--tc, #666);
+  background: var(--tier-label-bg, var(--tc, #666));
   color: #fff;
   white-space: nowrap;
 }

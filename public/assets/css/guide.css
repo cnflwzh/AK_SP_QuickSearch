@@ -1204,7 +1204,7 @@ nav.top a.on i {
 }
 
 .tiers div.on {
-  background: var(--tc);
+  background: var(--tier-label-bg, var(--tc));
   color: #fff;
   border-color: transparent;
 }
@@ -1263,7 +1263,7 @@ nav.top a.on i {
 .slot .ti {
   font-family: var(--fn);
   color: #fff;
-  background: var(--tc);
+  background: var(--tier-label-bg, var(--tc));
   padding: 0 6px;
   border-radius: 3px;
   font-size: 12px;
@@ -1359,7 +1359,7 @@ nav.top a.on i {
   font-family: var(--fn);
   font-size: 11px;
   color: #fff;
-  background: var(--tc);
+  background: var(--tier-label-bg, var(--tc));
   padding: 0 4px;
   border-radius: 2px;
   margin-bottom: 2px;
@@ -1490,7 +1490,7 @@ nav.top a.on i {
   font-style: normal;
   font-family: var(--fn);
   color: #fff;
-  background: var(--tc);
+  background: var(--tier-label-bg, var(--tc));
   padding: 0 6px;
   border-radius: 3px;
 }
@@ -1750,7 +1750,7 @@ nav.top a.on i {
 }
 
 .mx .on {
-  background: var(--tc);
+  background: var(--tier-label-bg, var(--tc));
   color: #fff;
 }
 
@@ -3073,7 +3073,7 @@ nav.top a.on i {
   font-family: var(--fn);
   font-weight: 600;
   color: #fff;
-  background: var(--tc);
+  background: var(--tier-label-bg, var(--tc));
   border-radius: 3px;
   text-align: center;
   padding: 2px 0;
@@ -3106,7 +3106,7 @@ nav.top a.on i {
   font-family: var(--fn);
   font-size: 11.5px;
   color: #fff;
-  background: var(--tc);
+  background: var(--tier-label-bg, var(--tc));
   border-radius: 3px;
   margin: 0 auto 3px;
   width: 24px;
@@ -3367,7 +3367,7 @@ nav.top a.on i {
 .dbc .t > i {
   font-style: normal;
   font-family: var(--fn);
-  background: var(--tc);
+  background: var(--tier-label-bg, var(--tc));
   color: #fff;
   border-radius: 3px;
   padding: 0 6px;

@@ -111,21 +111,14 @@ const wikiSelected = computed(
 /* 详情入口与站外链接并列，避免嵌套链接；头部信息与特质描述清晰分层。 */
 .oc.op-card {
   cursor: default;
-  border-radius: 8px;
   padding: 10px 12px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s,
-    transform 0.15s;
-}
-.oc.op-card:hover {
-  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.25);
+  --wiki-link-width: 54px;
+  --wiki-link-height: 24px;
 }
 .oc.wiki-selected {
   border-color: var(--teal);
   border-left-color: var(--tc);
-  box-shadow: 0 0 0 1px var(--teal);
+  box-shadow: 0 0 0 1px var(--teal), var(--qr-card-shadow);
 }
 .operator-card-main {
   display: flex;
@@ -151,7 +144,7 @@ const wikiSelected = computed(
   background: var(--tc, var(--surface2));
   border-bottom: 3px solid var(--tc, var(--line));
 }
-.op-av img {
+.op-card .op-av img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -165,24 +158,21 @@ const wikiSelected = computed(
   top: 0;
   padding: 0 5px;
   border-bottom-right-radius: 5px;
-  background: var(--tc, rgba(10, 18, 20, 0.85));
+  background: var(--tier-label-bg, var(--tc, var(--t1)));
   color: #fff;
   font-style: normal;
   font: 700 10.5px/1.4 var(--fn);
   letter-spacing: 0.02em;
 }
 .op-meta {
-  gap: 5px;
+  display: block;
 }
-.op-title-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-  min-width: 0;
-}
-.oc.op-card.has-wiki .op-title-row {
-  padding-right: 54px;
+/* 只让与角标等高的行避开它，名称换行时下方词条仍能用满卡宽。 */
+.has-wiki .op-meta::before {
+  content: '';
+  float: right;
+  width: var(--wiki-link-width);
+  height: calc(var(--wiki-link-height) - 2px);
 }
 .op-name {
   font-size: 15px;
@@ -195,6 +185,7 @@ const wikiSelected = computed(
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 6px;
+  margin-top: 4px;
   min-width: 0;
 }
 .op-covs {
@@ -209,7 +200,7 @@ const wikiSelected = computed(
 }
 .op-type-label {
   font-size: 11px;
-  color: var(--ink3);
+  color: var(--ink2);
   line-height: 1.3;
   white-space: nowrap;
 }
@@ -224,7 +215,7 @@ const wikiSelected = computed(
 }
 .op-tx {
   padding-top: 7px;
-  border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  border-top: 1px solid var(--line);
   font-size: 12.5px;
   line-height: 1.55;
   color: var(--ink);
@@ -232,15 +223,27 @@ const wikiSelected = computed(
 .operator-card-wiki {
   top: 7px;
   right: 8px;
-  min-height: 24px;
-  padding: 1px 6px;
-  font-size: 11px;
-  opacity: 0.78;
 }
-.operator-card-wiki:hover {
-  opacity: 1;
+.op-card .operator-card-wiki {
+  width: var(--wiki-link-width);
+  min-height: var(--wiki-link-height);
+  padding: 1px 4px;
+  border: 1px solid color-mix(in srgb, var(--teal) 21%, var(--line));
+  border-radius: 6px;
+  background: var(--surface2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.op-card .operator-card-wiki:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
 }
 @media (pointer: coarse), (max-height: 600px) {
-  .operator-card-wiki { min-height: 36px; }
+  .operator-card-wiki::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 34px;
+  }
 }
 </style>

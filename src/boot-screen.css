@@ -1,16 +1,19 @@
 /* Inline before the shared CSS arrives. Low specificity lets base.css take over. */
 :where(html) {
-  background: #edf1f0;
-  color: #122220;
+  --accent: #c86408;
+  background: #f4f6f9;
+  color: #121a24;
 }
 :where(html[data-theme='dark']) {
-  background: #0a1214;
-  color: #e1eae8;
+  --accent: #f4a52a;
+  background: #0b0f16;
+  color: #edf2f8;
 }
 @media (prefers-color-scheme: dark) {
   :where(html:not([data-theme='light'])) {
-    background: #0a1214;
-    color: #e1eae8;
+    --accent: #f4a52a;
+    background: #0b0f16;
+    color: #edf2f8;
   }
 }
 :where(body.is-loading > :not(#load-screen):not(script)) {
@@ -30,7 +33,7 @@
   width: 74px;
   height: 74px;
   margin-inline: auto;
-  color: #b46a07;
+  color: var(--accent);
 }
 :where(.load-squad) {
   width: 100%;

@@ -4,30 +4,31 @@
 
 /* 主题色：浅色默认，系统深色或 data-theme="dark" 时切换 */
 :root {
-  --bg: #edf1f0;
+  --bg: #f4f6f9;
   --safe-area-bottom: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
   --surface: #ffffff;
-  --surface2: #f4f7f6;
-  --line: #cdd8d6;
-  --line2: #b5c4c1;
-  --ink: #122220;
-  --ink2: #465a57;
-  --ink3: #7a8b88;
-  --accent: #b46a07;
-  --accent-soft: rgba(180,106,7,.12);
-  --accent-ink: #fff;
-  --teal: #0f766c;
-  --teal-soft: rgba(15,118,108,.12);
-  --red: #c13d36;
-  --green: #2d8a4b;
-  --grid: rgba(18,34,32,.05);
-  --shadow: 0 1px 0 rgba(18,34,32,.04),0 6px 20px -12px rgba(18,34,32,.25);
-  --t1: #434343;
-  --t2: #626654;
-  --t3: #445760;
-  --t4: #615B74;
-  --t5: #6C5E41;
-  --t6: #5d341e;
+  --surface2: #edf1f6;
+  --line: #dce3ec;
+  --line2: #c4cfde;
+  --ink: #121a24;
+  --ink2: #475569;
+  --ink3: #738399;
+  --accent: #c86408;
+  --accent-soft: rgba(200, 100, 8, 0.11);
+  --accent-ink: #ffffff;
+  --teal: #0b7b94;
+  --teal-soft: rgba(11, 123, 148, 0.11);
+  --red: #d13b40;
+  --green: #1e8755;
+  --grid: rgba(18, 26, 36, 0.024);
+  --shadow: 0 1px 2px rgba(18, 26, 36, 0.05), 0 8px 24px -14px rgba(18, 26, 36, 0.2);
+  --qr-card-shadow: var(--shadow);
+  --t1: #5c6674;
+  --t2: #487d59;
+  --t3: #2a79ab;
+  --t4: #7b52b8;
+  --t5: #c27814;
+  --t6: #c74636;
   --fd: "ZCOOL QingKe HuangYou","Noto Sans SC",sans-serif;
   --fn: "Saira Condensed","Noto Sans SC",sans-serif;
   --fb: "Noto Sans SC",system-ui,sans-serif;
@@ -36,45 +37,47 @@
 
 @media (prefers-color-scheme:dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0a1214;
-    --surface: #111e22;
-    --surface2: #16272c;
-    --line: #22373c;
-    --line2: #2f4a50;
-    --ink: #e1eae8;
-    --ink2: #9db1ae;
-    --ink3: #687d7a;
-    --accent: #f2a93b;
-    --accent-soft: rgba(242,169,59,.14);
-    --accent-ink: #1b1306;
-    --teal: #45c2b2;
-    --teal-soft: rgba(69,194,178,.13);
-    --red: #ef6b60;
-    --green: #5fc27f;
-    --grid: rgba(225,234,232,.035);
-    --shadow: 0 1px 0 rgba(0,0,0,.2),0 10px 30px -16px rgba(0,0,0,.7);
+    --bg: #0b0f16;
+    --surface: #121822;
+    --surface2: #192230;
+    --line: #233042;
+    --line2: #32435b;
+    --ink: #edf2f8;
+    --ink2: #9db0c7;
+    --ink3: #6a7d96;
+    --accent: #f4a52a;
+    --accent-soft: rgba(244, 165, 42, 0.14);
+    --accent-ink: #181004;
+    --teal: #34c7d9;
+    --teal-soft: rgba(52, 199, 217, 0.13);
+    --red: #f26868;
+    --green: #4ec986;
+    --grid: rgba(237, 242, 248, 0.025);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 28px -16px rgba(0, 0, 0, 0.65);
+    --qr-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), var(--shadow);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #0a1214;
-  --surface: #111e22;
-  --surface2: #16272c;
-  --line: #22373c;
-  --line2: #2f4a50;
-  --ink: #e1eae8;
-  --ink2: #9db1ae;
-  --ink3: #687d7a;
-  --accent: #f2a93b;
-  --accent-soft: rgba(242,169,59,.14);
-  --accent-ink: #1b1306;
-  --teal: #45c2b2;
-  --teal-soft: rgba(69,194,178,.13);
-  --red: #ef6b60;
-  --green: #5fc27f;
-  --grid: rgba(225,234,232,.035);
-  --shadow: 0 1px 0 rgba(0,0,0,.2),0 10px 30px -16px rgba(0,0,0,.7);
+  --bg: #0b0f16;
+  --surface: #121822;
+  --surface2: #192230;
+  --line: #233042;
+  --line2: #32435b;
+  --ink: #edf2f8;
+  --ink2: #9db0c7;
+  --ink3: #6a7d96;
+  --accent: #f4a52a;
+  --accent-soft: rgba(244, 165, 42, 0.14);
+  --accent-ink: #181004;
+  --teal: #34c7d9;
+  --teal-soft: rgba(52, 199, 217, 0.13);
+  --red: #f26868;
+  --green: #4ec986;
+  --grid: rgba(237, 242, 248, 0.025);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 28px -16px rgba(0, 0, 0, 0.65);
+  --qr-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), var(--shadow);
   color-scheme: dark;
 }
 
@@ -131,8 +134,13 @@ body {
   background: var(--bg);
   color: var(--ink);
   font: 15px/1.6 var(--fb);
-  background-image: linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
-  background-size: 32px 32px;
+  /* 光晕只绘制在页首，长页滚动时仅网格平铺。 */
+  background-image:
+    radial-gradient(ellipse 80% 360px at 50% -80px, color-mix(in srgb, var(--teal) 7%, transparent), transparent),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 100% 360px, 32px 32px, 32px 32px;
+  background-repeat: no-repeat, repeat, repeat;
   overflow-x: hidden;
 }
 
@@ -410,7 +418,7 @@ svg text {
 
 .op i {
   font-style: normal;
-  background: var(--tc,#888);
+  background: var(--tier-label-bg, var(--tc, var(--t1)));
   color: #fff;
   font-family: var(--fn);
   font-weight: 600;
@@ -419,6 +427,11 @@ svg text {
   border-radius: 3px;
   padding: 0 4px;
   font-size: 12px;
+}
+
+/* 嵌套等阶各自继承自己的标签底色，头像、边框和色条仍使用 --tc 原色。 */
+[data-t] {
+  --tier-label-bg: var(--tc);
 }
 
 [data-t="1"] {
@@ -439,6 +452,8 @@ svg text {
 
 [data-t="5"] {
   --tc: var(--t5);
+  /* 白字在原橙色上对比度为 3.51:1，加深标签底色后为 4.75:1。 */
+  --tier-label-bg: color-mix(in srgb, var(--t5) 84%, #000);
 }
 
 [data-t="6"] {
@@ -538,7 +553,7 @@ svg text {
   display: grid;
   place-items: center;
   padding: 5px;
-  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c, var(--teal)) 44%, #182628), #0d1618);
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c, var(--teal)) 44%, #192230), #0b0f16);
   border: 1px solid color-mix(in srgb, var(--c, var(--teal)) 55%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
 }
@@ -594,7 +609,7 @@ svg text {
   font-family: var(--fn);
   font-size: 12px;
   color: #fff;
-  background: var(--tc,#888);
+  background: var(--tier-label-bg, var(--tc, var(--t1)));
   border-radius: 3px;
   padding: 0 4px;
   min-width: 20px;
@@ -618,7 +633,7 @@ svg text {
   height: 26px;
   border-radius: 3px;
   display: block;
-  background: #0d2b2b;
+  background: #192230;
   flex: none;
 }
 
@@ -887,11 +902,11 @@ body > footer .foot-content {
 
 /* 调试边框不参与盒模型，小窗和弹层的尺寸仍可直接测量。 */
 :root[data-debug-bounds] :is(.qbar, main, .build-picker, .source-guide, .settings-card, .pl-sheet, .icon-library) {
-  outline: 2px solid #168a9a;
+  outline: 2px solid var(--teal);
   outline-offset: -2px;
 }
 :root[data-debug-bounds] :is(.qhead, .tabs-wrap, .picker-head, .picker-filters, .picker-list, .picker-actions, #guide-content, .build-toolbar) {
-  outline: 1px dashed #d67915;
+  outline: 1px dashed var(--accent);
   outline-offset: -1px;
 }
 
@@ -940,7 +955,7 @@ dialog.about[open] {
 }
 
 dialog.about::backdrop {
-  background: rgba(5,12,14,.6);
+  background: rgba(11, 15, 22, 0.6);
   backdrop-filter: blur(2px);
 }
 
@@ -1423,7 +1438,7 @@ dialog.about::backdrop {
 .pk-pic.cv {
   padding: 6px;
   object-fit: contain;
-  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c, var(--teal)) 44%, #182628), #0d1618);
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c, var(--teal)) 44%, #192230), #0b0f16);
   border: 1px solid color-mix(in srgb, var(--c, var(--teal)) 55%, transparent);
 }
 
@@ -1451,7 +1466,7 @@ dialog.about::backdrop {
   font-family: var(--fn);
   font-weight: 700;
   color: #fff;
-  background: var(--tc, var(--ink3));
+  background: var(--tier-label-bg, var(--tc, var(--t1)));
   border-radius: 3px;
   padding: 0 5px;
 }

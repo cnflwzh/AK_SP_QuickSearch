@@ -600,24 +600,44 @@ function leaderBriefText(): string {
 </template>
 
 <style scoped>
-.ctg-btn {
-  border: 1px solid transparent;
-  font: inherit;
+.ctg-btn,
+.lwb-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 0;
+  font-family: inherit;
   cursor: pointer;
+}
+.ctg-btn {
+  border: 0;
 }
 .ctg-btn:hover,
 .ctg-btn.on {
-  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
   filter: brightness(1.06);
 }
 .lwb-btn {
-  border: 0;
-  font: inherit;
-  cursor: pointer;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  line-height: 1.6;
   transition: filter 0.14s ease;
 }
 .lwb-btn:hover {
   filter: brightness(1.08);
+}
+@media (pointer: coarse), (max-height: 600px) {
+  .lwd-t .row {
+    row-gap: 16px;
+  }
+  .ctg-btn::after,
+  .lwb-btn::after {
+    content: '';
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 34px;
+    transform: translateY(-50%);
+  }
 }
 
 /* 战前档案速览卡 */

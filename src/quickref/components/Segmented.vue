@@ -43,6 +43,7 @@ const {pill, animated, pillStyle} = useSlidingPill({
 <style scoped>
 .seg {
   position: relative;
+  border-color: color-mix(in srgb, var(--line2) 65%, var(--line));
   border-radius: 7px;
 }
 .seg-pill {
@@ -52,8 +53,13 @@ const {pill, animated, pillStyle} = useSlidingPill({
   z-index: 0;
   pointer-events: none;
   border-radius: 5px;
-  background: var(--accent);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+.seg-pill,
+.seg button.on.is-fallback {
+  background: var(--surface);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ink2) 54%, var(--line2)),
+    0 1px 2px rgba(0, 0, 0, 0.12);
 }
 .seg-pill.animated {
   transition:
@@ -73,8 +79,17 @@ const {pill, animated, pillStyle} = useSlidingPill({
   color: var(--ink);
   background: color-mix(in srgb, var(--surface) 55%, transparent);
 }
+.seg button.on {
+  color: var(--ink);
+  font-weight: 600;
+}
 .seg button.on:not(.is-fallback) {
   background: transparent;
+}
+@media (any-pointer: coarse), (max-height: 600px) {
+  .seg button {
+    min-height: 34px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .seg-pill,

@@ -583,11 +583,11 @@ onBeforeUnmount(() => dialog.value?.close());
         tabindex="0">
         <div class="sd-k">盟约效果</div>
         <section
-          v-for="(name, index) in operator.covenants"
+          v-for="name in operator.covenants"
           :key="name"
           class="sd-c"
           :data-key="name"
-          :style="{'--c': color(name), '--i': index}">
+          :style="{'--c': color(name)}">
           <button
             type="button"
             class="sd-h"
@@ -685,7 +685,7 @@ onBeforeUnmount(() => dialog.value?.close());
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 32px;
+  min-height: 34px;
   padding: 4px 10px;
   border: 1px dashed var(--accent);
   border-radius: 6px;
@@ -715,20 +715,12 @@ onBeforeUnmount(() => dialog.value?.close());
   align-items: center;
   justify-content: center;
   min-width: 68px;
-  min-height: 32px;
+  min-height: 34px;
   padding: 4px 11px;
   border: 1px solid var(--line2);
   border-radius: 6px;
   font-size: 12px;
   line-height: 1.5;
-}
-@media (pointer: coarse) {
-  .operator-quick-build,
-  .sh-role-chip,
-  .operator-detail-actions :deep(.operator-request),
-  .operator-detail-actions :deep(.prts-link) {
-    min-height: 36px;
-  }
 }
 @media (max-height: 600px) {
   .sh-h {
@@ -746,12 +738,6 @@ onBeforeUnmount(() => dialog.value?.close());
     padding: 10px 12px;
     gap: 8px;
   }
-  .operator-quick-build,
-  .operator-detail-actions :deep(.operator-request),
-  .operator-detail-actions :deep(.prts-link),
-  .sh-eq-slot {
-    min-height: 34px;
-  }
 }
 .strategy-quick-row {
   margin-top: 6px;
@@ -760,7 +746,7 @@ onBeforeUnmount(() => dialog.value?.close());
 /* ---------- 详情页主体区块统一排版 ---------- */
 .sh-sec {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .sh-roles-list {
   display: flex;
@@ -770,7 +756,7 @@ onBeforeUnmount(() => dialog.value?.close());
 .sh-role-chip {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
+  min-height: 34px;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--teal) 40%, var(--line2));
   border-radius: 6px;
@@ -886,17 +872,13 @@ onBeforeUnmount(() => dialog.value?.close());
   justify-content: center;
   overflow: hidden;
   container: detail-area / inline-size;
-  background: rgba(5, 12, 14, 0.55);
-  backdrop-filter: blur(2px);
 }
 .split dialog.sheet {
-  --detail-max-height: min(88dvh, 800px);
   position: relative;
   inset: auto;
   flex: none;
   margin: 0;
   width: min(600px, calc(100% - 24px));
-  max-height: var(--detail-max-height);
   flex-direction: column;
 }
 .split dialog.sheet.operator-sheet {
@@ -968,8 +950,14 @@ onBeforeUnmount(() => dialog.value?.close());
     font-size: 20px;
   }
   .split .sh-x {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (any-pointer: coarse), (max-height: 600px) {
+  .sheet :deep(a) {
+    min-height: 34px;
   }
 }
 </style>
