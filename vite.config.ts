@@ -5,7 +5,7 @@ import { defineConfig, type Connect } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { generateServiceWorker } from './scripts/build-sw.mjs';
 import { writeRouteEntries } from './scripts/build-route-entries.ts';
-import {publishStyles} from './scripts/build-styles.ts';
+import {bundlePrefix, publishStyles} from './scripts/build-styles.ts';
 import {checkHostingRules} from './scripts/sync-hosting.mjs';
 import {DIFF_LATEST_PATHS} from './src/router/paths.ts';
 import {CURRENT_SEASON} from './data/season.ts';
@@ -111,6 +111,13 @@ export default defineConfig({
   build: {
     assetsDir: 'assets/bundles',
     target: 'es2022',
-    rolldownOptions: { input: { index: resolve(root, 'index.html'), guide: resolve(root, 'guide.html'), diff: resolve(root, 'diff.html') } },
+    rolldownOptions: {
+      input: { index: resolve(root, 'index.html'), guide: resolve(root, 'guide.html'), diff: resolve(root, 'diff.html') },
+      output: {
+        entryFileNames: `assets/bundles/${bundlePrefix}[name]-[hash].js`,
+        chunkFileNames: `assets/bundles/${bundlePrefix}[name]-[hash].js`,
+        assetFileNames: `assets/bundles/${bundlePrefix}[name]-[hash][extname]`,
+      },
+    },
   },
 });

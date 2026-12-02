@@ -209,6 +209,10 @@ watch([currentRoute, renderedQuery], ([route], [previous]) => {
     mountBackground.value = !renderedQuery.value;
 });
 watchEffect(() => {
+  if (navigationError.value) {
+    document.title = '页面加载失败 · 卫戍速查';
+    return;
+  }
   const tab = currentRoute.value.meta.tab;
   const entity =
     detail.value?.name ||

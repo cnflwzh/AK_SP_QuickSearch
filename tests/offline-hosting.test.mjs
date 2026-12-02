@@ -16,6 +16,7 @@ import {writeRouteEntries} from '../scripts/build-route-entries.ts';
 import {generateServiceWorker} from '../scripts/build-sw.mjs';
 import {checkHostingRules} from '../scripts/sync-hosting.mjs';
 import missingAssetWorker from '../workers/not-found.mjs';
+import {onRequest as missingEdgeBundle} from '../edge-functions/assets/bundles/[[path]].js';
 
 const root = resolve(import.meta.dirname, '..');
 const origin = 'https://offline.example';
@@ -315,16 +316,17 @@ test('hosting rules preserve custom build links, real asset misses and immutable
   const cloudImmutable = [
     ...headerFile.matchAll(/^(\/\S*)\r?\n +Cache-Control:[^\n]*immutable/gm),
   ].map((m) => m[1]);
+  for (const path of [activeChunk, '/assets/bundles/r2-site-fonts-123456789abcd.css']) {
+    assert.ok(cloudImmutable.some((pattern) => matches(pattern, path)), path);
+    // EdgeOne applies its own hash policy to existing files. A directory-wide header
+    // would also override the missing-file function and cache its 404 for a year.
+    assert.ok(!edgeImmutable.some((pattern) => matches(pattern, path)), path);
+  }
+  const missing = missingEdgeBundle();
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('Cache-Control'), 'no-store');
   for (const patterns of [edgeImmutable, cloudImmutable]) {
-    for (const path of [
-      activeChunk,
-      '/assets/bundles/site-fonts-123456789abcd.css',
-      activeFont,
-    ])
-      assert.ok(
-        patterns.some((pattern) => matches(pattern, path)),
-        path,
-      );
+    assert.ok(patterns.some((pattern) => matches(pattern, activeFont)), activeFont);
     for (const path of [
       '/sw.js',
       '/index.html',

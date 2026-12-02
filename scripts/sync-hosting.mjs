@@ -64,10 +64,13 @@ edge.rewrites = [
   ...DIFF_LATEST_PATHS.map((source) => ({source, destination: '/diff.html'})),
   ...routes.map((source) => ({source, destination: '/index.html'})),
 ];
-edge.headers = headers.map(([source, fields]) => ({
-  source,
-  headers: Object.entries(fields).map(([key, value]) => ({key, value})),
-}));
+// EdgeOne 自行长期缓存带哈希的静态文件；目录级响应头也会匹配资源缺失的请求。
+edge.headers = headers
+  .filter(([source]) => source !== '/assets/bundles/*')
+  .map(([source, fields]) => ({
+    source,
+    headers: Object.entries(fields).map(([key, value]) => ({key, value})),
+  }));
 const files = new Map([
   ['public/_redirects', redirects],
   ['public/_headers', cloudHeaders],

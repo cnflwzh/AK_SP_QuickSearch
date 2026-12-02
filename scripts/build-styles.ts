@@ -3,6 +3,9 @@ import {mkdirSync, readFileSync, unlinkSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {transform} from 'lightningcss';
 
+// 固定前缀让曾缓存旧资源 404 的浏览器换一个 URL；后续发布仍按内容哈希复用。
+export const bundlePrefix = 'r2-';
+
 /** Hash the fully compressed shared styles and update all entry points, including the static 404. */
 export function publishStyles(directory: string): void {
   const bundles = join(directory, 'assets/bundles');
@@ -17,7 +20,7 @@ export function publishStyles(directory: string): void {
       minify: true,
     });
     const hash = createHash('sha256').update(code).digest('hex').slice(0, 16);
-    const filename = `site-${name}-${hash}.css`;
+    const filename = `${bundlePrefix}site-${name}-${hash}.css`;
     // Both directories are siblings of assets/fonts, preserving relative font URLs.
     writeFileSync(join(bundles, filename), code);
     paths.set(original, '/assets/bundles/' + filename);
