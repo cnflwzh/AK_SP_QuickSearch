@@ -18,6 +18,8 @@ export interface SeasonUpdate {
   readonly publication: {
     readonly ruleVersion: string;
     readonly sourceSha: string;
+    /** 曾作为单独修订分享、后并入本补丁的版本 ID，仅用于解析历史链接。 */
+    readonly mergedComparisonIds?: readonly string[];
   } | null;
 }
 

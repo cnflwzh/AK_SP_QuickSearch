@@ -265,6 +265,7 @@ export function buildUpdateComparisonCatalog(
   }
   const current = seasons.at(-1);
   const aliases = new Map<string, string>();
+  const mergedBaselines = new Map<string, string>();
   const chronological = [...updates].sort(
     (a, b) => Date.parse(a.maintenanceStart) - Date.parse(b.maintenanceStart),
   );
@@ -276,6 +277,13 @@ export function buildUpdateComparisonCatalog(
       if (formalId) {
         aliases.set(previewId(update), formalId);
         if (rich) aliases.set(rich.id ?? revisionKey(rich.season), formalId);
+        const base = officialIds.get(`${update.fromSeasonId ?? update.seasonId}@${update.fromRuleVersion}`);
+        for (const id of published.mergedComparisonIds ?? []) {
+          if (!base || officialIds.has(id) || inputs.some((entry) => entry.id === id) || aliases.has(id))
+            throw new Error(`无法将旧对比链接 ${id} 并入 ${formalId}`);
+          aliases.set(id, formalId);
+          mergedBaselines.set(id, base);
+        }
       }
       continue;
     }
@@ -288,7 +296,7 @@ export function buildUpdateComparisonCatalog(
     inputs.push(entry);
     aliases.set(previewId(update), entry.id ?? revisionKey(entry.season));
   }
-  return {versions: buildComparisonVersions(inputs), aliases};
+  return {versions: buildComparisonVersions(inputs), aliases, mergedBaselines};
 }
 
 const updateCatalog = buildUpdateComparisonCatalog(
@@ -301,6 +309,28 @@ export const COMPARISON_VERSIONS = updateCatalog.versions;
 
 /** 将已生效公告的旧分享 ID 解析为对应正式版；普通版本 ID 沿用目录本身。 */
 export const resolveComparisonAlias = (id: string): string | undefined => updateCatalog.aliases.get(id);
+
+/**
+ * 解析分享 URL 的两端。若旧链接比较的是同一补丁的首发和勘误，展开为该补丁的
+ * 维护前后版本，并保留原来的比较方向。显式选择同一版本仍然允许。
+ */
+export function resolveComparisonLink(from: string | null, to: string | null) {
+  function resolve(id: string | null) {
+    if (!id) return undefined;
+    return COMPARISON_VERSIONS.find((version) => version.id === id)?.id ??
+      resolveComparisonAlias(id) ??
+      COMPARISON_VERSIONS.filter((version) => !version.preview && version.season.meta.id === id).at(-1)?.id;
+  }
+  let fromId = resolve(from);
+  let toId = resolve(to);
+  if (from !== to && (fromId === toId || !from || !to)) {
+    const fromBase = from && updateCatalog.mergedBaselines.get(from);
+    const toBase = to && updateCatalog.mergedBaselines.get(to);
+    if (toBase) fromId = toBase;
+    else if (fromBase) toId = fromBase;
+  }
+  return {fromId, toId};
+}
 
 /** 有待生效公告时与其正式基线对比，生效后选最近两个正式版。单版本站点两端相同。 */
 export function latestComparisonPair(versions: readonly ComparisonVersion[] = COMPARISON_VERSIONS) {

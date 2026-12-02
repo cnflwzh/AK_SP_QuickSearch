@@ -129,6 +129,19 @@ export function validateSourceReport(report, update) {
   );
 }
 
+/** 用锁定提交的国服 Client 字段与实装活动表核对玩家看到的完整版本号。构建号仅用于追溯。 */
+export function validateGameVersion(update, source, client) {
+  assert(
+    client && source.activity && source.version,
+    '无法从上游提交和活动表核实游戏版本。',
+  );
+  const expected = `${source.activity}.${source.version} / CN ${client}`;
+  assert(
+    update.publication?.ruleVersion === expected,
+    `游戏实装版本为 ${expected}，请将同版本勘误合入原补丁。`,
+  );
+}
+
 /** 用候选 SHA、更新记录和源报告核查站点的 season-version.json。版本、对比目录或卡池不符时抛错。 */
 export function validateSiteVersion(data, sha, update, report) {
   const formal = update.publication;
@@ -346,6 +359,25 @@ async function run(argv) {
     await verifySites(liveSites, candidateSha, update, report, publish);
     return;
   }
+  // 纯资源提交可能没有 Client 标题，此时追溯该 SHA 下国服版本文件最近一次变更。
+  const endpoint = 'repos/Kengxxiao/ArknightsGameData/commits';
+  function readClient(path, selector) {
+    const message = execFileSync(
+      'gh',
+      ['api', '--hostname', 'github.com', path, '--jq', selector],
+      {encoding: 'utf8'},
+    );
+    return /^\[CN UPDATE\]\s+Client:\s*(\d+(?:\.\d+)+)(?=\s|$)/i.exec(
+      message,
+    )?.[1];
+  }
+  const client =
+    readClient(`${endpoint}/${report.source.sha}`, '.commit.message') ??
+    readClient(
+      `${endpoint}?sha=${report.source.sha}&path=zh_CN/gamedata/excel/data_version.txt&per_page=1`,
+      '.[0].commit.message',
+    );
+  validateGameVersion(update, report.source, client);
   const releaseOptions = {expectedMain: baseSha, seasonUpdate: update.id};
   promoteCommit(candidateSha, {...releaseOptions, checkOnly: true});
   await verifySites([preview], candidateSha, update, report, publish);

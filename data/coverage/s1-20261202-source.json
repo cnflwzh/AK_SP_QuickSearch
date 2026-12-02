@@ -1994,5 +1994,59 @@
         "terms": ["变革已至", "交换基础部署费用"]
       }
     ]
+  },
+  {
+    "section": "battleTemplates",
+    "change": "added",
+    "ids": ["morphs_t_1[spawn_token]", "morphs_t_1[upgrade]"],
+    "targets": [{"entry": "additional-operator:莫菲丝", "field": "added"}]
+  },
+  {
+    "section": "battleTemplates",
+    "change": "added",
+    "ids": ["morphs_ghost_t_1[guard]"],
+    "targets": [
+      {
+        "entry": "additional-operator:莫菲丝",
+        "note": "s1-20261202-r2-carlton-layer",
+        "terms": ["自选莫菲丝", "卡尔顿", "实际扣去一层"]
+      }
+    ]
+  },
+  {
+    "section": "battleTemplates",
+    "change": "added",
+    "ids": ["morphs_s_1_token[check]"],
+    "targets": [
+      {
+        "entry": "additional-operator:莫菲丝",
+        "note": "s1-20261202-r2-carlton-skill",
+        "terms": ["群星高高挂", "下次技能的伤害加成", "5 层"]
+      }
+    ]
+  },
+  {
+    "section": "battleTemplates",
+    "change": "added",
+    "ids": ["morphs_t_1[token_dead]"],
+    "targets": [
+      {
+        "entry": "additional-operator:莫菲丝",
+        "note": "s1-20261202-r2-carlton-respawn",
+        "terms": ["卡尔顿一箩筐", "重生", "美梦无尽时", "额外召唤"]
+      }
+    ]
+  },
+  {
+    "section": "battleTemplates",
+    "change": "added",
+    "ids": ["morphs_t_2"],
+    "targets": [
+      {
+        "entry": "additional-operator:莫菲丝",
+        "note": "s1-20261202-r2-carlton-impact",
+        "terms": ["碰碰撞圆舞曲", "撞击", "持续法术伤害"]
+      }
+    ]
   }
 ]

@@ -9,6 +9,7 @@ import {
   collectRangeReplacements,
   latestComparisonPair,
   resolveComparisonAlias,
+  resolveComparisonLink,
 } from '../data/comparison/index.ts';
 import {diffSeasons} from '../src/lib/season/diff.ts';
 import {buildSeasonVisualComparison} from '../src/diff/comparison.ts';
@@ -79,6 +80,23 @@ test('12 月 2 日正式图解区分八名盟约与特质双改干员和等价�
     .find(({name}) => name === '溯光星源').changes;
   assert.match(changes.find(({field}) => field === 'trait').after, /至多叠加19层/);
   assert.ok(!changes.some(({field}) => field === 'elite'));
+});
+
+test('合并的勘误保留在原补丁里，旧链接仍能正反向查看完整维护差异', () => {
+  const patch = COMPARISON_VERSIONS.find(({id}) => id === resolveComparisonAlias('s1@2026-12-02'));
+  const base = COMPARISON_VERSIONS.find(({season}) => season === originalS1);
+  for (const old of decemberUpdate.publication.mergedComparisonIds) {
+    assert.ok(!COMPARISON_VERSIONS.some(({id}) => id === old));
+    assert.equal(resolveComparisonAlias(old), patch.id);
+    assert.deepEqual(resolveComparisonLink(patch.id, old), {fromId: base.id, toId: patch.id});
+    assert.deepEqual(resolveComparisonLink(old, patch.id), {fromId: patch.id, toId: base.id});
+    assert.deepEqual(resolveComparisonLink(null, old), {fromId: base.id, toId: patch.id});
+    assert.deepEqual(resolveComparisonLink(old, base.id), {fromId: patch.id, toId: base.id});
+  }
+  assert.deepEqual(resolveComparisonLink(patch.id, patch.id), {fromId: patch.id, toId: patch.id});
+  const {notes} = collectRangePatchNotes(COMPARISON_VERSIONS, base.id, patch.id);
+  assert.equal(notes.filter((note) => note.entities?.includes('莫菲丝') && note.text.includes('卡尔顿')).length, 4);
+  assert.ok(notes.some((note) => note.id === 's1-20261202-intensity'));
 });
 
 test('通用公告、确认发布与归档可连续跨季和更新季中修订', () => {

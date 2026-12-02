@@ -11,7 +11,7 @@ import {
   collectRangeReplacements,
   COMPARISON_VERSIONS,
   latestComparisonPair,
-  resolveComparisonAlias,
+  resolveComparisonLink,
 } from '../../data/comparison/index.ts';
 import {pendingUpdates} from '../../data/rosterUpdates.ts';
 import {
@@ -85,12 +85,6 @@ const VALID_STRATEGY_KINDS = new Set<StrategyKindFilter>([
 const versions = new Map(
   COMPARISON_VERSIONS.map((version) => [version.id, version]),
 );
-const seasonAliases = new Map(
-  COMPARISON_VERSIONS.filter((version) => !version.preview).map((version) => [
-    version.season.meta.id,
-    version.id,
-  ]),
-);
 const hasVersionPair = COMPARISON_VERSIONS.length > 1;
 const defaultStatus: StatusFilter = hasVersionPair ? 'changed' : 'all';
 const {from: defaultFrom, to: defaultTo} = latestComparisonPair();
@@ -102,18 +96,12 @@ function defaultViewModeForViewport(): ViewMode {
   return 'split';
 }
 
-function resolveVersionId(value: string | null) {
-  if (!value) return undefined;
-  return versions.get(value)?.id ?? resolveComparisonAlias(value) ?? seasonAliases.get(value);
-}
-
 function parseInitialUrlState() {
   const params = new URLSearchParams(location.search);
   const latest = DIFF_LATEST_PATHS.includes(location.pathname);
   const rawFrom = latest ? null : params.get('from');
   const rawTo = latest ? null : params.get('to');
-  const fromId = resolveVersionId(rawFrom);
-  const toId = resolveVersionId(rawTo);
+  const {fromId, toId} = resolveComparisonLink(rawFrom, rawTo);
   const query = (params.get('q') ?? '').trim().slice(0, 80);
   const focus = (params.get('focus') ?? '').trim().slice(0, 80);
   const rawCat = params.get('cat') as DiffTab | null;

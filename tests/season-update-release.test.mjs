@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {fingerprint} from '../scripts/season-update-extract.mjs';
+import {isFoldedCorrection} from '../scripts/release.mjs';
 import {
   validateReleaseScope,
+  validateGameVersion,
   validateSiteVersion,
   validateSourceReport,
 } from '../scripts/season-update-release.mjs';
@@ -90,6 +92,58 @@ test('快进候选只可包含本次提交和已登记依赖，报告额外或�
       ]),
     /includedCommits/,
   );
+});
+
+test('正式版本取自游戏活动表和国服客户端，额外的站内修订号会被拒绝', () => {
+  const source = {activity: 'act9autochess', version: 'V7_1'};
+  const ruleVersion = 'act9autochess.V7_1 / CN 4.5.02';
+  validateGameVersion({publication: {ruleVersion}}, source, '4.5.02');
+  for (const other of [
+    ruleVersion + ' r2',
+    ruleVersion.replace('V7_1', 'V7_2'),
+  ])
+    assert.throws(() =>
+      validateGameVersion(
+        {publication: {ruleVersion: other}},
+        source,
+        '4.5.02',
+      ),
+    );
+  assert.throws(() =>
+    validateGameVersion({publication: {ruleVersion}}, source, '4.5.03'),
+  );
+});
+
+test('撤下重复修订须对应原补丁、原分享链接和相同的上游来源', () => {
+  const original = {...update, maintenanceStart: '2027-05-01T06:00:00+08:00'};
+  const correction = {
+    ...original,
+    id: 'correction',
+    previousNoticeUpdate: original.id,
+    fromRuleVersion: 'v2',
+    baselineSourceSha: sourceSha,
+    publication: {ruleVersion: 'v2 r2', sourceSha: dependency},
+  };
+  const merged = {
+    ...original,
+    publication: {
+      ruleVersion: 'v2',
+      sourceSha: dependency,
+      mergedComparisonIds: ['s1@v2 r2'],
+    },
+  };
+  assert.equal(isFoldedCorrection(correction, original, merged), true);
+  for (const other of [
+    {...correction, previousNoticeUpdate: 'other'},
+    {...correction, activityId: 'a-different-season'},
+    {...correction, baselineSourceSha: dependency},
+    {...correction, publication: {...correction.publication, sourceSha}},
+    {
+      ...correction,
+      publication: {...correction.publication, ruleVersion: 'v3'},
+    },
+  ])
+    assert.equal(isFoldedCorrection(other, original, merged), false);
 });
 
 test('仅接受本次基线和修订的完整报告，源快照修改后旧指纹失效', () => {

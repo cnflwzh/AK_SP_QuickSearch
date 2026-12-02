@@ -5,11 +5,26 @@
   "fromRuleVersion": "act3autochess.V3_1 / CN 2.7.91",
   "baselineSourceSha": "6f63c14e27b847ef74b53b00fe51fc322b3cd7ff",
   "announcedSourceSha": "7e560050b03c34661db1d322d008733072352b2a",
-  "expectedSections": ["operators", "covenants", "equipment", "strategies"],
+  "baselineVersion": "V3_1",
+  "sourceVersion": "V3_1_1",
+  "expectedSections": [
+    "operators",
+    "covenants",
+    "equipment",
+    "strategies",
+    "battleTemplates"
+  ],
+  "battleTemplateKeys": [
+    "morphs_ghost_t_1[guard]",
+    "morphs_s_1_token[check]",
+    "morphs_t_1[token_dead]",
+    "morphs_t_2"
+  ],
   "maintenanceChecks": [
     "复核固定池、所属盟约和初始/精锐特质的结构化字段，并核对同时受两类调整的 8 名干员在图解中的标注。",
     "补齐公告涉及的普通敌人属性、关卡和难度调整，核实叙拉古隐匿的等时长限定。",
-    "保留更新前的独立快照、旧分享链接和玩家 Box 数据，用实装修订接替公告预览。"
+    "保留更新前的独立快照、旧分享链接和玩家 Box 数据，用实装修订接替公告预览。",
+    "核对自选莫菲丝的卡尔顿实际掉层与技能加成、重生、额外召唤和天赋撞击。35949bf8 到 9a712102 仍是同一游戏版本，战斗日志空项、职业排序和资源构建号的改变未影响卫戍玩法。"
   ],
   "announcementUrl": "https://ak.hypergryph.com/news/6239",
   "noticeReviews": [
@@ -28,8 +43,12 @@
   "buildsUnderReview": ["乌萨斯", "莱塔尼亚"],
   "publication": {
     "ruleVersion": "act3autochess.V3_1_1 / CN 2.8.01",
-    "sourceSha": "35949bf82406c91c122011149f099281104d4698",
-    "coverageSourceDigest": "e9043af798f3959fc113018e4560c5fec3ce7e4fd2af981130a888b1d59d75c5",
-    "coverageIndexDigest": "b2d8c5bf3c47cf6566e4b5ba27ee2e4439d8d0b34fa6c13b6b916e849ae016fd"
+    "sourceSha": "9a71210244df6a1db918b9637a43418c4727a5fd",
+    "mergedComparisonIds": [
+      "s1@act3autochess.V3_1_1 / CN 2.8.01 r2",
+      "s1@preview-s1-20261202-r2"
+    ],
+    "coverageSourceDigest": "bbabc9421e1bb210cf95c20dbba4aa2913d4cc3ac6c31fd58fbc37329536ced6",
+    "coverageIndexDigest": "141b22761e3dc1f297f12d7de23d85641fa1be094ebbe260c4c54e5411bfb158"
   }
 }

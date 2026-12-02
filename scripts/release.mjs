@@ -52,6 +52,37 @@ export function validateRun(sha, run, jobs) {
   }
 }
 
+function updateAt(rev, id) {
+  const path = 'data/updates/' + id + '.json';
+  if (!read('git', ['ls-tree', '--name-only', rev, '--', path])) return null;
+  return JSON.parse(read('git', ['show', rev + ':' + path]));
+}
+
+/** 核实撤下的站内勘误确属同一补丁，两端锁定的上游提交及已分享的版本 ID 必须可追溯。 */
+export function isFoldedCorrection(correction, original, merged) {
+  if (
+    !correction?.publication ||
+    !original?.publication ||
+    !merged?.publication
+  )
+    return false;
+  return (
+    correction.previousNoticeUpdate === original.id &&
+    original.id === merged.id &&
+    correction.seasonId === merged.seasonId &&
+    correction.activityId === merged.activityId &&
+    correction.maintenanceStart === merged.maintenanceStart &&
+    original.publication.ruleVersion === merged.publication.ruleVersion &&
+    original.baselineSourceSha === merged.baselineSourceSha &&
+    correction.fromRuleVersion === merged.publication.ruleVersion &&
+    correction.baselineSourceSha === original.publication.sourceSha &&
+    correction.publication.sourceSha === merged.publication.sourceSha &&
+    merged.publication.mergedComparisonIds?.includes(
+      `${correction.seasonId}@${correction.publication.ruleVersion}`,
+    ) === true
+  );
+}
+
 /** An ordinary site promotion must leave formal season updates to season:release. */
 function requireSeasonReview(base, head, seasonUpdate) {
   const changed = read('git', [
@@ -72,20 +103,15 @@ function requireSeasonReview(base, head, seasonUpdate) {
     const id = coverage?.[1] ?? update?.[1];
     if (id) touchedIds.add(id);
   }
-  const records = new Set();
+  const original = seasonUpdate && updateAt(base, seasonUpdate);
+  const merged = seasonUpdate && updateAt(head, seasonUpdate);
   for (const id of touchedIds) {
-    const path = 'data/updates/' + id + '.json';
-    for (const rev of [head, base]) {
-      if (!read('git', ['ls-tree', '--name-only', rev, '--', path])) continue;
-      const record = JSON.parse(read('git', ['show', rev + ':' + path]));
-      if (record.publication) records.add(id);
-    }
-  }
-  if ([...records].some((id) => id !== seasonUpdate)) {
-    throw new Error(
-      '正式赛季变更需要通过 season:release 和逐项核对：' +
-        [...records].join('、'),
-    );
+    if (id === seasonUpdate) continue;
+    const before = updateAt(base, id);
+    const after = updateAt(head, id);
+    if (!after && isFoldedCorrection(before, original, merged)) continue;
+    if (before?.publication || after?.publication)
+      throw new Error('正式赛季变更需要通过 season:release 和逐项核对：' + id);
   }
   if (!seasonUpdate) {
     const revision = read('git', [
