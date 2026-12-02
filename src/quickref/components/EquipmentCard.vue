@@ -8,6 +8,7 @@ import {
   type Equipment,
 } from '../../../data/index.ts';
 import {equipIconSrc} from '../../lib/ui/assets.ts';
+import type {CraftStatus} from '../../lib/numbers/equipmentCraft.ts';
 import {fx} from '../format.ts';
 import {
   runEquipMaterials,
@@ -16,7 +17,7 @@ import {
 } from '../planStore.ts';
 import {useQuickrefActions} from '../state.ts';
 import Chip from './Chip.vue';
-const props = defineProps<{item: Equipment}>();
+const props = defineProps<{item: Equipment; craftStatus?: CraftStatus}>();
 const recipe = computed(
   () =>
     EQUIPMENT_RECIPES[props.item.name] ??
@@ -64,7 +65,10 @@ const actions = useQuickrefActions();
       class="tx adv"
       v-html="`<span class='tag a'>进阶</span> ${fx(item.advanced, false)}`"></div>
     <div v-if="recipe" class="eq-recipe" aria-label="组合配方">
-      <template v-for="(name, index) in recipe" :key="name">
+      <span v-if="craftStatus?.kind === 'oneMissing'" class="tag a">
+        缺 {{ craftStatus.missing }}
+      </span>
+      <template v-for="(name, index) in recipe" :key="index">
         <b v-if="index" class="eq-recipe-sign" aria-hidden="true">
           {{ index === 1 ? '＋' : '→' }}
         </b>

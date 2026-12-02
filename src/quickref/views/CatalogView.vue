@@ -11,7 +11,6 @@ import {
   operatorRolesAtElite,
   EQUIP,
   EQUIPMENT,
-  EQUIPMENT_COMBOS,
   EQUIPMENT_RECIPES,
   STRATEGIES,
   ALL_COVENANTS,
@@ -20,6 +19,11 @@ import {
   STRATEGY_CATEGORIES,
   isCoreCovenant,
 } from '../../../data/index.ts';
+import {
+  analyzeCraftMaterials,
+  craftStatusByEquipment,
+  SEASON_CRAFT_MATERIALS,
+} from '../../lib/numbers/equipmentCraft.ts';
 import {equipIconSrc} from '../../lib/ui/assets.ts';
 import {queryText, rosterOperator} from '../../router/location.ts';
 import {routeQuery, updateQuery} from '../../router/navigation.ts';
@@ -43,6 +47,7 @@ import SubTabs, {
   type SubTabItem,
 } from '../components/SubTabs.vue';
 import EmptyState from '../components/EmptyState.vue';
+import SectionHeading from '../components/SectionHeading.vue';
 import OperatorCard from '../components/OperatorCard.vue';
 import EquipmentCard from '../components/EquipmentCard.vue';
 import StrategyCard from '../components/StrategyCard.vue';
@@ -152,8 +157,17 @@ function clearOperatorFilters(): void {
 const COMBO_FILTER = TIERS.length + 1;
 const onlyRunEq = ref(false);
 const eqCovenant = ref('');
-const craftPickerOpen = ref(false);
-const selectedMaterial = ref('');
+const selectedMaterials = ref<string[]>([]);
+const craftPickerOpen = ref(state.eqTier === COMBO_FILTER);
+// 从等阶栏或直达链接进入「组合」时展开，之后仍可手动关闭。
+watch(
+  () => state.eqTier,
+  (tier, previousTier) => {
+    if (tier === COMBO_FILTER) craftPickerOpen.value = true;
+    else if (previousTier === COMBO_FILTER && !selectedMaterials.value.length)
+      craftPickerOpen.value = false;
+  },
+);
 const equipCovenants = computed(() =>
   ALL_COVENANTS.filter((cov) => EQUIPMENT.some((eq) => eq.covenant === cov)),
 );
@@ -162,61 +176,47 @@ const equipCovenantOptions = computed<readonly SelectOption<string>[]>(() => [
   {value: '__any__', label: '可转盟约装'},
   ...equipCovenants.value.map((cov) => ({value: cov, label: cov})),
 ]);
-const comboMaterials = computed(() =>
-  [...new Set(EQUIPMENT_COMBOS.flatMap(([a, b]) => [a, b]))].filter((name) =>
-    Object.hasOwn(EQUIP, name),
-  ),
-);
-const matchedRecipes = computed(() =>
-  selectedMaterial.value
-    ? EQUIPMENT_COMBOS.filter((recipe) =>
-        recipe.includes(selectedMaterial.value),
-      )
-    : [],
-);
-const recipeItemSet = computed(() => new Set(matchedRecipes.value.flat()));
+const craft = computed(() => analyzeCraftMaterials(selectedMaterials.value));
+const craftStatuses = computed(() => craftStatusByEquipment(craft.value));
+const craftGroups = computed(() => [
+  {kind: 'ready', title: '✓ 可直接合成', rows: craft.value.ready},
+  {kind: 'oneMissing', title: '还差 1 件可合', rows: craft.value.oneMissing},
+]);
 const hasRunEquip = computed(
   () =>
     !!run.value &&
     (runEquipRecommended.value.size > 0 || runEquipMaterials.value.size > 0),
 );
 const filterToRunEq = computed(() => onlyRunEq.value && hasRunEquip.value);
-const showCraftBar = computed(
-  () =>
-    craftPickerOpen.value ||
-    state.eqTier === COMBO_FILTER ||
-    !!selectedMaterial.value,
-);
 const equipmentFiltersActive = computed(
   () =>
     !!(
       filterToRunEq.value ||
       state.eqTier ||
       eqCovenant.value ||
-      selectedMaterial.value
+      selectedMaterials.value.length
     ),
 );
-function selectMaterial(name: string): void {
-  selectedMaterial.value = selectedMaterial.value === name ? '' : name;
+function toggleMaterial(name: string): void {
+  selectedMaterials.value = craft.value.selectedMaterials.has(name)
+    ? selectedMaterials.value.filter((material) => material !== name)
+    : [...selectedMaterials.value, name];
 }
 function toggleCraftPicker(): void {
-  if (craftPickerOpen.value) {
-    craftPickerOpen.value = false;
-    selectedMaterial.value = '';
-  } else {
-    craftPickerOpen.value = true;
-  }
+  craftPickerOpen.value = !craftPickerOpen.value;
+  if (!craftPickerOpen.value) selectedMaterials.value = [];
 }
 function clearEquipFilters(): void {
   onlyRunEq.value = false;
   eqCovenant.value = '';
-  selectedMaterial.value = '';
+  selectedMaterials.value = [];
   craftPickerOpen.value = false;
   if (state.eqTier) state.eqTier = 0;
 }
 const equipment = computed(() =>
   EQUIPMENT.filter((e) => {
-    if (selectedMaterial.value && !recipeItemSet.value.has(e.name)) return false;
+    if (selectedMaterials.value.length && !craftStatuses.value.has(e.name))
+      return false;
     if (
       filterToRunEq.value &&
       !runEquipRecommended.value.has(e.name) &&
@@ -257,12 +257,26 @@ const operatorGroups = computed(() =>
     items: operators.value.filter((o) => o.tier === tier),
   })).filter((group) => group.items.length),
 );
-const equipmentGroups = computed(() =>
-  TIERS.map((tier) => ({
+const equipmentGroups = computed(() => {
+  if (selectedMaterials.value.length) {
+    return [...craftGroups.value, {kind: 'material', title: '已选散件'}]
+      .map(({kind, title}) => ({
+        id: kind,
+        title,
+        tier: undefined,
+        items: equipment.value.filter(
+          (item) => craftStatuses.value.get(item.name)?.kind === kind,
+        ),
+      }))
+      .filter((group) => group.items.length);
+  }
+  return TIERS.map((tier) => ({
+    id: `tier:${tier}`,
+    title: TIER_LABELS[tier],
     tier,
     items: equipment.value.filter((e) => e.tier === tier),
-  })).filter((group) => group.items.length),
-);
+  })).filter((group) => group.items.length);
+});
 </script>
 <template>
   <RunBanner />
@@ -376,7 +390,7 @@ const equipmentGroups = computed(() =>
       @action="clearOperatorFilters" />
   </div>
   <template v-else-if="kind === 'eq'">
-    <div class="bar" data-key="filters">
+    <div class="bar eq-filter-bar" data-key="filters">
       <button
         v-if="hasRunEquip"
         type="button"
@@ -399,10 +413,11 @@ const equipmentGroups = computed(() =>
         highlight-active
         aria-label="装备盟约" />
       <button
-        v-if="comboMaterials.length"
+        v-if="SEASON_CRAFT_MATERIALS.length"
         type="button"
-        :class="['run-filter-btn', {on: craftPickerOpen || !!selectedMaterial}]"
-        :aria-pressed="craftPickerOpen || !!selectedMaterial"
+        :class="['run-filter-btn eq-craft-toggle', {on: craftPickerOpen}]"
+        :aria-expanded="craftPickerOpen"
+        aria-controls="eq-craft-picker"
         @click="toggleCraftPicker">
         散件合成
       </button>
@@ -415,73 +430,120 @@ const equipmentGroups = computed(() =>
       </button>
       <span class="cnt">{{ equipment.length }} 件</span>
     </div>
-    <div v-if="showCraftBar" class="eq-craft-bar" aria-label="散件合成反查">
+    <section
+      v-if="craftPickerOpen"
+      id="eq-craft-picker"
+      class="eq-craft-bar"
+      aria-label="散件合成反查">
+      <SectionHeading title="选散件反查" :level="2" variant="plain">
+        <template #extra>
+          <span class="eq-craft-count">
+            已选 {{ selectedMaterials.length }} 件
+          </span>
+          <button
+            type="button"
+            class="eq-craft-clear"
+            :disabled="!selectedMaterials.length"
+            @click="selectedMaterials = []">
+            清空已选
+          </button>
+        </template>
+      </SectionHeading>
       <div class="eq-craft-pills">
-        <span class="k">选散件反查</span>
         <button
-          v-for="mat in comboMaterials"
+          v-for="mat in SEASON_CRAFT_MATERIALS"
           :key="mat"
           type="button"
-          :class="['eq-craft-pill', {on: selectedMaterial === mat}]"
-          :aria-pressed="selectedMaterial === mat"
-          @click="selectMaterial(mat)">
+          :class="['eq-craft-pill', {on: craft.selectedMaterials.has(mat)}]"
+          :aria-pressed="craft.selectedMaterials.has(mat)"
+          @click="toggleMaterial(mat)">
           <img
             v-if="equipIconSrc(mat)"
             :src="equipIconSrc(mat)"
             alt=""
             width="18"
-            height="18"
-            loading="lazy" />
+            height="18" />
           {{ mat }}
         </button>
       </div>
-      <div v-if="matchedRecipes.length" class="eq-craft-results">
-        <div
-          v-for="recipe in matchedRecipes"
-          :key="recipe[2]"
-          class="eq-craft-row">
-          <button
-            type="button"
-            class="eq-craft-item"
-            :class="{self: recipe[0] === selectedMaterial}"
-            @click="actions.openDetail('eq', recipe[0])">
-            {{ recipe[0] }}
-          </button>
-          <span aria-hidden="true">＋</span>
-          <button
-            type="button"
-            class="eq-craft-item"
-            :class="{self: recipe[1] === selectedMaterial}"
-            @click="actions.openDetail('eq', recipe[1])">
-            {{ recipe[1] }}
-          </button>
-          <span aria-hidden="true">→</span>
-          <button
-            type="button"
-            class="eq-craft-item result"
-            @click="actions.openDetail('eq', recipe[2])">
-            {{ recipe[2] }}
-          </button>
-          <small v-if="EQUIP[recipe[2]]">{{ EQUIP[recipe[2]].effect }}</small>
-        </div>
+      <div v-if="selectedMaterials.length" class="eq-craft-results">
+        <section
+          v-for="group in craftGroups"
+          :key="group.kind"
+          :class="['eq-craft-group', {ready: group.kind === 'ready'}]">
+          <SectionHeading
+            :title="group.title"
+            :count="group.rows.length"
+            :accent="group.kind === 'ready' ? 'var(--teal)' : undefined"
+            variant="dot" />
+          <div
+            v-for="row in group.rows"
+            :key="JSON.stringify(row.recipe)"
+            class="eq-craft-row">
+            <div class="eq-craft-formula">
+              <template
+                v-for="(material, index) in row.recipe.slice(0, 2)"
+                :key="index">
+                <span v-if="index" aria-hidden="true">＋</span>
+                <button
+                  v-if="material === row.missing"
+                  type="button"
+                  class="eq-craft-item missing"
+                  :aria-label="`缺 ${material}，点击加入已选散件`"
+                  @click="toggleMaterial(material)">
+                  缺 {{ material }} · 补选
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  class="eq-craft-item self"
+                  @click="actions.openDetail('eq', material)">
+                  {{ material }}
+                </button>
+              </template>
+              <span aria-hidden="true">→</span>
+              <button
+                type="button"
+                class="eq-craft-item result"
+                @click="actions.openDetail('eq', row.result)">
+                {{ row.result }}
+              </button>
+              <small
+                v-if="runEquipRecommended.has(row.result)"
+                class="eq-craft-recommended">
+                本局推荐
+              </small>
+            </div>
+            <small class="eq-craft-effect">{{ EQUIP[row.result]?.effect }}</small>
+          </div>
+        </section>
       </div>
-    </div>
-    <template v-for="group in equipmentGroups" :key="group.tier">
+    </section>
+    <template v-for="group in equipmentGroups" :key="group.id">
+      <SectionHeading
+        v-if="group.tier === undefined"
+        class="eq-craft-list-heading"
+        :title="group.title"
+        :level="2"
+        :count="group.items.length"
+        :accent="group.id === 'ready' ? 'var(--teal)' : undefined" />
       <div
+        v-else
         class="tierh"
         role="heading"
         aria-level="2"
         :data-key="`heading:${group.tier}`"
         :data-t="group.tier">
-        <i>{{ TIER_LABELS[group.tier] }}</i>
+        <i>{{ group.title }}</i>
         <span>{{ group.items.length }}</span>
       </div>
-      <div class="qg" :data-key="`tier:${group.tier}`">
+      <div class="qg" :data-key="group.id">
         <EquipmentCard
           v-enter
           v-for="item in group.items"
           :key="item.name"
-          :item="item" />
+          :item="item"
+          :craft-status="craftStatuses.get(item.name)" />
       </div>
     </template>
     <EmptyState

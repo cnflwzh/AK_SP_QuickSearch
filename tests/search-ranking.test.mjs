@@ -3,11 +3,13 @@ import test from 'node:test';
 import {
   ALL_COVENANTS,
   BOUNTIES,
+  COMBAT_ROLE_IDS,
   EQUIPMENT,
   LEADERS,
   OPERATOR,
   OPERATORS,
   STRATEGIES,
+  TIER_LABELS,
   TRAINING,
 } from '../data/index.ts';
 import {
@@ -172,6 +174,61 @@ test('global search intersects words across fields and retains contiguous pinyin
     kind: 'ld',
     id: '假想敌：铳',
   });
+});
+
+test('the tier and role example works with display labels, Chinese numerals, and digits', () => {
+  const healing = COMBAT_ROLE_IDS.heal;
+  const search = (query) => searchResults(prepareSearchQuery(query));
+  const expected = search(`4阶 ${healing}`).operators;
+  assert.ok(expected.some((op) => op.tier === 4 && op.roles?.includes(healing)));
+  assert.deepEqual(search(`${TIER_LABELS[4]}阶 ${healing}`).operators, expected);
+  assert.deepEqual(search(`四阶 ${healing}`).operators, expected);
+  const firstTier = `${TIER_LABELS[1]}阶`;
+  const hits = search(firstTier).operators;
+  assert.deepEqual(hits.filter((op) => op.tier === 1), OPERATORS.filter((op) => op.tier === 1));
+  assert.ok(hits.every((op) =>
+    op.tier === 1 || normalize(`${op.trait}|${op.elite}`).includes(normalize(firstTier)),
+  ));
+});
+
+test('search counts banned matches and keeps eligible operators in ranked order', () => {
+  const rawQuery = COMBAT_ROLE_IDS.control;
+  const query = prepareSearchQuery(rawQuery);
+  const all = searchResults(query);
+  assert.ok(all.operators.length > 1);
+  const isBanned = (name) => name === all.operators[0].name;
+  const shown = searchResults(query, [], {isBanned, hideBanned: false});
+  const hidden = searchResults(query, [], {isBanned, hideBanned: true});
+
+  assert.deepEqual(shown.operators, all.operators);
+  assert.equal(shown.bannedOperatorCount, 1);
+  assert.deepEqual(hidden.operators, all.operators.slice(1));
+  assert.equal(hidden.bannedOperatorCount, 1);
+  assert.deepEqual(hidden.additional, all.additional);
+  assert.deepEqual(hidden.equipment, all.equipment);
+  assert.deepEqual(topSearchTarget(rawQuery, [], {isBanned, hideBanned: true}), {
+    kind: 'op',
+    id: hidden.operators[0].name,
+  });
+});
+
+test('an entirely banned operator group remains recoverable but is skipped by Enter', () => {
+  const rawQuery = OPERATORS[0].name;
+  const query = prepareSearchQuery(rawQuery);
+  const operatorFilter = {isBanned: () => true, hideBanned: true};
+  const all = searchResults(query);
+  assert.ok(all.operators.length);
+
+  const builds = [{key: 'test-build', name: rawQuery}];
+  const hidden = searchResults(query, builds, operatorFilter);
+  assert.equal(hidden.bannedOperatorCount, all.operators.length);
+  assert.deepEqual(hidden.operators, []);
+  assert.ok(hidden.order.includes('operators'));
+  assert.deepEqual(topSearchTarget(rawQuery, builds, operatorFilter), {
+    kind: 'bd',
+    id: 'test-build',
+  });
+  assert.equal(topSearchTarget(rawQuery, [], operatorFilter), null);
 });
 
 test('the first displayed section and Enter share exact, related, and body ranking', () => {

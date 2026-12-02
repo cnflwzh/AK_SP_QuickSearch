@@ -10,7 +10,7 @@ import {
   prepareSearchQuery,
   searchResults,
 } from '../searchRanking.ts';
-import {presets} from '../planStore.ts';
+import {isRunBannedOp, presets, runBans} from '../planStore.ts';
 import {state, useQuickrefActions} from '../state.ts';
 import Chip from '../components/Chip.vue';
 import Segmented from '../components/Segmented.vue';
@@ -22,9 +22,11 @@ import EquipmentCard from '../components/EquipmentCard.vue';
 import StrategyCard from '../components/StrategyCard.vue';
 import LiveStatus from '../../lib/ui/LiveStatus.vue';
 const props = defineProps<{query: string}>();
+const hideBanned = defineModel<boolean>('hideBanned', {required: true});
 const actions = useQuickrefActions();
 const operatorLimit = ref(60);
 const eliteMode = ref<0 | 1 | 2>(0);
+const banToggleButtons = ref<HTMLButtonElement[]>([]);
 watch(
   () => props.query,
   () => {
@@ -32,7 +34,23 @@ watch(
   },
 );
 const prepared = computed(() => prepareSearchQuery(props.query));
-const results = computed(() => searchResults(prepared.value, presets.value));
+const results = computed(() =>
+  searchResults(
+    prepared.value,
+    presets.value,
+    runBans.value.length
+      ? {isBanned: isRunBannedOp, hideBanned: hideBanned.value}
+      : undefined,
+  ),
+);
+const hiddenOperatorCount = computed(() =>
+  hideBanned.value ? results.value.bannedOperatorCount : 0,
+);
+function showBannedOperators(): void {
+  hideBanned.value = false;
+  // SectionHeading 的筛选插槽位于结果分组循环内，Vue 将模板引用收集为数组。
+  banToggleButtons.value[0]?.focus({preventScroll: true});
+}
 const sectionOrder = computed(() => {
   const {order, glossary} = results.value;
   if (!glossary.length) return order;
@@ -71,13 +89,13 @@ const resultSummary = computed(() => {
     [results.value.trainings.length, '类普通敌人'],
     [results.value.glossary.length, '条术语'],
   ] as const;
-  return (
-    `「${props.query}」找到` +
-    counts
-      .filter(([count]) => count > 0)
-      .map(([count, label]) => `${count} ${label}`)
-      .join('，')
-  );
+  const matches = counts
+    .filter(([count]) => count > 0)
+    .map(([count, label]) => `${count} ${label}`)
+    .join('，');
+  const hidden = hiddenOperatorCount.value;
+  if (!matches && hidden) return `「${props.query}」的 ${hidden} 名匹配干员均已按本局禁池隐藏`;
+  return `「${props.query}」找到${matches}${hidden ? `，已隐藏 ${hidden} 名禁池干员` : ''}`;
 });
 </script>
 <template>
@@ -121,6 +139,15 @@ const resultSummary = computed(() => {
         :level="2"
         data-key="heading:干员">
         <template #extra>
+          <button
+            v-if="results.bannedOperatorCount"
+            ref="banToggleButtons"
+            type="button"
+            :class="['run-ban-btn', {on: hideBanned}]"
+            :aria-pressed="hideBanned"
+            @click="hideBanned = !hideBanned">
+            隐藏本局禁池 {{ results.bannedOperatorCount }}
+          </button>
           <Segmented
             class="sr-elite-seg"
             :labels="['自动', '初始', '精锐']"
@@ -129,7 +156,14 @@ const resultSummary = computed(() => {
             @change="eliteMode = $event as 0 | 1 | 2" />
         </template>
       </SectionHeading>
-      <div class="qg" data-key="operators">
+      <EmptyState
+        v-if="!results.operators.length"
+        class="sr-ban-empty"
+        :message="`匹配的 ${hiddenOperatorCount} 名干员均在本局禁池中`"
+        action-label="显示禁池干员"
+        compact
+        @action="showBannedOperators" />
+      <div v-else class="qg" data-key="operators">
         <OperatorCard
           v-for="{operator, eliteMatched} in visibleOperators"
           :key="operator.name"
@@ -309,6 +343,30 @@ const resultSummary = computed(() => {
 }
 .sr-sec:first-child {
   margin-top: 0;
+}
+.sr-op-sec :deep(.q-sechead-extra) {
+  flex: 0 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.sr-op-sec .run-ban-btn {
+  color: color-mix(in srgb, var(--red) 70%, var(--ink));
+}
+.sr-op-sec .run-ban-btn.on {
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red) 18%, var(--surface));
+  color: var(--ink);
+}
+.sr-ban-empty :deep(.q-empty-btn:hover) {
+  color: var(--ink);
+}
+.sr-elite-seg {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.sr-elite-seg :deep(button) {
+  min-height: 34px;
+  padding-inline: 7px;
 }
 .sr-roster-hit {
   display: inline-flex;

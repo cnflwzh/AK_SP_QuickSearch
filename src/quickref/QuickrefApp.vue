@@ -13,12 +13,14 @@ import {
   ADDITIONAL_OPERATORS,
   ALL_COVENANTS,
   BOUNTIES,
+  COMBAT_ROLE_IDS,
   OPERATORS,
   EQUIPMENT,
   STRATEGIES,
   LEADERS,
   TRAINING,
   SEASON_META,
+  TIER_LABELS,
 } from '../../data/index.ts';
 import {OWNABLE_OPERATORS} from '../lib/box/model.ts';
 import {boxSeasonCount, boxStorageWriteFailed, initBoxStorageSync} from '../lib/box/store.ts';
@@ -55,7 +57,7 @@ import {
   tabLocation,
   updateQuery,
 } from '../router/navigation.ts';
-import {flushSave, presetOf, presets} from './planStore.ts';
+import {flushSave, isRunBannedOp, presetOf, presets, runBans} from './planStore.ts';
 import {
   clearRecent,
   recentItems,
@@ -77,6 +79,7 @@ import {mirrorEntryToken} from '../lib/settings/mirrorSite.ts';
 import {provideWikiPanel} from './wikiPanel.ts';
 import SkipLink from '../lib/ui/SkipLink.vue';
 import PwaInstallNotice from '../lib/ui/PwaInstallNotice.vue';
+import SectionHeading from './components/SectionHeading.vue';
 
 useComponentErrorDiagnostics();
 const wikiPanel = provideWikiPanel();
@@ -124,14 +127,33 @@ const mountBackground = ref(!renderedQuery.value);
 const query = ref(renderedQuery.value);
 const composing = ref(false);
 const searchFocused = ref(false);
+const hideBannedSearchOperators = ref(false);
+watch(() => runBans.value.length, (count) => {
+  if (count === 0) hideBannedSearchOperators.value = false;
+});
 const searching = computed(() => !!query.value.trim());
 const showRecentTray = computed(
-  () =>
-    !showingRouteStatus.value &&
-    searchFocused.value &&
-    !searching.value &&
-    recentItems.value.length > 0,
+  () => !showingRouteStatus.value && searchFocused.value && !searching.value,
 );
+const commonSearchTerms = [
+  'antistealth',
+  'antiair',
+  'heal',
+  'control',
+  'truedmg',
+  'penetration',
+]
+  .map((id) => COMBAT_ROLE_IDS[id])
+  .filter(Boolean);
+const exampleRole = COMBAT_ROLE_IDS.heal ?? commonSearchTerms[0];
+const exampleOperator =
+  OPERATORS.find((op) => op.tier === 4 && op.roles?.includes(exampleRole)) ??
+  OPERATORS.find((op) => op.roles?.includes(exampleRole));
+const exampleTier = exampleOperator && TIER_LABELS[exampleOperator.tier];
+const exampleSearchTerm = exampleTier ? `${exampleTier}阶 ${exampleRole}` : '';
+const searchSuggestions = exampleSearchTerm
+  ? [...commonSearchTerms, exampleSearchTerm]
+  : commonSearchTerms;
 const RECENT_KIND_LABEL: Readonly<Record<RecentItem['kind'], string>> = {
   op: '干员',
   eq: '装备',
@@ -241,6 +263,16 @@ function clearSearch(): void {
   clearTimeout(searchTimer);
   query.value = '';
   if (!showingRouteStatus.value) void updateQuery({q: null}, true);
+}
+function applySearchSuggestion(term: string): void {
+  clearTimeout(searchTimer);
+  slide.value = '';
+  query.value = term;
+  // 触屏点选收起软键盘，键盘激活胶囊时将焦点还给搜索框。
+  if (document.activeElement === searchInput.value) searchInput.value?.blur();
+  else searchInput.value?.focus({preventScroll: true});
+  searchFocused.value = false;
+  void writeSearchQuery(term);
 }
 function search(event: Event): void {
   query.value = (event.target as HTMLInputElement).value;
@@ -559,7 +591,13 @@ async function onSearchEnter(event: KeyboardEvent): Promise<void> {
     routeNotice.value = '搜索暂时无法加载，请检查网络后重试。';
     return;
   }
-  const hit = ranking.topSearchTarget(submittedQuery, presets.value);
+  const hit = ranking.topSearchTarget(
+    submittedQuery,
+    presets.value,
+    hideBannedSearchOperators.value
+      ? {isBanned: isRunBannedOp, hideBanned: true}
+      : undefined,
+  );
   if (!hit) return;
   if (hit.kind === 'op' || hit.kind === 'eq' || hit.kind === 'st')
     openDetail(hit.kind, hit.id);
@@ -668,6 +706,7 @@ onUnmounted(() => {
                 aria-label="搜索"
                 :aria-controls="showRecentTray ? 'recent-tray' : undefined"
                 @focus="searchFocused = true"
+                @click="searchFocused = true"
                 @input="search"
                 @keydown.enter="onSearchEnter"
                 @compositionstart="composing = true"
@@ -689,55 +728,65 @@ onUnmounted(() => {
                 class="recent-tray"
                 data-noswipe
                 role="region"
-                aria-label="最近查看"
-                @mousedown.prevent>
-                <div class="recent-head">
-                  <span class="recent-label">
-                    <svg
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.6"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                      focusable="false">
-                      <circle cx="8" cy="8" r="6" />
-                      <path d="M8 4.8V8l2.2 1.4" />
-                    </svg>
-                    最近查看
-                    <i>{{ recentItems.length }}</i>
-                  </span>
-                  <button
-                    type="button"
-                    class="recent-clear"
-                    aria-label="清空最近查看"
-                    @click="clearSearchHistory">
-                    清空
-                  </button>
-                </div>
-                <div class="recent-list">
-                  <button
-                    v-for="item in recentItems"
-                    :key="`${item.kind}:${item.name}`"
-                    type="button"
-                    class="recent-chip"
-                    :title="`${RECENT_KIND_LABEL[item.kind]} · ${item.name}`"
-                    @click="openRecent(item)">
-                    <CovenantIcon v-if="item.kind === 'cv'" :name="item.name" />
-                    <img
-                      v-else-if="recentThumb(item)"
-                      :src="recentThumb(item)"
-                      alt=""
-                      width="22"
-                      height="22"
-                      decoding="async" />
-                    <span class="recent-name">{{ item.name }}</span>
-                    <em class="recent-kind">
-                      {{ RECENT_KIND_LABEL[item.kind] }}
-                    </em>
-                  </button>
-                </div>
+                aria-label="搜索快捷入口">
+                <section v-if="recentItems.length" class="search-tray-section">
+                  <SectionHeading
+                    title="最近查看"
+                    :count="recentItems.length"
+                    variant="plain"
+                    :level="2">
+                    <template #extra>
+                      <button
+                        type="button"
+                        class="recent-clear"
+                        aria-label="清空最近查看"
+                        @mousedown.prevent
+                        @click="clearSearchHistory">
+                        清空
+                      </button>
+                    </template>
+                  </SectionHeading>
+                  <div class="recent-list">
+                    <button
+                      v-for="item in recentItems"
+                      :key="`${item.kind}:${item.name}`"
+                      type="button"
+                      class="recent-chip"
+                      :title="`${RECENT_KIND_LABEL[item.kind]} · ${item.name}`"
+                      @mousedown.prevent
+                      @click="openRecent(item)">
+                      <CovenantIcon v-if="item.kind === 'cv'" :name="item.name" />
+                      <img
+                        v-else-if="recentThumb(item)"
+                        :src="recentThumb(item)"
+                        alt=""
+                        width="22"
+                        height="22"
+                        decoding="async" />
+                      <span class="recent-name">{{ item.name }}</span>
+                      <em class="recent-kind">
+                        {{ RECENT_KIND_LABEL[item.kind] }}
+                      </em>
+                    </button>
+                  </div>
+                </section>
+                <section class="search-tray-section">
+                  <SectionHeading title="常用速查" variant="plain" :level="2" />
+                  <p class="search-tray-hint">
+                    支持汉字、拼音首字母与空格组合<template v-if="exampleSearchTerm">（如 {{ exampleSearchTerm }}）</template>
+                  </p>
+                  <div class="search-tray-chips">
+                    <button
+                      v-for="term in searchSuggestions"
+                      :key="term"
+                      type="button"
+                      class="recent-chip search-suggestion"
+                      @mousedown.prevent
+                      @click="applySearchSuggestion(term)">
+                      {{ term }}
+                    </button>
+                  </div>
+                </section>
               </div>
             </Transition>
           </div>
@@ -802,7 +851,10 @@ onUnmounted(() => {
           class="pane"
           :data-key="renderedQuery ? 'search' : state.tab"
           :data-slide="slide || undefined">
-          <SearchView v-if="renderedQuery" :query="renderedQuery" />
+          <SearchView
+            v-if="renderedQuery"
+            v-model:hide-banned="hideBannedSearchOperators"
+            :query="renderedQuery" />
           <div v-if="mountBackground" v-show="!renderedQuery">
             <RouterView v-slot="{Component}">
               <component :is="Component" />
@@ -900,52 +952,31 @@ onUnmounted(() => {
   border: 1px solid var(--line2);
   border-radius: 10px;
   background: var(--surface);
-  box-shadow:
-    0 14px 34px -10px rgba(14, 30, 28, 0.24),
-    0 2px 8px -2px rgba(14, 30, 28, 0.08);
+  box-shadow: var(--qr-card-shadow);
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
-.recent-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
-}
-.recent-label {
-  display: inline-flex;
-  align-items: center;
+.search-tray-section {
+  display: grid;
   gap: 5px;
-  font-size: 12px;
-  font-weight: 600;
+  min-width: 0;
+}
+.search-tray-hint {
+  margin: 0;
   color: var(--ink2);
-  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.4;
 }
-.recent-label svg {
-  width: 14px;
-  height: 14px;
-  color: var(--teal);
-  flex: none;
-}
-.recent-label i {
-  font-style: normal;
-  font-family: var(--fn);
-  font-size: 11px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--surface2);
-  color: var(--ink3);
-}
-.recent-list {
+.recent-list,
+.search-tray-chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+.recent-list {
   max-height: 176px;
   overflow-y: auto;
-  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--line2) transparent;
 }
@@ -971,10 +1002,13 @@ onUnmounted(() => {
     background-color 0.14s ease,
     color 0.14s ease;
 }
+.search-suggestion {
+  padding-inline: 10px;
+  border-radius: 999px;
+}
 .recent-chip:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
-  color: var(--accent);
 }
 .recent-chip img {
   flex: none;
@@ -997,20 +1031,19 @@ onUnmounted(() => {
   padding: 0 5px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--ink) 6%, transparent);
-  color: var(--ink3);
+  color: var(--ink2);
 }
 .recent-chip:hover .recent-kind {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent);
 }
 .recent-clear {
   flex: none;
-  min-height: 28px;
+  min-height: 34px;
   padding: 2px 9px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
-  color: var(--ink3);
+  color: var(--ink2);
   font: inherit;
   font-size: 12px;
   white-space: nowrap;
@@ -1021,7 +1054,7 @@ onUnmounted(() => {
     border-color 0.14s ease;
 }
 .recent-clear:hover {
-  color: var(--red);
+  color: color-mix(in srgb, var(--red) 70%, var(--ink));
   background: color-mix(in srgb, var(--red) 8%, transparent);
   border-color: color-mix(in srgb, var(--red) 28%, transparent);
 }
@@ -1031,6 +1064,7 @@ onUnmounted(() => {
     transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .recent-pop-leave-active {
+  pointer-events: none;
   transition:
     opacity 0.11s ease-in,
     transform 0.11s ease-in;
@@ -1038,37 +1072,21 @@ onUnmounted(() => {
 .recent-pop-enter-from,
 .recent-pop-leave-to {
   opacity: 0;
-  transform: translateY(-4px) scale(0.99);
-}
-:global(:root[data-theme='dark'] .recent-tray) {
-  background: #142429;
-  box-shadow:
-    0 18px 42px -10px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(255, 255, 255, 0.04);
-}
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme='light']) .recent-tray) {
-    background: #142429;
-    box-shadow:
-      0 18px 42px -10px rgba(0, 0, 0, 0.72),
-      0 0 0 1px rgba(255, 255, 255, 0.04);
-  }
-}
-@media (max-width: 640px) {
-  .recent-clear {
-    min-height: 34px;
-  }
+  transform: translateY(-4px);
 }
 @media (max-height: 600px) {
   .recent-tray {
+    max-height: min(240px, 65vh);
+    max-height: min(240px, 65dvh);
     padding: 7px 9px 8px;
     gap: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line2) transparent;
   }
   .recent-list {
-    max-height: 112px;
-  }
-  .recent-clear {
-    min-height: 34px;
+    max-height: 34px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

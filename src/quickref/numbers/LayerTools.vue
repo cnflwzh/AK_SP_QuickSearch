@@ -19,7 +19,7 @@ import {
   SHOP_MODE_IDS,
   TIER_LABELS,
 } from '../../../data/index.ts';
-import {synthesisTier} from '../../lib/numbers/numberTools.ts';
+import {refreshBudget, synthesisTier} from '../../lib/numbers/numberTools.ts';
 import {prefersReducedMotion} from '../../lib/ui/dom.ts';
 import {color} from '../format.ts';
 import {run, runStageKey, runFormation, runStats} from '../planStore.ts';
@@ -31,6 +31,7 @@ import SelectInput, {
   type SelectEntry,
   type SelectOption,
 } from '../components/SelectInput.vue';
+import StatusNotice from '../components/StatusNotice.vue';
 import SubTabs, {
   subTabPanelAttrs,
   type SubTabDirection,
@@ -54,6 +55,7 @@ const {
   section: selectedSection,
 } = toRefs(layerState);
 const {level, shopMode} = toRefs(numberState.economy);
+const {funds, reserve, upgradeCost} = toRefs(numberState.refreshBudget);
 const sectionDir = ref<SubTabDirection>('');
 
 const sectionTabs: readonly SubTabItem<MatchOverviewSection>[] = [
@@ -162,6 +164,24 @@ const modeIndex = computed(() =>
   ),
 );
 const levels = computed(() => DISPATCH_BY_MODE[modeIndex.value]);
+const initialUpgradeCost = computed(
+  () => levels.value.find((row) => row.level === level.value)?.upgradeCost,
+);
+
+function budgetAmount(value: number | ''): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.trunc(value))
+    : 0;
+}
+
+const budget = computed(() => {
+  if (funds.value === '') return undefined;
+  return refreshBudget(
+    budgetAmount(funds.value),
+    budgetAmount(reserve.value),
+    budgetAmount(upgradeCost.value),
+  );
+});
 
 const tierPriceGroups = computed(() => {
   const prices = SEASON_META.tierBasePrices;
@@ -405,6 +425,67 @@ const decisions = computed(
               三选一（最高 Ⅵ 阶）。
             </p>
           </div>
+          <details class="nt-inline-details nt-refresh-budget">
+            <summary>刷牌预算速算（输入当前资金即算还能 D 几次）</summary>
+            <div class="nt-budget-fields">
+              <label>
+                当前资金
+                <input
+                  v-model="funds"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  step="1"
+                  placeholder="—" />
+              </label>
+              <label>
+                买牌预留
+                <input
+                  v-model="reserve"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  step="1"
+                  placeholder="0" />
+              </label>
+              <label>
+                本次升级价
+                <input
+                  v-model="upgradeCost"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  step="1"
+                  placeholder="留本填 0" />
+              </label>
+            </div>
+            <div class="nt-budget-feedback">
+              <output>
+                <span v-if="budget">
+                  还能刷新 <b>{{ budget.refreshes }}</b> 次
+                </span>
+              </output>
+              <StatusNotice
+                v-if="
+                  budget && (budget.upgradeShortfall || budget.reserveShortfall)
+                "
+                class="nt-budget-shortfall"
+                tone="warning"
+                :message="
+                  budget.upgradeShortfall
+                    ? `升级还差 ${budget.upgradeShortfall} 资`
+                    : `买牌预留还差 ${budget.reserveShortfall} 资`
+                " />
+              <button
+                v-if="initialUpgradeCost != null"
+                type="button"
+                class="nt-budget-fill"
+                :title="`将 ${level} 级升到下一级的初始价填入本次升级价`"
+                @click="upgradeCost = initialUpgradeCost">
+                填初始价 {{ initialUpgradeCost }}
+              </button>
+            </div>
+          </details>
         </section>
 
         <section class="nc nt-match-rounds" aria-label="回合与机变节点">
@@ -483,6 +564,53 @@ const decisions = computed(
   gap: 6px;
   padding-top: 8px;
   border-top: 1px dashed var(--line);
+}
+.nt-refresh-budget {
+  border-top: 1px dashed var(--line);
+}
+.nt-match-dispatch .nt-refresh-budget > summary {
+  min-height: 36px;
+}
+.nt-budget-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.nt-budget-fields label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.nt-budget-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+}
+.nt-budget-feedback output {
+  color: var(--ink);
+}
+.nt-budget-feedback output:empty {
+  display: none;
+}
+.nt-budget-shortfall {
+  padding: 3px 6px;
+  font-size: inherit;
+}
+.nt-budget-fill {
+  min-height: 34px;
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--surface);
+  color: color-mix(in srgb, var(--accent) 70%, var(--ink));
+  font: inherit;
+  cursor: pointer;
+}
+.nt-budget-fill:hover {
+  border-color: var(--accent);
 }
 .nt-match-prices {
   display: flex;
@@ -652,13 +780,22 @@ const decisions = computed(
   .nt-match-link {
     min-height: 34px;
   }
+  .nt-match-dispatch .nt-refresh-budget > summary,
+  .nt-budget-fields input[type='number'] {
+    min-height: 34px;
+  }
+  .nt-budget-fields input[type='number'] {
+    padding-block: 3px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nt-match-link {
+  .nt-match-link,
+  .nt-match-dispatch .nt-refresh-budget > summary::after {
     transition: none;
   }
 }
-:global(:root[data-motion='reduce'] .nt-match-link) {
+:global(:root[data-motion='reduce'] .nt-match-link),
+:global(:root[data-motion='reduce'] .nt-refresh-budget > summary::after) {
   transition: none !important;
 }
 </style>

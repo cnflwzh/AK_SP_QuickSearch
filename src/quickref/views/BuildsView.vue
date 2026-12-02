@@ -26,13 +26,15 @@ import {
 } from '../../lib/box/store.ts';
 import {isFloatingWindow} from '../../lib/ui/windowMode.ts';
 import {prefersReducedMotion} from '../../lib/ui/dom.ts';
-import {avatarSrc} from '../../lib/ui/assets.ts';
+import {avatarSrc, leaderSrc} from '../../lib/ui/assets.ts';
 import {
   covenantStats,
+  diagnoseLineup,
   equipNotes,
   planCost,
   type PlanOp,
 } from '../../lib/plans/core.ts';
+import {checkLeaderCounters} from '../../lib/plans/leaderCheck.ts';
 import {settings, updateSetting} from '../../lib/settings/store.ts';
 import {useQuickrefActions} from '../state.ts';
 import {useCompactPlanner} from '../planner/useCompactPlanner.ts';
@@ -52,6 +54,7 @@ import {
   endRun,
   runBans,
   runBanSet,
+  runLeader,
   isRunBannedOp,
   saveErrorMessage,
   presetColor,
@@ -110,7 +113,12 @@ import {
   buildLocation,
 } from '../../router/navigation.ts';
 import {buildKey} from '../../router/entities.ts';
-import {queryText} from '../../router/location.ts';
+import {
+  PAGE_PATHS,
+  ROLE_IDS,
+  idForLabel,
+  queryText,
+} from '../../router/location.ts';
 import {routeNotice} from '../../router/index.ts';
 const BuildBanPanel = lazyView(
   () => import('../components/BuildBanPanel.vue'),
@@ -476,6 +484,14 @@ const grabStages = computed(() => {
 const stats = computed(() =>
   covenantStats(formation.value.ops, formation.value.layers),
 );
+const bossCheck = computed(() => {
+  const leader = runLeader.value;
+  if (!leader) return undefined;
+  return checkLeaderCounters(
+    leader,
+    diagnoseLineup(activeSlots.value, stats.value),
+  );
+});
 // 仅精锐计入的盟约由精锐人数产生，可以显示效果，但不是可被 ban 的原生盟约。
 const bannable = computed(() =>
   stats.value.map((s) => s.name).filter(isBannableCovenant),
@@ -1286,6 +1302,44 @@ watch(
         :bannable="bannable"
         :has-relevant-ban="hasRelevantBan"
         @saved="selectBuild" />
+
+      <div
+        v-if="runLeader && bossCheck"
+        class="b-box-strip"
+        :class="{warn: bossCheck.missing.length > 0}"
+        role="group"
+        aria-label="当前阵容的本局 Boss 对策">
+        <div class="b-box-head static b-boss-head">
+          <div class="b-boss-info">
+            <span class="b-boss-name">
+              本局 Boss：
+              <img :src="leaderSrc(runLeader.name)" alt="" width="22" height="22" />
+              <b>{{ runLeader.name }}</b>
+            </span>
+            <span class="b-box-stat" title="按当前阶段阵容的可核对职能计数">
+              ·
+              <template v-if="bossCheck.total">
+                对策覆盖 <b>{{ bossCheck.covered }}/{{ bossCheck.total }}</b>
+              </template>
+              <template v-else>暂无可核对职能</template>
+            </span>
+            <RouterLink
+              v-for="role in bossCheck.missing"
+              :key="role"
+              :to="{path: PAGE_PATHS.op, query: {role: idForLabel(ROLE_IDS, role)}}"
+              :title="`筛选具备${role}职能的干员`"
+              class="b-box-warn-tag b-boss-gap">
+              缺 {{ role }}
+            </RouterLink>
+          </div>
+          <button
+            type="button"
+            class="b-box-toggle b-boss-open"
+            @click="actions.openLeader(runLeader.name)">
+            查看 Boss ▸
+          </button>
+        </div>
+      </div>
 
       <div v-if="hasBuildNotes || hasLoadout" class="bgrid">
         <div v-if="hasBuildNotes" class="bgrid-main">
@@ -2162,6 +2216,80 @@ watch(
 .b-box-head:not(.static):hover {
   background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
+.b-boss-head {
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  min-width: 0;
+  padding-block: 0;
+}
+.b-boss-info {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+.b-boss-info > * {
+  flex: none;
+}
+.b-boss-name,
+.b-boss-gap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.b-boss-name img {
+  flex: none;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.b-boss-gap,
+.b-boss-open {
+  min-height: 34px;
+  text-decoration: none;
+}
+.b-box-toggle.b-boss-open {
+  flex: none;
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--accent) 65%, var(--ink));
+  cursor: pointer;
+}
+.b-box-warn-tag.b-boss-gap {
+  color: var(--ink);
+}
+.b-boss-gap:focus-visible,
+.b-boss-open:focus-visible {
+  outline-offset: -2px;
+}
+.b-boss-gap:hover,
+.b-boss-open:hover {
+  text-decoration: underline;
+}
+@media (height > 600px) {
+  @container quickref-view (max-width: 520px) {
+    .b-boss-head {
+      flex-wrap: wrap;
+      row-gap: 2px;
+    }
+    .b-boss-info {
+      flex: 1 1 200px;
+      flex-wrap: wrap;
+      row-gap: 2px;
+      overflow: visible;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .b-boss-info > * {
+      max-width: 100%;
+    }
+  }
+}
 .b-box-main {
   display: flex;
   flex-wrap: wrap;
@@ -2306,6 +2434,11 @@ watch(
   .b-box-head {
     min-height: 34px;
     padding: 4px 9px;
+  }
+  .b-boss-head {
+    gap: 4px;
+    padding-block: 0;
+    padding-inline: 6px;
   }
   .b-box-body {
     padding: 6px 9px 7px;

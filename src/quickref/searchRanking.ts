@@ -7,6 +7,7 @@ import {
   LEADERS,
   OPERATORS,
   STRATEGIES,
+  TIER_LABELS,
   TRAINING,
   operatorRolesAtElite,
   rolesForTraining,
@@ -76,6 +77,8 @@ interface SearchDocument {
   /** 内置流派改名后仍能用原名直达。 */
   alias?: string;
   terms?: readonly string[];
+  /** 只作完整匹配，避免罗马数字「Ⅰ阶」也命中「Ⅲ阶」。 */
+  exactTerms?: readonly string[];
   /** 由索引构造函数归一化正文，各字段用 | 分隔，避免跨字段拼接出假命中。 */
   body?: string;
 }
@@ -88,7 +91,8 @@ function scoreTerm(
   const direct = scoreName(doc.name);
   const alias = doc.alias ? scoreName(doc.alias) : 0;
   if (direct || alias) return Math.max(direct, alias);
-  if (doc.terms?.some((term) => scoreName(term) > 0)) return 1.25;
+  if (doc.exactTerms?.includes(text) || doc.terms?.some((term) => scoreName(term) > 0))
+    return 1.25;
   return doc.body?.includes(text) ? 1 : 0;
 }
 
@@ -149,11 +153,22 @@ function indexByItem<T extends object>(describe: (item: T) => SearchDocument) {
   };
 }
 
+const chineseTierNumber = new Intl.NumberFormat('zh-Hans-u-nu-hanidec');
+
+function tierSearchTerms(tier: number): string[] {
+  const label = TIER_LABELS[tier];
+  return [
+    `${chineseTierNumber.format(tier)}阶`,
+    ...(label ? [normalize(`${label}阶`)] : []),
+  ];
+}
+
 function operatorDocument(op: Operator, elite: boolean): SearchDocument {
   const roles = elite ? (op.roles ?? []) : operatorRolesAtElite(op, false);
   return {
     name: op.name,
     terms: [...op.covenants, ...roles, op.type, `${op.tier}阶`],
+    exactTerms: tierSearchTerms(op.tier),
     body: normalize(elite ? `${op.trait}|${op.elite}` : op.trait),
   };
 }
@@ -164,6 +179,7 @@ function equipmentDocument(item: Equipment, advanced: boolean): SearchDocument {
   return {
     name: item.name,
     terms: [...(item.roles ?? []), item.covenant ?? '', `${item.tier}阶`],
+    exactTerms: tierSearchTerms(item.tier),
     body: normalize(
       advanced ? `${item.effect}|${item.advanced ?? ''}` : item.effect,
     ),
@@ -316,39 +332,62 @@ type Section =
   | 'trainings'
   | 'bounties';
 
-/** 返回各目录的有序条目、按最高分排列的可跳转分组和回车目标。并列时沿用原有目录优先级。 */
+interface SearchOperatorFilter {
+  /** 根据干员名称判断是否属于本局禁池。 */
+  isBanned: (name: string) => boolean;
+  /** 为 true 时从可见结果和回车目标中排除禁池干员。 */
+  hideBanned: boolean;
+}
+
+/** 返回各目录的有序条目、禁池命中数和回车目标。可选禁池过滤仅作用于固定干员。 */
 export function searchResults(
   query: SearchQuery,
   builds: readonly SearchBuild[] = [],
+  operatorFilter?: SearchOperatorFilter,
 ) {
-  const sections: {key: Section; score: number; target: SearchQuickTarget}[] =
+  const sections: {key: Section; score: number; target: SearchQuickTarget | null}[] =
     [];
+  function groupHits<T>(
+    key: Section,
+    kind: SearchQuickTarget['kind'],
+    hits: readonly {item: T; score: number}[],
+    id: (item: T) => string,
+    emptyScore?: number,
+  ): T[] {
+    const first = hits[0];
+    const score = first?.score ?? emptyScore;
+    if (score !== undefined) {
+      sections.push({key, score, target: first ? {kind, id: id(first.item)} : null});
+    }
+    return hits.map(({item}) => item);
+  }
   function group<T>(
     key: Section,
     kind: SearchQuickTarget['kind'],
     items: readonly T[],
     describe: (item: T) => SearchDocument,
     id: (item: T) => string,
-    tieBreak?: (a: T, b: T) => number,
   ): T[] {
-    const hits = ranked(items, describe, query, tieBreak);
-    const first = hits[0];
-    if (first)
-      sections.push({
-        key,
-        score: first.score,
-        target: {kind, id: id(first.item)},
-      });
-    return hits.map(({item}) => item);
+    return groupHits(key, kind, ranked(items, describe, query), id);
   }
   const byName = (item: {name: string}) => item.name;
-  const operators = group(
-    'operators',
-    'op',
+  const operatorHits = ranked(
     OPERATORS,
     fullOperator,
-    byName,
+    query,
     (a, b) => a.tier - b.tier,
+  );
+  const allowedOperatorHits = operatorFilter
+    ? operatorHits.filter(({item}) => !operatorFilter.isBanned(item.name))
+    : operatorHits;
+  const bannedOperatorCount = operatorHits.length - allowedOperatorHits.length;
+  const operators = groupHits(
+    'operators',
+    'op',
+    operatorFilter?.hideBanned ? allowedOperatorHits : operatorHits,
+    byName,
+    // 即使全被隐藏，也保留干员分组入口供玩家恢复。
+    operatorHits[0]?.score,
   );
   const additional = group(
     'additional',
@@ -397,6 +436,7 @@ export function searchResults(
   sections.sort((a, b) => b.score - a.score);
   return {
     operators,
+    bannedOperatorCount,
     additional,
     covenants,
     equipment,
@@ -407,14 +447,15 @@ export function searchResults(
     bounties,
     glossary: query.text ? searchGlossary(query.text, false) : [],
     order: sections.map((section) => section.key),
-    top: sections[0]?.target ?? null,
+    top: sections.find(({target}) => target)?.target ?? null,
   };
 }
 
-/** 全局搜索框回车打开与结果页首个可操作条目相同的目标；空查询或仅有词典释义时返回 null。 */
+/** 返回符合相同禁池筛选的首个可操作结果；没有可操作结果时返回 null。 */
 export function topSearchTarget(
   rawQuery: string,
   builds: readonly SearchBuild[] = [],
+  operatorFilter?: SearchOperatorFilter,
 ): SearchQuickTarget | null {
-  return searchResults(prepareSearchQuery(rawQuery), builds).top;
+  return searchResults(prepareSearchQuery(rawQuery), builds, operatorFilter).top;
 }

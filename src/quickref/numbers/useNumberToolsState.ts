@@ -19,6 +19,11 @@ interface NumberToolsState {
     level: number;
     shopMode: ShopMode;
   };
+  refreshBudget: {
+    funds: number | '';
+    reserve: number | '';
+    upgradeCost: number | '';
+  };
   roundDifficulty: number;
 }
 
@@ -34,6 +39,11 @@ const state = reactive<NumberToolsState>({
   economy: {
     level: 4,
     shopMode: 'advanced',
+  },
+  refreshBudget: {
+    funds: '',
+    reserve: 0,
+    upgradeCost: 0,
   },
   roundDifficulty: 1,
 });
