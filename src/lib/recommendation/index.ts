@@ -9,7 +9,11 @@ export type {
   DeploymentAdvice,
   RecruitAdvice,
 } from './live/advisorTypes.ts';
-export {recommendDeployments, recommendRecruits} from './live/runAdvisor.ts';
+export {
+  recommendDeploymentBeforePurchase,
+  recommendDeployments,
+  recommendRecruits,
+} from './live/runAdvisor.ts';
 export {
   alternatesFor,
   banReplace,

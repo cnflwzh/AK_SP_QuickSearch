@@ -1,6 +1,6 @@
 /** 免费调阵搜索；不触发获得奖励，也不写入持有记录。 */
 import { type Plan } from '../../plans/model.ts';
-import { createLineupEvaluator } from '../planning.ts';
+import { createRunLineupEvaluator } from './advisorBuild.ts';
 import {
 createRunPreference,
 createValueContext,
@@ -44,11 +44,7 @@ export function evaluateDeployments(
   const lineup = deployedLineup(run),
     reserve = reserveLineup(run);
   const context = createValueContext(run);
-  const evaluate = createLineupEvaluator(lineup, run.layers, {
-    goal: runLineupGoal(run),
-    reserve,
-    bannedCovenants: effectiveBans(run),
-  });
+  const evaluate = createRunLineupEvaluator(run, lineup, reserve, runLineupGoal(run));
   const oldValue = teamValue(lineup, reserve, context);
   const candidates = candidateName === undefined
     ? reserve

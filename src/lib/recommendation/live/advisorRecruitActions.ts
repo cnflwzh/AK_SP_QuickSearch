@@ -7,16 +7,15 @@ import {
 } from '../../plans/covenants.ts';
 import {type PlanOp} from '../../plans/model.ts';
 import {
-  createLineupEvaluator,
   type LineupEvaluation,
   type LineupGoal,
 } from '../planning.ts';
+import {createRunLineupEvaluator} from './advisorBuild.ts';
 import {evaluateDeployments} from './advisorDeployments.ts';
 import {explainLineupChange} from './advisorEvaluation.ts';
 import type {AdvisorPreferenceEvaluator} from './advisorPreferences.ts';
 import {
   advisorDeploymentLimit,
-  effectiveBans,
   eliteCopyCount,
 } from './advisorState.ts';
 import type {
@@ -117,6 +116,12 @@ function evaluateOwnedRecruit(
     evaluateLineup,
     evaluateProductionDelta,
   } = search;
+  // 商店只记录眼前这一张。末轮未成精锐的对子没有下回合可追，
+  // 仍由调用方正常计算获得特质、奖励和价格，以及本轮实际能完成的晋升。
+  const finalRound =
+    search.valueContext.totalRounds != null &&
+    search.run.round === search.valueContext.totalRounds;
+  const pairProgress = finalRound ? 0 : existing.deployed ? 20 : 10;
   let resultingStats = previousStats;
   let field = lineup;
   if (existing.deployed) {
@@ -129,7 +134,7 @@ function evaluateOwnedRecruit(
     field = upgraded;
     advice.breakdown.lineup = evaluation.score;
     advice.breakdown.production = evaluateProductionDelta(upgraded, reserve);
-    advice.breakdown.collection = promotes ? 75 : 20;
+    advice.breakdown.collection = promotes ? 75 : pairProgress;
     advice.score =
       evaluation.score +
       advice.breakdown.production +
@@ -148,12 +153,17 @@ function evaluateOwnedRecruit(
       const existingSlot = reserve.find((slot) => slot.name === operator.name)!;
       return evaluateReservePromotion(search, existingSlot);
     }
-    advice.breakdown.collection = 10;
+    advice.breakdown.collection = pairProgress;
     advice.breakdown.production = evaluateProductionDelta(lineup, reserve);
     advice.score = advice.breakdown.collection + advice.breakdown.production;
     advice.reasons = ['整备区凑成两张，可保留合成'];
     advice.label = '留对子';
     advice.kind = 'pair';
+  }
+  if (finalRound && !promotes) {
+    advice.reasons.unshift(
+      '这是已录赛制的最后一轮，买这张还不能晋升。若刷新到同名牌，可重新评估合成',
+    );
   }
   return {advice, field, reserve, stats: resultingStats};
 }
@@ -215,7 +225,7 @@ function chooseRecruitPlacement(
   }
   if (!lineup.length) return {best, bench, hasSpace};
   // 换人必须比保留场上成员有实际收益。单独校验部署改善，防止把整备区本已生效的经济盟约算给换人。
-  let evaluateDeployment: ReturnType<typeof createLineupEvaluator> | undefined;
+  let evaluateDeployment: ReturnType<typeof createRunLineupEvaluator> | undefined;
   let bestSwapPreference: number | undefined;
   for (const [index, outgoing] of lineup.entries()) {
     const field = [...lineup];
@@ -239,11 +249,7 @@ function chooseRecruitPlacement(
           benchWithoutCandidate !== search.reserve ||
           [...own, ...granted].some((name) => RESERVE_COVENANTS.has(name));
         evaluateDeployment = changesReserve
-          ? createLineupEvaluator(lineup, run.layers, {
-              goal,
-              reserve: purchasedReserve,
-              bannedCovenants: effectiveBans(run),
-            })
+          ? createRunLineupEvaluator(run, lineup, purchasedReserve, goal)
           : evaluateLineup;
       }
       if (!evaluateDeployment(swap.field, swap.reserve).improves) continue;
@@ -353,11 +359,7 @@ function evaluateReservePromotion(
       ? lineup.map((slot) => (slot === outgoing ? existing : slot))
       : [...lineup, existing];
     const freeReserve = outgoing ? [...remaining, outgoing] : remaining;
-    const evaluate = createLineupEvaluator(field, run.layers, {
-      goal,
-      reserve: freeReserve,
-      bannedCovenants: effectiveBans(run),
-    });
+    const evaluate = createRunLineupEvaluator(run, field, freeReserve, goal);
     freeDeployment = {
       field,
       stats: evaluate(field).stats,

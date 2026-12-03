@@ -244,6 +244,16 @@ export interface Covenant {
 export interface BuildDetails {
   /** 主选干员名到同位置备选名单；载入预设时写入规划器的备选栏。 */
   readonly alternatives?: Readonly<Record<string, readonly string[]>>;
+  /** 低本过渡时优先留的干员，可包含后期会换下的干员。 */
+  readonly openingPicks?: readonly string[];
+  /** 两名干员均在场时可尝试的配合。tip 说明操作条件，依赖的盟约缺席时忽略该配合。 */
+  readonly pairings?: readonly {
+    readonly members: readonly [string, string];
+    readonly tip: string;
+    /** 此站位配合要求第一名干员面朝第二名。 */
+    readonly facesPartner?: boolean;
+    readonly covenant?: string;
+  }[];
   readonly tagline: string;
   readonly lineup: readonly string[];
   readonly strategies: readonly string[];
@@ -252,6 +262,8 @@ export interface BuildDetails {
 }
 
 export interface CoreBuild extends BuildDetails {
+  /** 已校订的精简池流派名称，由 buildByName 解析。 */
+  readonly restrictedVariant?: string;
   readonly carries: readonly string[];
   readonly addons: readonly string[];
 }

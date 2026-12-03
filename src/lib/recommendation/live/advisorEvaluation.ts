@@ -1,7 +1,7 @@
 /** 招募与免费调阵共用的评估输入及结果说明。 */
 import { OPERATORS } from '../../../../data/index.ts';
 import type { Plan,PlanOp } from '../../plans/model.ts';
-import type { LineupEvaluation } from '../planning.ts';
+import type { RunLineupEvaluation } from './advisorBuild.ts';
 import { createAdvisorPreferenceEvaluator } from './advisorPreferences.ts';
 import { advisorRoundLimit } from './advisorRules.ts';
 import { createRecruitmentPool,effectiveBans } from './advisorState.ts';
@@ -44,12 +44,12 @@ export function createRunPreference(
   });
 }
 /** 仅负责局内页面的文案；盟约评分和变化判断来自共用评估器。 */
-export function explainLineupChange(evaluation: LineupEvaluation): {
+export function explainLineupChange(evaluation: RunLineupEvaluation): {
   reasons: string[];
   losses: string[];
 } {
-  const reasons: string[] = [],
-    losses: string[] = [];
+  const reasons = [...(evaluation.guideReasons ?? [])],
+    losses = [...(evaluation.guideLosses ?? [])];
   for (const { covenant, kind, before, after } of evaluation.changes) {
     if (kind === 'off') {
       losses.push(`${covenant}失效`);

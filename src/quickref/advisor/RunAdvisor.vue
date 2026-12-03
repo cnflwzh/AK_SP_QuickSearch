@@ -34,6 +34,7 @@ import AdvisorRecommendations from './AdvisorRecommendations.vue';
 import AdvisorDeployments from './AdvisorDeployments.vue';
 import AdvisorPoolSettings from './AdvisorPoolSettings.vue';
 import ConfirmButton from '../components/ConfirmButton.vue';
+import StatusNotice from '../components/StatusNotice.vue';
 import SubTabs, {
   subTabPanelAttrs,
   type SubTabDirection,
@@ -64,6 +65,7 @@ const {
   covenants,
   recommendations,
   deploymentRecommendations,
+  shopAfterDeployment,
   notice,
   saveFailed,
   canUndo,
@@ -254,6 +256,15 @@ const directionNote = computed(() =>
     : run.value.mainCovenant === 'mixed'
       ? '混搭 · 比较整队收益'
       : '主轴未定 · 随来牌判断，可在「方向 / 禁用」手选',
+);
+const canPassShop = computed(
+  () =>
+    run.value.candidateSource === 'shop' &&
+    run.value.shop.length > 0 &&
+    recommendations.value.length > 0 &&
+    recommendations.value.every(
+      (pick) => pick.affordable === false || pick.score <= 0,
+    ),
 );
 const adviceEmptyMessage = computed(() =>
   poolConflicts.value.length
@@ -587,6 +598,23 @@ function startNewRun(): void {
               <small>只比较这批牌，按收益排序</small>
             </span>
           </button>
+          <StatusNotice v-if="shopAfterDeployment">
+            先让 <b>{{ shopAfterDeployment.deployment.name }}</b>
+            {{ shopAfterDeployment.deployment.replace ? `替换${shopAfterDeployment.deployment.replace}` : '填入空位' }}，
+            <template v-if="shopAfterDeployment.purchase">
+              再买 <b>{{ shopAfterDeployment.purchase.operator.name }}</b>。
+            </template>
+            <template v-else>本店可跳过。</template>
+            <button
+              type="button"
+              class="btn ra-deploy-button"
+              @click="advisor.setDeployment(shopAfterDeployment.deployment.name, true, shopAfterDeployment.deployment.replace)">
+              记录调阵，重看商店
+            </button>
+          </StatusNotice>
+          <p v-else-if="canPassShop" class="ra-direction-note">
+            本店可跳过。按已录资金和阵容，当前没有值得买入的候选。
+          </p>
           <AdvisorRecommendations
             :advice="recommendations"
             :blocked="blockedShop"
@@ -603,7 +631,7 @@ function startNewRun(): void {
           <details class="ra-method">
             <summary>建议依据</summary>
             <p>
-              优先推进主盟约目标，结合特质产出、精锐和装备评估。可在「方向 /
+              按主盟约目标、特质产出和已有投入比较动作。主轴明确后，低本参考过渡牌，成型时参考卡池对应的阵容与场上配合。可在「方向 /
               禁用」补充模式、回合、资金与层数。资金随局面手动更新。晋升奖励选中一张后清空其余候选。3
               人目标为混搭留位，6 人目标追人数强化。禁用牌不参与推荐；{{
                 reserveCovenantNames

@@ -6,6 +6,7 @@ import {
   OPERATORS,
   RESERVE_COVENANTS,
   isCoreCovenant,
+  type Build,
   type Operator,
 } from '../../../data/index.ts';
 import {isBanned, recommendedBuild} from './eligibility.ts';
@@ -56,6 +57,10 @@ export interface LineupGoal {
 export interface LineupEvaluationOptions {
   /** undefined 自动识别；null 表示尚未确定主轴。 */
   goal?: LineupGoal | null;
+  /** undefined 沿用主盟约预设；null 表示当前目标不套用预设。 */
+  build?: Build | null;
+  /** 局内追六人时，将部分四、五人的进度分留到真正达到人数强化时兑现。 */
+  deferMainBonusProgress?: boolean;
   reserve?: readonly PlanOp[];
   bannedCovenants?: ReadonlySet<string>;
 }
@@ -180,15 +185,19 @@ function createCountScorer(
   before = covenantStats(ops, layers, options.reserve, options.bannedCovenants),
 ): (counts: Uint8Array) => number {
   const main = evaluationGoal(ops, bans, options.goal);
-  const support = new Set(
-    main ? (recommendedBuild(main.covenant)?.addons ?? []) : [],
-  );
+  const build =
+    options.build === undefined && main ? recommendedBuild(main.covenant) : options.build;
+  const support = new Set(build?.addons);
   const original = new Map(before.map((stat) => [stat.name, stat]));
   const goals = COV_RULES.map((rule) => {
     const was = original.get(rule.name);
     return {
       ...rule,
       banned: bans.has(rule.name),
+      deferProgress:
+        options.deferMainBonusProgress &&
+        main?.covenant === rule.name &&
+        main.target === rule.bonusNeed,
       activation: was?.active
         ? rule.core
           ? 1000
@@ -246,6 +255,10 @@ function createCountScorer(
             (layers[goal.name] ?? 0) >= goal.bonusLayers);
       score += (active ? goal.activation : 0) + (bonus ? goal.bonus : 0);
       score += (goal.progress * Math.min(count, goal.target)) / goal.target;
+      // 尚未开出任何新效果的中间位仍保留大部分主轴分；跨到强化门槛时恢复全部分数。
+      if (goal.deferProgress && active && count < goal.bonusNeed) {
+        score -= 30 * (count - goal.need);
+      }
     }
     return score;
   };
@@ -320,17 +333,19 @@ export function createLineupEvaluator(
   );
   const bans = options.bannedCovenants ?? new Set<string>();
   const goal = evaluationGoal(ops, bans, options.goal);
+  const build =
+    options.build === undefined && goal ? recommendedBuild(goal.covenant) : options.build;
   const scoreCounts = createCountScorer(
     ops,
     layers,
     bans,
-    {...options, goal},
+    {...options, goal, build: build ?? null},
     before,
   );
   const initial = scoreCounts(lineupCounts(ops, options.reserve));
-  const carries = new Set(
-    goal ? (recommendedBuild(goal.covenant)?.carries ?? []) : [],
-  );
+  const carries = new Set(build?.carries);
+  // 局内已有适用卡表时，换下核心输出也要扣回完整的位置价值。
+  const carryWeight = options.build ? 40 : 20;
   const carrierCount = (lineup: readonly PlanOp[]) =>
     new Set(
       lineup.filter((slot) => carries.has(slot.name)).map((slot) => slot.name),
@@ -341,7 +356,7 @@ export function createLineupEvaluator(
     const changes = changedCovenants(before, stats, goal);
     const carrierGain = carrierCount(next) - initialCarriers;
     const score =
-      scoreCounts(lineupCounts(next, reserve)) - initial + carrierGain * 20;
+      scoreCounts(lineupCounts(next, reserve)) - initial + carrierGain * carryWeight;
     const improves =
       score > 0 &&
       (carrierGain > 0 ||

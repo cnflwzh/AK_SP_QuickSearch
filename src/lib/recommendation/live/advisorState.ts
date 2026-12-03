@@ -25,7 +25,7 @@ import {
   isBanned,
   type LineupGoal,
 } from '../planning.ts';
-import {sanitizeFrontTargets} from './advisorPosition.ts';
+import {clearMovedFrontTargets, sanitizeFrontTargets} from './advisorPosition.ts';
 import {
   ADVISOR_FORMATS,
   ADVISOR_MODES,
@@ -341,6 +341,31 @@ export function reserveLineup(run: AdvisorRun): PlanOp[] {
   return run.operators
     .filter((operator) => !operator.deployed)
     .map((operator) => planSlot(run, operator));
+}
+/** 在草稿上执行一次调阵。满员上场须指定有效换下位，错误时保留原状态；移动后清除相关站位。 */
+export function changeAdvisorDeployment(
+  draft: AdvisorRun,
+  name: string,
+  active: boolean,
+  replace = '',
+): string | void {
+  const operator = draft.operators.find((item) => item.name === name);
+  if (!operator) return '未找到这名干员';
+  if (operator.deployed === active) return;
+  const moved = new Set([name]);
+  const onField = draft.operators.filter((item) => item.deployed);
+  if (active && (replace || onField.length >= advisorDeploymentLimit(draft))) {
+    const outgoing = onField.find((item) => item.name === replace);
+    if (!outgoing) {
+      return replace
+        ? '要换下的干员已不在场上，请重新选择'
+        : `场上已有${advisorDeploymentLimit(draft)}名，请先选择要换下的干员`;
+    }
+    outgoing.deployed = false;
+    moved.add(outgoing.name);
+  }
+  operator.deployed = active;
+  draft.frontTargets = clearMovedFrontTargets(draft.frontTargets, moved);
 }
 /** 只采用当前数据可证明的价格区间，不把未知折扣当成免费。 */
 export function recruitPriceRange(

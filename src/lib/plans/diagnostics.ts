@@ -176,6 +176,91 @@ function bestRoleBorrowPlan(
   };
 }
 
+/** 共用上场、精锐、装备触发与盟约门槛；只有 Box 诊断需要记录元素来源的依赖。 */
+function visitCombatSources(
+  field: readonly PlanOp[],
+  stats: readonly CovenantStat[],
+  add: (role: CombatRole, source: string, requiredBody?: Operator) => void,
+  addElement?: (element: ElementalCondition, requiredBody?: Operator) => void,
+  addConditionalElement?: (op: Operator) => void,
+): boolean {
+  const artsMembers = new Set<string>();
+  let hasDamage = false;
+  for (const stat of stats) {
+    if (!stat.active) continue;
+    const covenant = COVENANTS[stat.name];
+    for (const role of covenant.roles ?? []) add(role, stat.name);
+    if (covenant.memberArtsDamage) {
+      for (const name of stat.members) artsMembers.add(name);
+    }
+    if (stat.bonusActive) {
+      for (const role of covenant.bonusRoles ?? []) add(role, stat.name);
+      for (const element of covenant.bonusElements ?? [])
+        addElement?.(element);
+    }
+  }
+
+  for (const slot of field) {
+    const op = OPERATOR[slot.name];
+    if (op.combatAction !== '无伤害') hasDamage = true;
+    const minimumField = op.minimumFieldRoles;
+    for (const role of operatorRolesAtElite(op, slot.elite)) {
+      if (
+        minimumField &&
+        field.length < minimumField.count &&
+        minimumField.roles.includes(role)
+      ) {
+        continue;
+      }
+      if (role === '元素输出') {
+        if (op.elementalPrerequisites?.length) {
+          addConditionalElement?.(op);
+          continue;
+        }
+        for (const element of op.inflictsElements ?? [])
+          addElement?.(element, op);
+      }
+      add(role, op.name, op);
+    }
+    if (!slot.eq.length) continue;
+    const equipment = slot.eq.map((name) => EQUIP[name]).filter(Boolean);
+    const gainsArts =
+      artsMembers.has(slot.name) ||
+      equipment.some((eq) => eq.grantsArtsOnDamage);
+    for (const eq of equipment) {
+      if (!canTrigger(eq.roleTrigger, op, gainsArts)) continue;
+      for (const role of eq.roles ?? []) {
+        if (role === '阻挡' && !op.melee) continue;
+        add(
+          role,
+          `${op.name}·${eq.name}`,
+          eq.roleTrigger || role === '阻挡' ? op : undefined,
+        );
+      }
+      for (const element of eq.inflictsElements ?? [])
+        addElement?.(element, eq.roleTrigger ? op : undefined);
+    }
+  }
+
+  return hasDamage;
+}
+
+/** 采集实际场上的基础职能及是否有能造成伤害的干员，复用已算好的盟约状态，不涉及 Box 和助战。 */
+export function fieldCombatCoverage(
+  ops: readonly PlanOp[],
+  stats: readonly CovenantStat[],
+): {roles: ReadonlySet<CombatRole>; hasDamage: boolean} {
+  const roles = new Set<CombatRole>();
+  const hasDamage = visitCombatSources(
+    ops.filter(isActiveSlot),
+    stats,
+    (role) => {
+      if (ESSENTIAL_ROLES.has(role)) roles.add(role);
+    },
+  );
+  return {roles, hasDamage};
+}
+
 /**
  * 返回传入阵容的职能及来源。stats 可传入已按指定层数和人数计算的盟约状态。
  * 有当前赛季 Box 时，标记依赖未借本体的来源。替补继承盟约与特质，原型的技能和
@@ -191,7 +276,6 @@ export function diagnoseLineup(
   const providers = new Map<CombatRole, Set<string>>();
   const roleDependencies = new Map<CombatRole, number[]>();
   const elementDependencies = new Map<ElementalCondition, number[]>();
-  const artsMembers = new Set<string>();
   const conditionalElements: Operator[] = [];
   const activeBox = hasBoxEntries(box) ? box : undefined;
   const field = ops.filter(isActiveSlot);
@@ -208,60 +292,14 @@ export function diagnoseLineup(
     recordSource(roleDependencies, role, required);
   }
 
-  for (const stat of stats) {
-    if (!stat.active) continue;
-    const covenant = COVENANTS[stat.name];
-    for (const role of covenant.roles ?? []) add(role, stat.name);
-    if (covenant.memberArtsDamage) {
-      for (const name of stat.members) artsMembers.add(name);
-    }
-    if (stat.bonusActive) {
-      for (const role of covenant.bonusRoles ?? []) add(role, stat.name);
-      for (const element of covenant.bonusElements ?? [])
-        recordSource(elementDependencies, element, 0);
-    }
-  }
-
-  for (const slot of field) {
-    const op = OPERATOR[slot.name];
-    const body = requiredBody(op);
-    const minimumField = op.minimumFieldRoles;
-    for (const role of operatorRolesAtElite(op, slot.elite)) {
-      if (
-        minimumField &&
-        field.length < minimumField.count &&
-        minimumField.roles.includes(role)
-      ) {
-        continue;
-      }
-      if (role === '元素输出') {
-        if (op.elementalPrerequisites?.length) {
-          conditionalElements.push(op);
-          continue;
-        }
-        for (const element of op.inflictsElements ?? [])
-          recordSource(elementDependencies, element, body);
-      }
-      add(role, op.name, body);
-    }
-    const equipment = slot.eq.map((name) => EQUIP[name]).filter(Boolean);
-    const gainsArts =
-      artsMembers.has(slot.name) ||
-      equipment.some((eq) => eq.grantsArtsOnDamage);
-    for (const eq of equipment) {
-      if (!canTrigger(eq.roleTrigger, op, gainsArts)) continue;
-      for (const role of eq.roles ?? []) {
-        if (role === '阻挡' && !op.melee) continue;
-        add(
-          role,
-          `${op.name}·${eq.name}`,
-          eq.roleTrigger || role === '阻挡' ? body : 0,
-        );
-      }
-      for (const element of eq.inflictsElements ?? [])
-        recordSource(elementDependencies, element, eq.roleTrigger ? body : 0);
-    }
-  }
+  visitCombatSources(
+    field,
+    stats,
+    (role, source, body) => add(role, source, body ? requiredBody(body) : 0),
+    (element, body) =>
+      recordSource(elementDependencies, element, body ? requiredBody(body) : 0),
+    (op) => conditionalElements.push(op),
+  );
 
   for (const op of conditionalElements) {
     for (const element of op.elementalPrerequisites ?? []) {

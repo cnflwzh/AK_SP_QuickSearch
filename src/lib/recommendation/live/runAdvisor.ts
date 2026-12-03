@@ -5,11 +5,14 @@ import {
   OPERATORS,
   STRATEGIES,
   operatorPrice,
+  type Build,
   type Operator,
 } from '../../../../data/index.ts';
 import {covenantStats} from '../../plans/covenants.ts';
 import {type Plan, type PlanOp} from '../../plans/model.ts';
-import {createLineupEvaluator, recommendedBuild} from '../planning.ts';
+import {recommendedBuild} from '../planning.ts';
+import {createRunLineupEvaluator, runReferenceBuild} from './advisorBuild.ts';
+import {recommendDeployments} from './advisorDeployments.ts';
 import {createRunPreference, createValueContext} from './advisorEvaluation.ts';
 import {
   evaluateRecruitAction,
@@ -17,6 +20,7 @@ import {
 } from './advisorRecruitActions.ts';
 import {advisorRoundLimit, promotionRewardTier} from './advisorRules.ts';
 import {
+  changeAdvisorDeployment,
   createRecruitmentPool,
   deployedLineup,
   effectiveBans,
@@ -30,6 +34,7 @@ import {
 import {explainStrategyTransition} from './advisorStrategy.ts';
 import type {
   AdvisorRun,
+  DeploymentAdvice,
   RecordedOperator,
   RecruitAdvice,
 } from './advisorTypes.ts';
@@ -43,7 +48,7 @@ import {
   teamValue,
 } from './advisorValue.ts';
 // 保留已有入口，页面与外部调用不必随内部职责拆分调整路径。
-export {recommendDeployments} from './advisorDeployments.ts';
+export {recommendDeployments};
 export {
   MAX_RECORDED_EQUIPMENT,
   MAX_SHOP_CANDIDATES,
@@ -163,11 +168,8 @@ export function recommendRecruits(
     reserve,
     effectiveBans(run),
   );
-  const evaluateLineup = createLineupEvaluator(lineup, run.layers, {
-    goal,
-    reserve,
-    bannedCovenants: effectiveBans(run),
-  });
+  const build = runReferenceBuild(run, goal);
+  const evaluateLineup = createRunLineupEvaluator(run, lineup, reserve, goal, build);
   const valueContext = createValueContext(run);
   const baselineTeamValue = teamValue(lineup, reserve, valueContext);
   const owned = new Map(
@@ -207,6 +209,7 @@ export function recommendRecruits(
     valueContext,
     baselineTeamValue,
     owned,
+    build,
   };
   return candidates
     .map((operator) => evaluateRecruitCandidate(operator, evaluationContext))
@@ -214,6 +217,7 @@ export function recommendRecruits(
     .slice(0, Math.max(0, limit));
 }
 interface RecruitEvaluationContext extends RecruitActionContext {
+  build?: Build;
   owned: ReadonlyMap<string, RecordedOperator>;
 }
 /** 单个候选依次经过动作搜索、收益解释、预算限制；仅在相同规则收益的动作与候选之间比较偏好。 */
@@ -223,7 +227,7 @@ function evaluateRecruitCandidate(
 ): RecruitAdvice {
   const {run, lineup, previousStats, goal, preference, valueContext, owned} =
     evaluationContext;
-  const build = goal ? recommendedBuild(goal.covenant) : undefined;
+  const {build} = evaluationContext;
   const existing = owned.get(operator.name);
   const advice: RecruitAdvice = {
     operator,
@@ -283,14 +287,13 @@ function evaluateRecruitCandidate(
       advice.reasons.unshift(
         `主盟约${goal.covenant} ${previous}→${current} / ${goal.target}，优先补主轴`,
       );
-    } else if (build?.carries?.includes(operator.name)) {
-      advice.reasons.unshift(
-        `${goal.covenant}预设的核心输出${existing ? '，继续提升精锐' : '，可替换过渡位'}`,
-      );
     } else if (
-      build?.addons?.some((covenant) => operator.covenants.includes(covenant))
+      build?.carries?.includes(operator.name) &&
+      action.field.some((slot) => slot.name === operator.name)
     ) {
-      advice.reasons.push(`可补${goal.covenant}主轴的附加盟约配合`);
+      advice.reasons.unshift(
+        `${build.name}预设的核心输出${existing ? '，继续提升精锐' : '，可替换过渡位'}`,
+      );
     }
   }
   const covenantProduction = covenantProductionValue(
@@ -409,6 +412,14 @@ function evaluateRecruitCandidate(
       `已录晋升奖励：免费选择，奖励等阶为${promotionRewardTier(run.level)}；不计算抽中概率`,
     );
   }
+  if (advice.kind === 'pair' && advice.breakdown.collection === 0) {
+    advice.label =
+      acquisition.score > 0
+        ? '获得收益'
+        : run.candidateSource === 'promotion'
+          ? '免费留对'
+          : '可暂缓';
+  }
   applyPurchaseBudget(run, operator, advice);
   const strategy = strategyAffinity(run, operator, promotes);
   const equipment = equipmentAffinity(run, operator);
@@ -485,4 +496,65 @@ function compareRecruitAdvice(
     (OPERATOR_ORDER.get(first.operator.name) ?? 0) -
       (OPERATOR_ORDER.get(second.operator.name) ?? 0)
   );
+}
+
+// 相当于补一个空上场位的收益。仅靠同分排序或几分小幅波动，不提示多做一步调阵。
+const MIN_SHOP_GAIN = 10;
+
+/**
+ * 预览最佳一次免费调阵之后的普通商店。返回要记录的调阵及后续首选；
+ * purchase 为 null 表示调阵后可跳过整店。无足够差异时函数返回 null。
+ * 不修改本局、资金或商店。页面可传入已计算的当前排名和调阵。
+ */
+export function recommendDeploymentBeforePurchase(
+  run: AdvisorRun,
+  savedPlans: readonly Plan[] = [],
+  currentRanking?: readonly RecruitAdvice[],
+  bestDeployment?: DeploymentAdvice | null,
+): {deployment: DeploymentAdvice; purchase: RecruitAdvice | null} | null {
+  if (!run.shop.length || run.candidateSource !== 'shop' || run.funds === null)
+    return null;
+  const deployment =
+    bestDeployment === undefined
+      ? recommendDeployments(run, 1, savedPlans)[0]
+      : bestDeployment;
+  if (!deployment) return null;
+  const ranking =
+    currentRanking ?? recommendRecruits(run, run.shop.length, savedPlans);
+  const canBuy = (item: RecruitAdvice) =>
+    item.affordable === true && item.kind !== 'skip';
+  if (!ranking.some(canBuy)) return null;
+  const current = ranking.find((item) => canBuy(item) && item.score > 0);
+  const preview = {...run, operators: run.operators.map((op) => ({...op}))};
+  if (changeAdvisorDeployment(preview, deployment.name, true, deployment.replace))
+    return null;
+  const next = recommendRecruits(preview, run.shop.length, savedPlans);
+  // 折扣未核实的正收益牌仍可能买得起，这种情况下不建议放弃整店。
+  if (
+    current &&
+    deployment.score - current.score >= MIN_SHOP_GAIN &&
+    !next.some(
+      (item) => item.kind !== 'skip' && item.affordable !== false && item.score > 0,
+    )
+  ) {
+    return {deployment, purchase: null};
+  }
+  const purchase = next.find(canBuy);
+  if (
+    !purchase ||
+    purchase.operator.name === current?.operator.name ||
+    purchase.replace === deployment.name
+  )
+    return null;
+  const oldPickAfterMove = next.find(
+    (item) => item.operator.name === current?.operator.name,
+  );
+  // 调阵后仍买原首选（或跳过）与改买新首选比较，避免把免费调阵本身当成买牌的价值。
+  const alternative = Math.max(0, oldPickAfterMove?.score ?? 0);
+  if (
+    purchase.score - alternative < MIN_SHOP_GAIN ||
+    deployment.score + purchase.score - (current?.score ?? 0) < MIN_SHOP_GAIN
+  )
+    return null;
+  return {deployment, purchase};
 }

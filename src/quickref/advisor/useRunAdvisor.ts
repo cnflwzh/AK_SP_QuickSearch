@@ -24,6 +24,7 @@ import {
 import {covenantStats, MAX_LAYERS, usesLayers} from '../../lib/plans/core.ts';
 import {
   advisorDeploymentLimit,
+  changeAdvisorDeployment,
   deployedLineup,
   eliteCopyCount,
   MAX_SHOP_CANDIDATES,
@@ -36,6 +37,7 @@ import {
 } from '../../lib/recommendation/live/advisorState.ts';
 import {type RecordedOperator} from '../../lib/recommendation/live/advisorTypes.ts';
 import {
+  recommendDeploymentBeforePurchase,
   recommendRecruits,
   recommendDeployments,
 } from '../../lib/recommendation/index.ts';
@@ -74,6 +76,14 @@ const recommendations = computed(() =>
 );
 const deploymentRecommendations = computed(() =>
   recommendDeployments(run.value, 3, savedPlans),
+);
+const shopAfterDeployment = computed(() =>
+  recommendDeploymentBeforePurchase(
+    run.value,
+    savedPlans,
+    rankedRecommendations.value,
+    deploymentRecommendations.value[0] ?? null,
+  ),
 );
 const deployed = computed(() =>
   run.value.operators.filter((operator) => operator.deployed),
@@ -188,33 +198,9 @@ export function useRunAdvisor() {
   }
   /** 切换上场状态；显式替换不受空位影响，满员时必须选择换下对象，装备随原持有者保留。 */
   function setDeployment(name: string, active: boolean, replace = ''): boolean {
-    return change(`${name}${active ? '已上场' : '已移入整备区'}`, (draft) => {
-      const operator = draft.operators.find((item) => item.name === name);
-      if (!operator) {
-        return '未找到这名干员';
-      }
-      const onField = draft.operators.filter((item) => item.deployed);
-      const moved = new Set<string>();
-      if (operator.deployed !== active) {
-        moved.add(name);
-      }
-      if (
-        active &&
-        !operator.deployed &&
-        (replace || onField.length >= advisorDeploymentLimit(draft))
-      ) {
-        const outgoing = onField.find((item) => item.name === replace);
-        if (!outgoing) {
-          return replace
-            ? '要换下的干员已不在场上，请重新选择'
-            : `场上已有${advisorDeploymentLimit(draft)}名，请先选择要换下的干员`;
-        }
-        outgoing.deployed = false;
-        moved.add(outgoing.name);
-      }
-      operator.deployed = active;
-      draft.frontTargets = clearMovedFrontTargets(draft.frontTargets, moved);
-    });
+    return change(`${name}${active ? '已上场' : '已移入整备区'}`, (draft) =>
+      changeAdvisorDeployment(draft, name, active, replace),
+    );
   }
   /** 只记录当前场上已确认的身前目标；null 清除为未知，空字符串确认无人。 */
   function setFrontTarget(name: string, target: string | null): boolean {
@@ -544,6 +530,7 @@ export function useRunAdvisor() {
     covenants,
     recommendations,
     deploymentRecommendations,
+    shopAfterDeployment,
     goal,
     unavailableNames,
     poolConflicts,

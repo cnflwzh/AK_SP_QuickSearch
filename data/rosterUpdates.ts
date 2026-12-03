@@ -51,6 +51,8 @@ for (const name of BUILD_NAMES) {
   const slots = [
     ...build.lineup,
     ...(build.carries ?? []),
+    ...(build.openingPicks ?? []),
+    ...(build.pairings ?? []).flatMap((pair) => pair.members),
     ...Object.keys(build.alternatives ?? {}),
     ...Object.values(build.alternatives ?? {}).flat(),
   ];

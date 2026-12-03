@@ -14,6 +14,20 @@ import type {CoreBuild, MixedBuild} from '../../types.ts';
  */
 export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
   炎: {
+    openingPicks: ['截云', '风絮'],
+    pairings: [
+      {
+        members: ['铃兰', '仇白'],
+        facesPartner: true,
+        tip: '让仇白站在铃兰身前一格，进入休整期时可再触发仇白的获得效果',
+      },
+      {
+        members: ['华法琳', '仇白'],
+        facesPartner: true,
+        covenant: '灵巧',
+        tip: '华法琳和仇白可开灵巧。让仇白站在华法琳身前，开技能时叠层',
+      },
+    ],
     tagline: '6 炎 · 3 聚合 · 铃兰朝仇白叠灵巧',
     lineup: ['截云', '风絮', '仇白', '余', '黍', '烛煌', '铃兰', '华法琳'],
     carries: ['仇白', '烛煌', '余'],
@@ -28,6 +42,21 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
     ],
   },
   萨尔贡: {
+    openingPicks: ['泡泡', '莎草'],
+    pairings: [
+      {
+        members: ['空弦', '鸿雪'],
+        facesPartner: true,
+        covenant: '精准',
+        tip: '两人开精准。空弦朝向鸿雪，进入休整期时可给鸿雪已激活的盟约叠层',
+      },
+      {
+        members: ['华法琳', '佩佩'],
+        facesPartner: true,
+        covenant: '灵巧',
+        tip: '两人开灵巧。让华法琳站在佩佩身后一格，佩佩周围八格有单位进入眩晕或沉睡时，可给两人已激活的盟约叠层',
+      },
+    ],
     tagline: '6 萨尔贡 · 佩佩叠灵巧，鸿雪补精准输出',
     lineup: ['真言', '鸿雪', '佩佩', '森蚺', '空弦', '异客', '华法琳', '莎草'],
     carries: ['佩佩', '鸿雪', '真言'],
@@ -47,6 +76,14 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
   },
   // 坚守维：NGA 47901793 的涤火杰西卡 / 塞雷娅 / 罗比菈塔 / 白铁主轴。
   维多利亚: {
+    openingPicks: ['镜匠', '哈洛德', '罗比菈塔', '水灯心'],
+    pairings: [
+      {
+        members: ['塞雷娅', '涤火杰西卡'],
+        facesPartner: true,
+        tip: '让塞雷娅朝向涤火杰西卡，休整结束时可复制她按场上携装人数叠层的特质',
+      },
+    ],
     tagline: '6 维多利亚 · 3 坚守 · 2 助力',
     lineup: [
       '涤火杰西卡',
@@ -70,6 +107,19 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
     ],
   },
   谢拉格: {
+    openingPicks: ['角峰', '雪猎', '镜匠'],
+    pairings: [
+      {
+        members: ['凛御银灰', '初雪'],
+        facesPartner: true,
+        tip: '让初雪站在凛御银灰身前，攻击范围覆盖冻结点，以提高每战叠层上限',
+      },
+      {
+        members: ['镜匠', '初雪'],
+        covenant: '协防干员',
+        tip: '低本保留镜匠，初雪到场后两人可开协防干员',
+      },
+    ],
     tagline: '6 谢拉格 · 初雪开迅捷，角峰守前排',
     lineup: [
       '角峰',
@@ -94,6 +144,15 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
   },
   // 12 月 2 日歌蒂站位修订（小红书 6b01de49000000001802a7c5），保留聚合与灵巧主轴。
   阿戈尔: {
+    openingPicks: ['幽灵鲨', '安哲拉', '莎草'],
+    pairings: [
+      {
+        members: ['华法琳', '水月'],
+        facesPartner: true,
+        covenant: '灵巧',
+        tip: '两人开灵巧。让水月站在华法琳身前，开技能时给已激活的盟约叠层',
+      },
+    ],
     tagline: '6 阿戈尔 · 3 聚合 · 2 灵巧',
     lineup: [
       '克莱门莎',
@@ -118,6 +177,19 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
   },
   // 春分只想说乐、YaCkylove 的 12 月 2 日实战都在二本攒经济，升四后凑六叙。
   叙拉古: {
+    openingPicks: ['复奏', '奥斯塔'],
+    pairings: [
+      {
+        members: ['铃兰', '忍冬'],
+        facesPartner: true,
+        tip: '让忍冬站在铃兰身前一格，进入休整期时可再触发忍冬的获得效果',
+      },
+      {
+        members: ['忍冬', '初雪'],
+        covenant: '迅捷',
+        tip: '忍冬和初雪可开迅捷',
+      },
+    ],
     tagline: '季中入门 · 全池二本叙，六叙双迅捷',
     lineup: [
       '拉普兰德',
@@ -147,6 +219,18 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
   },
   // BV1Lq16zuEXH 与森空岛 2128042837541400191 均先拿砾，再用玛恩纳和六卡稳血。
   卡西米尔: {
+    openingPicks: ['砾', '瑕光', '野鬃'],
+    pairings: [
+      {
+        members: ['瑕光', '砾'],
+        tip: '让砾顶前排，把瑕光放在既能治疗砾又能阻挡的位置',
+      },
+      {
+        members: ['砾', '风丸'],
+        covenant: '不屈',
+        tip: '两人开不屈，砾靠部署叠层，风丸可借傀儡替换叠层',
+      },
+    ],
     tagline: '先六卡三不屈 · 后期突袭补攻速',
     lineup: [
       '玛恩纳',
@@ -174,6 +258,20 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
   },
   // 森空岛季中卡表 2128161452371485485、2128150268408447756 均推荐真理、奥尔佳、海雅、乌啾、冻河、塔露拉。
   乌萨斯: {
+    openingPicks: ['折桠', '真理', '乌啾'],
+    pairings: [
+      {
+        members: ['华法琳', '奥尔佳'],
+        facesPartner: true,
+        covenant: '灵巧',
+        tip: '两人开灵巧。让华法琳朝向奥尔佳，奥尔佳开启技能时给已激活的盟约叠层',
+      },
+      {
+        members: ['霍尔海雅', '真理'],
+        covenant: '奥术',
+        tip: '真理和霍尔海雅可开奥术',
+      },
+    ],
     tagline: '八人六乌灵奥 · 第九人选配迅捷',
     lineup: [
       '折桠',
@@ -198,6 +296,20 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
   },
   // 12 月 2 日 BV1QUkvzyEfs 与 NGA 48026835：取六伊、海沫灵巧、棘刺奥术的交集。
   伊比利亚: {
+    restrictedVariant: '伊比利亚 · 精简池入门',
+    openingPicks: ['蓝毒', '深靛', '瑰盐'],
+    pairings: [
+      {
+        members: ['旅骨', '海沫'],
+        facesPartner: true,
+        tip: '让旅骨面朝海沫，休整结束时按海沫的售出价给已激活的盟约叠层',
+      },
+      {
+        members: ['棘刺', '卡达'],
+        covenant: '奥术',
+        tip: '拿到棘刺后可配卡达开奥术',
+      },
+    ],
     tagline: '季中入门 · 蓝毒六伊，全池补灵巧',
     lineup: ['蓝毒', '海沫', '旅骨', '流明', '瑰盐', '棘刺', '卡达', '华法琳'],
     carries: ['蓝毒', '棘刺'],
@@ -220,6 +332,19 @@ export const S1_CORE_BUILDS: Readonly<Record<string, CoreBuild>> = {
   // 森空岛 2128120566608020741 与 2128173680706764708 的交集为海雅、双羊和薇薇安娜。
   // 优先凑原生三奥三聚；替补按本局禁池选，转职只作额外收益。
   莱塔尼亚: {
+    openingPicks: ['折光', '复奏', '承曦格雷伊'],
+    pairings: [
+      {
+        members: ['艾雅法拉', '霍尔海雅'],
+        covenant: '奥术',
+        tip: '四本用艾雅法拉和霍尔海雅开奥术',
+      },
+      {
+        members: ['华法琳', '霍尔海雅'],
+        facesPartner: true,
+        tip: '让霍尔海雅站在华法琳身前一格，开技能时给已激活的盟约叠层',
+      },
+    ],
     tagline: '七人三莱、三奥术、三聚合 · 第八位可补灵巧',
     lineup: [
       '艾雅法拉',
@@ -249,6 +374,19 @@ export const S1_MIXED_BUILDS: readonly MixedBuild[] = [
   {
     id: 'iberia-starter',
     name: '伊比利亚 · 精简池入门',
+    openingPicks: ['深靛', '蓝毒', '瑰盐'],
+    pairings: [
+      {
+        members: ['旅骨', '温蒂'],
+        facesPartner: true,
+        tip: '让旅骨面朝温蒂，休整结束时可按温蒂的售出价给已激活的盟约叠层',
+      },
+      {
+        members: ['瑰盐', '莎草'],
+        covenant: '聚合',
+        tip: '两人可开聚合，把治疗范围覆盖前排',
+      },
+    ],
     tagline: '个人规程 1～4 级 · 六伊、双精准、三聚合',
     lineup: ['蓝毒', '深靛', '瑰盐', '旅骨', '温蒂', '流明', '空弦', '莎草'],
     carries: ['蓝毒', '旅骨'],

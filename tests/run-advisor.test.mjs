@@ -881,7 +881,8 @@ test('all saved routes guide equal-value choices without replacing rules, funds 
     updated: 0,
   });
   const route = saved('我的炎终局', ['拜松', '诗怀雅', '夕']);
-  const run = runWith(['拜松', '诗怀雅'], {
+  // 歌蕾蒂娅已覆盖治疗、对空和群攻，两张候选均只贡献相同的炎激活收益。
+  const run = runWith(['拜松', '诗怀雅', '歌蕾蒂娅'], {
     mode: 'full',
     mainCovenant: 'mixed',
     round: 14,
@@ -890,6 +891,7 @@ test('all saved routes guide equal-value choices without replacing rules, funds 
   });
   const before = structuredClone(run);
   const plain = recommendRecruits(run);
+  assert.equal(plain[0].score, plain[1].score);
   assert.equal(plain[0].operator.name, '风絮');
   const guided = recommendRecruits(run, 5, [route]);
   assert.equal(guided[0].operator.name, '夕');

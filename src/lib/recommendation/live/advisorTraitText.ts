@@ -10,7 +10,7 @@ import {
 } from '../../../../data/index.ts';
 import {covenantsOf, type CovenantStat} from '../../plans/covenants.ts';
 import {usesLayers, type PlanOp} from '../../plans/model.ts';
-import {FRONT_LAYER_PATTERN} from './advisorPosition.ts';
+import {frontLayerAmount, type AdjacentLayerAmount} from './advisorPosition.ts';
 import type {
   LayerGain,
   ValueContext,
@@ -50,15 +50,25 @@ function fixedLayers(text: string): LayerGain[] {
 /** 身前未知时保留自身下界；已确认目标只补计不重合盟约。 */
 function adjacentLayerTargets(
   slot: PlanOp,
-  amount: number,
+  amount: AdjacentLayerAmount,
   isBehind: boolean,
   active: readonly CovenantStat[],
   context: ValueContext,
   roster?: ValueRoster,
 ): ResolvedLayerTargets {
   const own = new Set(distinctCovenants(slot));
-  const gains = layerGains([...own], amount);
+  // 两名干员按各自的售价给各自的盟约加层；整备记录没有成长次数，只能用基础售价。
+  const amountFor = (member: PlanOp) =>
+    'fixed' in amount
+      ? amount.fixed
+      : operatorSellPrice(member.name, member.elite) * amount.sellMultiplier;
+  const gains = layerGains([...own], amountFor(slot));
   const reasons: string[] = [];
+  if ('sellMultiplier' in amount) {
+    reasons.push(
+      `按各自基础售出价的${amount.sellMultiplier}倍估算叠层下界`,
+    );
+  }
   const targetName = isBehind ? undefined : context.frontTargets?.[slot.name];
   const target =
     targetName &&
@@ -70,7 +80,7 @@ function adjacentLayerTargets(
     gains.push(
       ...layerGains(
         frontCovenants.filter((covenant) => !own.has(covenant)),
-        amount,
+        amountFor(target),
       ),
     );
     reasons.push(`按已录身前${target.name}，计入其独有且已激活的盟约产层`);
@@ -124,7 +134,9 @@ function parseTraitText(text: string) {
   const selfAndBack = restText.match(
     /^<进入休整期时>使自身及身后一格干员已激活的盟约层数\+(\d+)/,
   );
-  const selfAndAdjacent = restText.match(FRONT_LAYER_PATTERN) ?? selfAndBack;
+  const selfAndAdjacent =
+    frontLayerAmount(restText) ??
+    (selfAndBack ? {fixed: Number(selfAndBack[1])} : undefined);
   const acquisitionCount = restText.match(ACQUISITION_COUNT_PATTERN);
   const allCore = /^<休整期结束时>使已激活的核心盟约层数\+/.test(restText);
   const allAddons = /^<休整期结束时>使已激活的附加盟约层数\+/.test(restText);
@@ -303,7 +315,7 @@ export function resolveRestLayerEffects(
     effects.entersRest = restText.startsWith('<进入休整期时>');
     const adjacent = adjacentLayerTargets(
       slot,
-      Number(selfAndAdjacent[1]),
+      selfAndAdjacent,
       Boolean(selfAndBack),
       active,
       context,
