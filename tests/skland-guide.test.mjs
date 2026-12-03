@@ -17,12 +17,13 @@ import {
   decodePlan,
   formatPlanShareText,
 } from '../src/lib/plans/sharing.ts';
-import {samePlan, usesLayers} from '../src/lib/plans/model.ts';
+import {MAX_STAGE_ROUND, samePlan, usesLayers} from '../src/lib/plans/model.ts';
 import {blankPlan, loadPlans} from '../src/lib/plans/storage.ts';
 import {parsePlanBackup, serializePlanBackup} from '../src/lib/plans/backup.ts';
 import {serializeSettingsBackup} from '../src/lib/settings/backup.ts';
 import {DEFAULT_SETTINGS} from '../src/lib/settings/model.ts';
 import {
+  guideLineupForStage,
   guidePlanFields,
   matchesGuidePlan,
   parseSklandResponse,
@@ -377,4 +378,34 @@ test('拉取更新原位更新干净阵容，保留本地改动、本局选择�
   ]);
   assert.equal(store.applyGuideUpdate(key, latest).key, copy.key);
   assert.equal(loadPlans(records.get('wsq.plans')).length, 2);
+});
+
+test('森空岛阶段结束回合超上限被截断后，仍可匹配回原阶段的推荐装备', () => {
+  const formation = {
+    from: 0,
+    to: 0,
+    idea: '',
+    operators: [],
+    equipment: ['成型装备'],
+    bonds: [],
+  };
+  const source = {
+    ...formation,
+    from: 8,
+    to: MAX_STAGE_ROUND + 5,
+    equipment: ['超限阶段装备'],
+  };
+  const guide = {
+    ...SEASON_META.skland,
+    title: '阶段截断回归',
+    formation,
+    strategies: [],
+    rounds: [source],
+  };
+  const {stages} = guidePlanFields(guide);
+  assert.equal(stages.length, 1);
+  assert.equal(stages[0].to, MAX_STAGE_ROUND);
+  assert.equal(guideLineupForStage(guide, stages[0]), source);
+  assert.equal(guideLineupForStage(guide), formation);
+  assert.equal(guideLineupForStage(undefined, stages[0]), undefined);
 });

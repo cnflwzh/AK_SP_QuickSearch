@@ -67,6 +67,8 @@ function pinyinScore(value: PinyinReadings, q: string): number {
   let best = 0;
   for (const {full, initials, offsets} of readingsOf(value)) {
     if (full === q || initials === q) return 3;
+    // 大部分名称都不含查询串，只为候选读音逐个检查音节边界。
+    if (!full.includes(q) && !initials.includes(q)) continue;
     for (let i = 0; i < offsets.length; i++) {
       const hit = full.startsWith(q, offsets[i]) || initials.startsWith(q, i);
       if (hit) {

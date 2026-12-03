@@ -160,3 +160,10 @@ test('zero cleared rounds, quick finals and half points use the selected mode', 
   });
   assert.equal(roundCredit(8, 100, true, 'quick').leaderBonus, 0);
 });
+
+test('layer lookups treat every Object prototype property as an unknown covenant', () => {
+  for (const key of Object.getOwnPropertyNames(Object.prototype)) {
+    assert.equal(nextLayerBreakpoint(key, 0), undefined, key);
+    assert.equal(nextCycleReward(key, 0), undefined, key);
+  }
+});

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {computed, reactive} from 'vue';
 import {
   ALL_COVENANTS,
   BOUNTIES,
@@ -20,6 +21,7 @@ import {
 import {nameScore, normalize} from '../src/lib/ui/match.ts';
 import {
   bountyMatchScore,
+  indexSearchBuilds,
   leaderSearchTerms,
   matchedOnlyAdvanced,
   matchedOnlyElite,
@@ -118,7 +120,10 @@ test('enemy, bounty, training, and glossary pinyin search matches names, terms, 
     ['ymhx', '隐秘核心'],
   ]) {
     const {glossary} = searchResults(prepareSearchQuery(query));
-    assert.ok(glossary.some((entry) => entry.term === term), query);
+    assert.ok(
+      glossary.some((entry) => entry.term === term),
+      query,
+    );
   }
 
   // Boss related term pinyin matching
@@ -180,15 +185,27 @@ test('the tier and role example works with display labels, Chinese numerals, and
   const healing = COMBAT_ROLE_IDS.heal;
   const search = (query) => searchResults(prepareSearchQuery(query));
   const expected = search(`4阶 ${healing}`).operators;
-  assert.ok(expected.some((op) => op.tier === 4 && op.roles?.includes(healing)));
-  assert.deepEqual(search(`${TIER_LABELS[4]}阶 ${healing}`).operators, expected);
+  assert.ok(
+    expected.some((op) => op.tier === 4 && op.roles?.includes(healing)),
+  );
+  assert.deepEqual(
+    search(`${TIER_LABELS[4]}阶 ${healing}`).operators,
+    expected,
+  );
   assert.deepEqual(search(`四阶 ${healing}`).operators, expected);
   const firstTier = `${TIER_LABELS[1]}阶`;
   const hits = search(firstTier).operators;
-  assert.deepEqual(hits.filter((op) => op.tier === 1), OPERATORS.filter((op) => op.tier === 1));
-  assert.ok(hits.every((op) =>
-    op.tier === 1 || normalize(`${op.trait}|${op.elite}`).includes(normalize(firstTier)),
-  ));
+  assert.deepEqual(
+    hits.filter((op) => op.tier === 1),
+    OPERATORS.filter((op) => op.tier === 1),
+  );
+  assert.ok(
+    hits.every(
+      (op) =>
+        op.tier === 1 ||
+        normalize(`${op.trait}|${op.elite}`).includes(normalize(firstTier)),
+    ),
+  );
 });
 
 test('search counts banned matches and keeps eligible operators in ranked order', () => {
@@ -206,10 +223,13 @@ test('search counts banned matches and keeps eligible operators in ranked order'
   assert.equal(hidden.bannedOperatorCount, 1);
   assert.deepEqual(hidden.additional, all.additional);
   assert.deepEqual(hidden.equipment, all.equipment);
-  assert.deepEqual(topSearchTarget(rawQuery, [], {isBanned, hideBanned: true}), {
-    kind: 'op',
-    id: hidden.operators[0].name,
-  });
+  assert.deepEqual(
+    topSearchTarget(rawQuery, [], {isBanned, hideBanned: true}),
+    {
+      kind: 'op',
+      id: hidden.operators[0].name,
+    },
+  );
 });
 
 test('an entirely banned operator group remains recoverable but is skipped by Enter', () => {
@@ -261,4 +281,37 @@ test('search picks up live edits to a build and compares its old key with other 
     kind: 'bd',
     id: builds[0].key,
   });
+});
+
+test('indexed search follows live edits to build name, stage note and equipment', () => {
+  const slot = {name: OPERATORS[0].name, alt: [OPERATORS[1].name], eq: []};
+  const builds = reactive([
+    {
+      key: '复盘原名',
+      plan: {
+        name: '复盘改名',
+        strategy: '',
+        ops: [],
+        note: '',
+        stages: [{from: 2, to: 4, layers: {}, note: '阶段甲', ops: [slot]}],
+      },
+    },
+  ]);
+  const indexed = computed(() => indexSearchBuilds(builds));
+  const matches = (raw) => {
+    const query = prepareSearchQuery(raw);
+    const res = searchResults(query, indexed.value);
+    assert.deepEqual(res, searchResults(query, builds), raw);
+    return res.builds;
+  };
+  assert.deepEqual(matches('复盘原名'), ['复盘原名']);
+  assert.deepEqual(matches('复盘改名'), ['复盘原名']);
+  assert.deepEqual(matches(`阶段甲 ${OPERATORS[1].name}`), ['复盘原名']);
+  builds[0].plan.name = '新名称';
+  builds[0].plan.stages[0].note = '阶段乙';
+  builds[0].plan.stages[0].ops[0].eq.push('复盘装备');
+  assert.deepEqual(matches('复盘改名'), []);
+  assert.deepEqual(matches('阶段甲'), []);
+  assert.deepEqual(matches('新名称'), ['复盘原名']);
+  assert.deepEqual(matches('阶段乙 复盘装备'), ['复盘原名']);
 });

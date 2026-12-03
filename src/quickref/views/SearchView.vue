@@ -6,6 +6,7 @@ import {enemyIconSrc} from '../../lib/ui/assets.ts';
 import {rosterLocation} from '../../router/location.ts';
 import NavigationLink from '../components/NavigationLink.vue';
 import {
+  indexSearchBuilds,
   matchedOnlyElite,
   prepareSearchQuery,
   searchResults,
@@ -34,10 +35,11 @@ watch(
   },
 );
 const prepared = computed(() => prepareSearchQuery(props.query));
+const indexedBuilds = computed(() => indexSearchBuilds(presets.value));
 const results = computed(() =>
   searchResults(
     prepared.value,
-    presets.value,
+    indexedBuilds.value,
     runBans.value.length
       ? {isBanned: isRunBannedOp, hideBanned: hideBanned.value}
       : undefined,
@@ -94,7 +96,8 @@ const resultSummary = computed(() => {
     .map(([count, label]) => `${count} ${label}`)
     .join('，');
   const hidden = hiddenOperatorCount.value;
-  if (!matches && hidden) return `「${props.query}」的 ${hidden} 名匹配干员均已按本局禁池隐藏`;
+  if (!matches && hidden)
+    return `「${props.query}」的 ${hidden} 名匹配干员均已按本局禁池隐藏`;
   return `「${props.query}」找到${matches}${hidden ? `，已隐藏 ${hidden} 名禁池干员` : ''}`;
 });
 </script>

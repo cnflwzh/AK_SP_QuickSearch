@@ -12,20 +12,33 @@ import {
   resolveComparisonLink,
 } from '../data/comparison/index.ts';
 import {diffSeasons} from '../src/lib/season/diff.ts';
+import {MAX_LAYERS} from '../src/lib/season/layers.ts';
 import {buildSeasonVisualComparison} from '../src/diff/comparison.ts';
 import {buildSeasonDiffInfographic} from '../src/diff/infographic.ts';
 import {diffText, formatDiffSegmentsHtml} from '../src/diff/tokenDiff.ts';
 
-const originalS1 = COMPARISON_VERSIONS.find(({season, preview}) => !preview &&
-  season.meta.id === decemberUpdate.seasonId && season.meta.ruleVersion === decemberUpdate.fromRuleVersion)?.season;
+const originalS1 = COMPARISON_VERSIONS.find(
+  ({season, preview}) =>
+    !preview &&
+    season.meta.id === decemberUpdate.seasonId &&
+    season.meta.ruleVersion === decemberUpdate.fromRuleVersion,
+)?.season;
 assert.ok(originalS1, '12 月 2 日更新的原正式快照必须保留');
 
 test('12 月 2 日预览链接转到正式修订，卡池差异使用独立的旧版快照', () => {
   const previewId = 's1@2026-12-02';
-  const published = COMPARISON_VERSIONS.find(({id}) => id === resolveComparisonAlias(previewId));
+  const published = COMPARISON_VERSIONS.find(
+    ({id}) => id === resolveComparisonAlias(previewId),
+  );
   assert.ok(published && !published.preview);
-  assert.equal(published.season.meta.ruleVersion, decemberUpdate.publication.ruleVersion);
-  assert.notEqual(published.season.meta.ruleVersion, originalS1.meta.ruleVersion);
+  assert.equal(
+    published.season.meta.ruleVersion,
+    decemberUpdate.publication.ruleVersion,
+  );
+  assert.notEqual(
+    published.season.meta.ruleVersion,
+    originalS1.meta.ruleVersion,
+  );
 
   const {operators} = diffSeasons(originalS1, published.season);
   assert.deepEqual(
@@ -58,7 +71,16 @@ test('12 月 2 日正式图解区分八名盟约与特质双改干员和等价�
   );
   assert.deepEqual(
     new Set(chips.filter(({tag}) => tag === '盟约+特质').map(({name}) => name)),
-    new Set(['拉普兰德', '陨星', '拜松', '卡达', '折光', '黑键', '艾丽妮', '蕾缪安']),
+    new Set([
+      '拉普兰德',
+      '陨星',
+      '拜松',
+      '卡达',
+      '折光',
+      '黑键',
+      '艾丽妮',
+      '蕾缪安',
+    ]),
   );
   assert.equal(chips.find(({name}) => name === '溯光星源')?.tag, '盟约');
   assert.ok(!chips.some(({name}) => name === '可露希尔' || name === '夕'));
@@ -72,36 +94,70 @@ test('12 月 2 日正式图解区分八名盟约与特质双改干员和等价�
 
   const higherCap = {
     ...revision.season,
-    operators: revision.season.operators.map((op) => op.name === '溯光星源'
-      ? {...op, trait: op.trait.replace('叠加18层', '叠加19层')}
-      : op),
+    operators: revision.season.operators.map((op) =>
+      op.name === '溯光星源'
+        ? {...op, trait: op.trait.replace('叠加18层', '叠加19层')}
+        : op,
+    ),
   };
-  const changes = diffSeasons(originalS1, higherCap).operators.changed
-    .find(({name}) => name === '溯光星源').changes;
-  assert.match(changes.find(({field}) => field === 'trait').after, /至多叠加19层/);
+  const changes = diffSeasons(originalS1, higherCap).operators.changed.find(
+    ({name}) => name === '溯光星源',
+  ).changes;
+  assert.match(
+    changes.find(({field}) => field === 'trait').after,
+    /至多叠加19层/,
+  );
   assert.ok(!changes.some(({field}) => field === 'elite'));
 });
 
 test('合并的勘误保留在原补丁里，旧链接仍能正反向查看完整维护差异', () => {
-  const patch = COMPARISON_VERSIONS.find(({id}) => id === resolveComparisonAlias('s1@2026-12-02'));
+  const patch = COMPARISON_VERSIONS.find(
+    ({id}) => id === resolveComparisonAlias('s1@2026-12-02'),
+  );
   const base = COMPARISON_VERSIONS.find(({season}) => season === originalS1);
   for (const old of decemberUpdate.publication.mergedComparisonIds) {
     assert.ok(!COMPARISON_VERSIONS.some(({id}) => id === old));
     assert.equal(resolveComparisonAlias(old), patch.id);
-    assert.deepEqual(resolveComparisonLink(patch.id, old), {fromId: base.id, toId: patch.id});
-    assert.deepEqual(resolveComparisonLink(old, patch.id), {fromId: patch.id, toId: base.id});
-    assert.deepEqual(resolveComparisonLink(null, old), {fromId: base.id, toId: patch.id});
-    assert.deepEqual(resolveComparisonLink(old, base.id), {fromId: patch.id, toId: base.id});
+    assert.deepEqual(resolveComparisonLink(patch.id, old), {
+      fromId: base.id,
+      toId: patch.id,
+    });
+    assert.deepEqual(resolveComparisonLink(old, patch.id), {
+      fromId: patch.id,
+      toId: base.id,
+    });
+    assert.deepEqual(resolveComparisonLink(null, old), {
+      fromId: base.id,
+      toId: patch.id,
+    });
+    assert.deepEqual(resolveComparisonLink(old, base.id), {
+      fromId: patch.id,
+      toId: base.id,
+    });
   }
-  assert.deepEqual(resolveComparisonLink(patch.id, patch.id), {fromId: patch.id, toId: patch.id});
-  const {notes} = collectRangePatchNotes(COMPARISON_VERSIONS, base.id, patch.id);
-  assert.equal(notes.filter((note) => note.entities?.includes('莫菲丝') && note.text.includes('卡尔顿')).length, 4);
+  assert.deepEqual(resolveComparisonLink(patch.id, patch.id), {
+    fromId: patch.id,
+    toId: patch.id,
+  });
+  const {notes} = collectRangePatchNotes(
+    COMPARISON_VERSIONS,
+    base.id,
+    patch.id,
+  );
+  assert.equal(
+    notes.filter(
+      (note) =>
+        note.entities?.includes('莫菲丝') && note.text.includes('卡尔顿'),
+    ).length,
+    4,
+  );
   assert.ok(notes.some((note) => note.id === 's1-20261202-intensity'));
 });
 
 test('通用公告、确认发布与归档可连续跨季和更新季中修订', () => {
   const revision = (id, ruleVersion) => ({
-    ...originalS1, meta: {...originalS1.meta, id, ruleVersion},
+    ...originalS1,
+    meta: {...originalS1.meta, id, ruleVersion},
   });
   const before = revision('spring-cup', 'v1');
   const summer = revision('summer-cup', 'opening');
@@ -109,36 +165,92 @@ test('通用公告、确认发布与归档可连续跨季和更新季中修订',
   const archive = {season: before, id: 'stable-first-edition'};
   const leaving = before.operators[0].name;
   const announcement = {
-    ...decemberUpdate, id: 'summer-arrival', fromSeasonId: 'spring-cup',
-    seasonId: 'summer-cup', fromRuleVersion: 'v1', maintenanceStart: '2027-04-10T06:00:00+08:00',
-    additions: ['待实装新人'], departures: [leaving], publication: null,
+    ...decemberUpdate,
+    id: 'summer-arrival',
+    fromSeasonId: 'spring-cup',
+    seasonId: 'summer-cup',
+    fromRuleVersion: 'v1',
+    maintenanceStart: '2027-04-10T06:00:00+08:00',
+    additions: ['待实装新人'],
+    departures: [leaving],
+    publication: null,
   };
-  const announced = buildUpdateComparisonCatalog([before], [archive], [announcement]);
+  const announced = buildUpdateComparisonCatalog(
+    [before],
+    [archive],
+    [announcement],
+  );
   const {from, to: preview} = latestComparisonPair(announced.versions);
   assert.equal(from.id, archive.id);
   assert.ok(preview.preview);
   assert.equal(preview.season.meta.id, 'summer-cup');
   assert.ok(preview.patchNotes.some(({text}) => text.includes('待实装新人')));
-  assert.ok(!preview.season.operators.some(({name}) => name === '待实装新人' || name === leaving));
+  assert.ok(
+    !preview.season.operators.some(
+      ({name}) => name === '待实装新人' || name === leaving,
+    ),
+  );
   assert.ok(from.season.operators.some(({name}) => name === leaving));
-  const published = {...announcement, publication: {ruleVersion: 'opening', sourceSha: '2'.repeat(40)}};
-  const promoted = buildUpdateComparisonCatalog([before, summer], [archive], [published]);
-  assert.deepEqual(promoted.versions.map(({id}) => id), [archive.id, 'summer-cup@opening']);
+  const published = {
+    ...announcement,
+    publication: {ruleVersion: 'opening', sourceSha: '2'.repeat(40)},
+  };
+  const promoted = buildUpdateComparisonCatalog(
+    [before, summer],
+    [archive],
+    [published],
+  );
+  assert.deepEqual(
+    promoted.versions.map(({id}) => id),
+    [archive.id, 'summer-cup@opening'],
+  );
   assert.equal(promoted.aliases.get(preview.id), 'summer-cup@opening');
-  assert.deepEqual(latestComparisonPair(promoted.versions), {from: promoted.versions[0], to: promoted.versions[1]});
+  assert.deepEqual(latestComparisonPair(promoted.versions), {
+    from: promoted.versions[0],
+    to: promoted.versions[1],
+  });
 
-  const mid = {...announcement, id: 'extra-round', fromSeasonId: undefined, fromRuleVersion: 'opening'};
-  const rich = {season: revision('summer-cup', 'announcement'), id: 'summer-gallery', preview: true};
+  const mid = {
+    ...announcement,
+    id: 'extra-round',
+    fromSeasonId: undefined,
+    fromRuleVersion: 'opening',
+  };
+  const rich = {
+    season: revision('summer-cup', 'announcement'),
+    id: 'summer-gallery',
+    preview: true,
+  };
   const richPreviews = new Map([[mid.id, rich]]);
-  const pending = buildUpdateComparisonCatalog([before, summer], [archive], [published, mid], richPreviews);
+  const pending = buildUpdateComparisonCatalog(
+    [before, summer],
+    [archive],
+    [published, mid],
+    richPreviews,
+  );
   assert.equal(latestComparisonPair(pending.versions).to.id, 'summer-gallery');
   const officialOpening = {season: summer, id: 'summer-cup@opening'};
-  const finished = buildUpdateComparisonCatalog([before, patch], [archive, officialOpening], [
-    published, {...mid, publication: {ruleVersion: 'balance', sourceSha: '3'.repeat(40)}},
-  ], richPreviews);
+  const finished = buildUpdateComparisonCatalog(
+    [before, patch],
+    [archive, officialOpening],
+    [
+      published,
+      {
+        ...mid,
+        publication: {ruleVersion: 'balance', sourceSha: '3'.repeat(40)},
+      },
+    ],
+    richPreviews,
+  );
   const latest = latestComparisonPair(finished.versions);
-  assert.deepEqual([latest.from.id, latest.to.id], ['summer-cup@opening', 'summer-cup@balance']);
-  assert.equal(finished.versions.filter((version) => version.preview).length, 0);
+  assert.deepEqual(
+    [latest.from.id, latest.to.id],
+    ['summer-cup@opening', 'summer-cup@balance'],
+  );
+  assert.equal(
+    finished.versions.filter((version) => version.preview).length,
+    0,
+  );
   assert.equal(finished.aliases.get(preview.id), 'summer-cup@opening');
   assert.equal(finished.aliases.get('summer-gallery'), 'summer-cup@balance');
 });
@@ -649,4 +761,62 @@ test('同季多修订自动派生紧凑 shortLabel，并在主版本号冲突时
   ]);
   assert.equal(colliding[0].shortLabel, 'S1 · CN 2.7.91');
   assert.equal(colliding[1].shortLabel, 'S1 · CN 2.7.99');
+});
+
+test('多行词元对比在首尾和中间空行下均无损重建两侧原文', () => {
+  for (const [before, after] of [
+    ['\n', 'x'],
+    ['x', '\n'],
+    ['\n\n甲', '\n乙\n'],
+    ['甲\n\n乙', '甲\n丙\n乙'],
+    ['甲\n乙\n', '\n甲\n乙'],
+  ]) {
+    const result = diffText(before, after);
+    assert.equal(result.left.map((s) => s.text).join(''), before);
+    assert.equal(result.right.map((s) => s.text).join(''), after);
+  }
+});
+
+test('多条盟约公式仅在特定层数变化时，两个比较方向均保留相同采样层数', () => {
+  const base = COMPARISON_VERSIONS[0].season;
+  const [name, covenant] = Object.entries(base.covenants)[0];
+  const withScaling = (scaling) => ({
+    ...base,
+    covenants: {...base.covenants, [name]: {...covenant, scaling}},
+  });
+  const thresholds = [1, 137, MAX_LAYERS];
+  const metrics = thresholds.map((point) => ({
+    label: '区间' + point,
+    unit: '%',
+    at: () => 0,
+  }));
+  const from = withScaling(metrics);
+  const to = withScaling(
+    metrics
+      .map((metric, i) => ({
+        ...metric,
+        at: (n) => Number(n === thresholds[i]),
+      }))
+      .reverse(),
+  );
+  for (const [left, right] of [
+    [from, to],
+    [to, from],
+  ]) {
+    const changed = diffSeasons(left, right).covenants.changed;
+    assert.deepEqual(
+      changed.map((entry) => entry.name),
+      [name],
+    );
+    const scaling = changed[0].changes.find(({field}) => field === 'scaling');
+    assert.ok(scaling);
+    const updated = left === to ? scaling.before : scaling.after;
+    const original = left === to ? scaling.after : scaling.before;
+    for (const point of thresholds) {
+      const line = (value) =>
+        value.split('\n').find((row) => row.startsWith('区间' + point + ' · '));
+      assert.ok(line(updated)?.includes(point + ' 层 1%'));
+      assert.ok(line(original)?.includes(point + ' 层 0%'));
+    }
+  }
 });

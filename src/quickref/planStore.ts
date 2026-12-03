@@ -6,7 +6,11 @@
  * - “本局”：玩家开局前选一套要打的流派；盟约 / 效果 / 干员各页据此高亮。
  * - 本局被 ban 的盟约由玩家自己勾，只用于给出替代方案。
  */
-import {commitStorageChanges, readStoredItem, seasonStorageKey} from '../lib/season/storage.ts';
+import {
+  commitStorageChanges,
+  readStoredItem,
+  seasonStorageKey,
+} from '../lib/season/storage.ts';
 import {computed, reactive, ref, toRaw, watch} from 'vue';
 import {
   BUILD_NAMES,
@@ -44,7 +48,13 @@ import {
   readPlanSnapshot,
   savePlanSnapshot,
 } from '../lib/plans/storage.ts';
-import {guidePlanFields, isCurrentGuideSeason, matchesGuidePlan, type SklandGuide} from '../lib/plans/skland.ts';
+import {
+  guideLineupForStage,
+  guidePlanFields,
+  isCurrentGuideSeason,
+  matchesGuidePlan,
+  type SklandGuide,
+} from '../lib/plans/skland.ts';
 // 速查首屏只读取资格规则。规划器和局内助手打开时再加载阵容搜索与评分。
 import {isBanned, recommendedBuild} from '../lib/recommendation/eligibility.ts';
 import {mergePlanBackup, type PlanBackupMerge} from '../lib/plans/backup.ts';
@@ -107,11 +117,13 @@ function persistPlans(records: readonly Plan[]): boolean {
   const latest = readPlanSnapshot();
   if (latest !== snapshot) {
     if (latest !== storedSnapshot) {
-      planWriteError.value = '其他标签页已更新流派。本页草稿尚未保存，请先导出流派备份，再刷新并导入。';
+      planWriteError.value =
+        '其他标签页已更新流派。本页草稿尚未保存，请先导出流派备份，再刷新并导入。';
       return false;
     }
     if (!savePlanSnapshot(snapshot)) {
-      planWriteError.value = '本地保存失败，请保留此页，检查浏览器存储空间和权限后重试。已编辑的阵容可以在「分享」中下载 JSON 文件。';
+      planWriteError.value =
+        '本地保存失败，请保留此页，检查浏览器存储空间和权限后重试。已编辑的阵容可以在「分享」中下载 JSON 文件。';
       return false;
     }
   }
@@ -126,7 +138,8 @@ export function flushSave(force = false): void {
   saveTimer = undefined;
   if (dirty || force) dirty = !persistPlans(plans);
   if (pendingSelection) saveSelection(pendingSelection);
-  for (const [key, pending] of pendingRunWrites) write(key, pending.value, pending);
+  for (const [key, pending] of pendingRunWrites)
+    write(key, pending.value, pending);
 }
 /** 交接前校验原始存档并采用其他标签页的最新版本。发送时可携带仅在本页的草稿；接收前须先保存它。 */
 export function refreshMirrorPlans(carryDraft = false): string | null {
@@ -270,7 +283,11 @@ export function applyGuideUpdate(key: string, guide: SklandGuide) {
   records[index] = updated;
   if (!persistPlans(records)) throw new Error(saveErrorMessage.value);
   plans.splice(index, 1, updated);
-  if (runKey.value === key && runStageKey.value && !stageOf(updated, runStageKey.value))
+  if (
+    runKey.value === key &&
+    runStageKey.value &&
+    !stageOf(updated, runStageKey.value)
+  )
     setRun(key);
   return {key, status: 'updated'} as const;
 }
@@ -319,7 +336,8 @@ export function restorePreset(name: string): void {
 /* ---------- 编辑 ---------- */
 export const editingId = ref('');
 export const hasPlanOperators = (plan: Pick<Plan, 'ops' | 'stages'>): boolean =>
-  plan.ops.some(isActiveSlot) || !!plan.stages?.some(stage => stage.ops.some(isActiveSlot));
+  plan.ops.some(isActiveSlot) ||
+  !!plan.stages?.some((stage) => stage.ops.some(isActiveSlot));
 export const editingStageKey = ref('');
 const FALLBACK = blankPlan();
 /** 正在编辑的方案；规划器只在编辑时挂载 */
@@ -350,7 +368,8 @@ export function finishEdit(): void {
   editingId.value = '';
   if (edited?.base && samePlan(edited, BUILTIN.get(edited.base)!)) {
     plans.splice(plans.indexOf(edited), 1);
-    if (runKey.value === edited.base && isBuildUnderReview(edited.base)) setRun('');
+    if (runKey.value === edited.base && isBuildUnderReview(edited.base))
+      setRun('');
   }
   refreshIdlePlans();
 }
@@ -398,24 +417,35 @@ const storedBans = ((): string[] => {
 /** 空白草案允许从装备、策略入口继续编队。只有离池槽的旧阵容需要先换人。 */
 function canStartPreset(preset: Preset): boolean {
   if (presetUnderReview(preset)) return false;
-  return hasPlanOperators(preset.plan) ||
-    (!preset.plan.ops.length && !preset.plan.stages?.some(stage => stage.ops.length));
+  return (
+    hasPlanOperators(preset.plan) ||
+    (!preset.plan.ops.length &&
+      !preset.plan.stages?.some((stage) => stage.ops.length))
+  );
 }
 function defaultPlayableStage(plan: Plan): PlanStage | undefined {
-  return plan.ops.some(isActiveSlot) ? undefined : plan.stages?.find(stage => stage.ops.some(isActiveSlot));
+  return plan.ops.some(isActiveSlot)
+    ? undefined
+    : plan.stages?.find((stage) => stage.ops.some(isActiveSlot));
 }
 const savedPreset = presetOf(read(RUN_KEY));
-const restoredPreset = savedPreset && canStartPreset(savedPreset) ? savedPreset : undefined;
+const restoredPreset =
+  savedPreset && canStartPreset(savedPreset) ? savedPreset : undefined;
 export const runKey = ref(restoredPreset?.key ?? '');
 const savedStageKey = read(RUN_STAGE_KEY);
 const [savedFrom, savedTo] = savedStageKey.split('-').map(Number);
-const playableKey = savedTo > MAX_STAGE_ROUND ? `${savedFrom}-${MAX_STAGE_ROUND}` : savedStageKey;
-const selectedStoredStage = restoredPreset && stageOf(restoredPreset.plan, playableKey);
+const playableKey =
+  savedTo > MAX_STAGE_ROUND ? `${savedFrom}-${MAX_STAGE_ROUND}` : savedStageKey;
+const selectedStoredStage =
+  restoredPreset && stageOf(restoredPreset.plan, playableKey);
 const storedFormation = selectedStoredStage ?? restoredPreset?.plan;
 // 仅在原阶段成员全部退池时回退。玩家主动选择的空白终盘或阶段仍保持原样。
-const restoredStage = restoredPreset && storedFormation?.ops.length && !storedFormation.ops.some(isActiveSlot)
-  ? defaultPlayableStage(restoredPreset.plan)
-  : selectedStoredStage;
+const restoredStage =
+  restoredPreset &&
+  storedFormation?.ops.length &&
+  !storedFormation.ops.some(isActiveSlot)
+    ? defaultPlayableStage(restoredPreset.plan)
+    : selectedStoredStage;
 export const runStageKey = ref(restoredStage ? stageKey(restoredStage) : '');
 /** 本局被 ban 的盟约（玩家自己勾的，用于替代推荐、图鉴禁池隐藏与真实抓牌概率） */
 export const runBans = ref<string[]>(storedBans);
@@ -437,20 +467,42 @@ function saveSelection(intent: RunSelectionWrite): void {
   const retry = pendingSelection === intent;
   pendingSelection = intent;
   try {
-    const current = {run: readStoredItem(RUN_KEY), stage: readStoredItem(RUN_STAGE_KEY)};
-    if ((current.run ?? '') !== intent.run || (current.stage ?? '') !== intent.stage) {
+    const current = {
+      run: readStoredItem(RUN_KEY),
+      stage: readStoredItem(RUN_STAGE_KEY),
+    };
+    if (
+      (current.run ?? '') !== intent.run ||
+      (current.stage ?? '') !== intent.stage
+    ) {
       const previous = intent.base;
-      if ((intent.stageOnly && (current.run ?? '') !== intent.run) ||
-          (retry && (previous ? current.run !== previous.run || current.stage !== previous.stage :
-            current.run !== null || current.stage !== null))) {
-        selectionWriteError.value = '其他标签页已更新本局设置，已保留其选择。本页可重新选择流派和阶段。';
+      if (
+        (intent.stageOnly && (current.run ?? '') !== intent.run) ||
+        (retry &&
+          (previous
+            ? current.run !== previous.run || current.stage !== previous.stage
+            : current.run !== null || current.stage !== null))
+      ) {
+        selectionWriteError.value =
+          '其他标签页已更新本局设置，已保留其选择。本页可重新选择流派和阶段。';
         return;
       }
       intent.base = current;
-      commitStorageChanges([
-        {key: RUN_KEY, before: current.run, after: intent.run || (current.run === null ? null : '')},
-        {key: RUN_STAGE_KEY, before: current.stage, after: intent.stage || (current.stage === null ? null : '')},
-      ], () => undefined);
+      commitStorageChanges(
+        [
+          {
+            key: RUN_KEY,
+            before: current.run,
+            after: intent.run || (current.run === null ? null : ''),
+          },
+          {
+            key: RUN_STAGE_KEY,
+            before: current.stage,
+            after: intent.stage || (current.stage === null ? null : ''),
+          },
+        ],
+        () => undefined,
+      );
     }
     pendingSelection = undefined;
     selectionWriteError.value = '';
@@ -459,12 +511,30 @@ function saveSelection(intent: RunSelectionWrite): void {
     selectionWriteError.value = `本局设置只在当前页面生效。${detail}`;
   }
 }
-const stopRun = watch(runKey, () => {
-  if (!choosingRun) saveSelection({run: runKey.value, stage: runStageKey.value, stageOnly: false});
-}, {flush: 'sync'});
-const stopRunStage = watch(runStageKey, () => {
-  if (!choosingRun) saveSelection({run: runKey.value, stage: runStageKey.value, stageOnly: true});
-}, {flush: 'sync'});
+const stopRun = watch(
+  runKey,
+  () => {
+    if (!choosingRun)
+      saveSelection({
+        run: runKey.value,
+        stage: runStageKey.value,
+        stageOnly: false,
+      });
+  },
+  {flush: 'sync'},
+);
+const stopRunStage = watch(
+  runStageKey,
+  () => {
+    if (!choosingRun)
+      saveSelection({
+        run: runKey.value,
+        stage: runStageKey.value,
+        stageOnly: true,
+      });
+  },
+  {flush: 'sync'},
+);
 const stopBans = watch(
   runBans,
   (bans) => write(BANS_KEY, JSON.stringify(bans)),
@@ -476,7 +546,9 @@ const stopLeader = watch(runLeaderKey, (key) => write(LEADER_KEY, key), {
 export const run = computed(() =>
   runKey.value ? presetOf(runKey.value) : undefined,
 );
-export const runStage = computed(() => run.value && stageOf(run.value.plan, runStageKey.value));
+export const runStage = computed(
+  () => run.value && stageOf(run.value.plan, runStageKey.value),
+);
 export const runFormation = computed(() => runStage.value ?? run.value?.plan);
 /** Box 推荐按一套阵容评估。优先使用本局阶段，其余流派取成型阵容或首个有人的阶段。 */
 export function presetFormation(preset: Preset): Plan | PlanStage {
@@ -492,7 +564,8 @@ export function setRun(key: string, stage?: string): void {
   const target = presetOf(key);
   if (key && (!target || !canStartPreset(target))) return;
   const preferred = target && (stage ? stageOf(target.plan, stage) : undefined);
-  const fallback = target && stage !== '' ? defaultPlayableStage(target.plan) : undefined;
+  const fallback =
+    target && stage !== '' ? defaultPlayableStage(target.plan) : undefined;
   const nextStage = preferred ?? fallback;
   const nextStageKey = nextStage ? stageKey(nextStage) : '';
   // 绑定的观察者也服务编辑器直接修改阶段的入口；整组选择只提交一次。
@@ -527,7 +600,9 @@ export function clearBans(): void {
 export function isRunBannedOp(name: string): boolean {
   return runBanSet.value.size > 0 && isBanned(name, runBanSet.value);
 }
-export const runOps = computed(() => activePlanOps(runFormation.value?.ops ?? []));
+export const runOps = computed(() =>
+  activePlanOps(runFormation.value?.ops ?? []),
+);
 export const inRun = computed(() => new Set(runOps.value.map((o) => o.name)));
 export const runSlotMap = computed(
   () => new Map(runOps.value.map((slot) => [slot.name, slot])),
@@ -552,7 +627,9 @@ export const inRunAny = computed(
   () => new Set([...inRun.value, ...inRunAlt.value]),
 );
 export const runStats = computed<CovenantStat[]>(() =>
-  runFormation.value ? covenantStats(runFormation.value.ops, runFormation.value.layers) : [],
+  runFormation.value
+    ? covenantStats(runFormation.value.ops, runFormation.value.layers)
+    : [],
 );
 export const runStat = computed(
   () => new Map(runStats.value.map((s) => [s.name, s])),
@@ -564,10 +641,9 @@ const runGuide = computed(() => {
   const guide = run.value?.plan.skland;
   return guide && isCurrentGuideSeason(guide) ? guide : undefined;
 });
-const runGuideLineup = computed(() => {
-  const stage = runStage.value;
-  return stage ? runGuide.value?.rounds.find(row => row.from === stage.from && row.to === stage.to) : runGuide.value?.formation;
-});
+const runGuideLineup = computed(() =>
+  guideLineupForStage(runGuide.value, runStage.value),
+);
 export const runEquipOwners = computed(() => {
   const map = new Map<string, string[]>();
   for (const slot of runOps.value) {
@@ -583,7 +659,11 @@ export const runEquipOwners = computed(() => {
   return map;
 });
 export const runEquipRecommended = computed(() =>
-  lineupEquipment(runOps.value, runBaseBuild.value?.equipment, runGuideLineup.value?.equipment),
+  lineupEquipment(
+    runOps.value,
+    runBaseBuild.value?.equipment,
+    runGuideLineup.value?.equipment,
+  ),
 );
 export const runEquipMaterials = computed(() => {
   const map = new Map<string, string[]>();
@@ -623,7 +703,8 @@ export const quickTargetPreset = computed<Preset | undefined>(() => {
 const quickFormation = computed(() => {
   const target = quickTargetPreset.value;
   if (!target) return undefined;
-  if (editing.value) return stageOf(target.plan, editingStageKey.value) ?? target.plan;
+  if (editing.value)
+    return stageOf(target.plan, editingStageKey.value) ?? target.plan;
   return runKey.value === target.key ? runFormation.value : target.plan;
 });
 export const quickTargetOps = computed(() => quickFormation.value?.ops ?? []);
@@ -676,18 +757,28 @@ export function presetsUsing(kind: 'op' | 'eq' | 'st', name: string): string[] {
       const lineups = [preset.plan, ...(preset.plan.stages ?? [])];
       if (kind === 'op') {
         return (
-          lineups.some(lineup => lineup.ops.some(slot =>
-            isActiveSlot(slot) && (slot.name === name || slot.alt.includes(name)))) ||
+          lineups.some((lineup) =>
+            lineup.ops.some(
+              (slot) =>
+                isActiveSlot(slot) &&
+                (slot.name === name || slot.alt.includes(name)),
+            ),
+          ) ||
           (preset.builtin && !preset.modified && staticSet.has(preset.key))
         );
       }
       if (kind === 'eq') {
         return (
-          lineups.some(lineup => lineup.ops.some(slot => isActiveSlot(slot) && slot.eq.includes(name))) ||
+          lineups.some((lineup) =>
+            lineup.ops.some(
+              (slot) => isActiveSlot(slot) && slot.eq.includes(name),
+            ),
+          ) ||
           guide?.formation.equipment.includes(name) ||
-          guide?.rounds.some(row => row.equipment.includes(name)) ||
+          guide?.rounds.some((row) => row.equipment.includes(name)) ||
           (preset.plan.base
-            ? (recommendedBuild(preset.plan.base)?.equipment.includes(name) ?? false)
+            ? (recommendedBuild(preset.plan.base)?.equipment.includes(name) ??
+              false)
             : false) ||
           (preset.builtin && !preset.modified && staticSet.has(preset.key))
         );
@@ -733,9 +824,12 @@ export function setStrategyInQuickBuild(stName: string): {
   const existing = quickTargetPreset.value;
   if (existing) {
     const target = existing.plan;
-    const alternates = (target.strategyAlternates ?? []).filter(name => name !== stName);
+    const alternates = (target.strategyAlternates ?? []).filter(
+      (name) => name !== stName,
+    );
     const previous = target.strategy;
-    if (previous && target.strategyAlternates?.includes(stName)) alternates.unshift(previous);
+    if (previous && target.strategyAlternates?.includes(stName))
+      alternates.unshift(previous);
     target.strategy = previous === stName ? (alternates.shift() ?? '') : stName;
     if (target.strategyAlternates) target.strategyAlternates = alternates;
     target.updated = Date.now();

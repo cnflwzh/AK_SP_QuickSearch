@@ -6,15 +6,16 @@ import {
 } from '../../../data/index.ts';
 import {isBanned} from '../recommendation/planning.ts';
 
-/** 返回严格高于当前层数的下一项；全部达到时返回 undefined。 */
+/** 返回严格高于当前层数的下一项；盟约没有门槛或已全部达到时返回 undefined。 */
 export function nextLayerBreakpoint(covenant: string, layers: number) {
-  return LAYER_BREAKPOINTS[covenant]?.find((item) => item.layers > layers);
+  if (!Object.hasOwn(LAYER_BREAKPOINTS, covenant)) return undefined;
+  return LAYER_BREAKPOINTS[covenant].find((item) => item.layers > layers);
 }
 
-/** 返回循环奖励下一档与差值，不把累计档位计为当回合新收入。 */
+/** 返回循环奖励下一档与差值，不把累计档位计为当回合新收入。没有循环奖励时返回 undefined。 */
 export function nextCycleReward(covenant: string, layers: number) {
+  if (!Object.hasOwn(CYCLE_REWARDS, covenant)) return undefined;
   const cycle = CYCLE_REWARDS[covenant];
-  if (!cycle) return undefined;
   const target = (Math.floor(layers / cycle.every) + 1) * cycle.every;
   return {...cycle, target, remaining: target - layers};
 }

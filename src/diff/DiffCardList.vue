@@ -40,10 +40,9 @@ const chunks = computed(() => {
       if (item.noteOnly) {
         return height + 120 + item.notes.length * 46;
       }
-      let fields = item.rows.length;
-      if (item.status === 'unchanged') fields = 0;
-      else if (item.status === 'modified') fields = item.changedCount;
-      else {
+      let fields = 0;
+      if (item.status === 'modified') fields = item.changedCount;
+      else if (item.status === 'added' || item.status === 'removed') {
         fields = item.rows.filter((r) => r.importance === 'primary').length;
       }
       return height + 102 + fields * 52 + item.notes.length * 42;

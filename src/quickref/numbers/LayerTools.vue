@@ -54,6 +54,10 @@ const {
   covenant: selected,
   section: selectedSection,
 } = toRefs(layerState);
+const layerCount = computed({
+  get: () => layerState.counts.get(selected.value) ?? 60,
+  set: (value: number) => layerState.counts.set(selected.value, value),
+});
 const {level, shopMode} = toRefs(numberState.economy);
 const {funds, reserve, upgradeCost} = toRefs(numberState.refreshBudget);
 const sectionDir = ref<SubTabDirection>('');
@@ -91,7 +95,7 @@ watch(
         : HEADCOUNT_BREAKPOINTS.some((h) => h.covenant === picked.name)
           ? 'headcount'
           : 'threshold';
-    layerState.count = runFormation.value?.layers[picked.name] ?? 0;
+    layerCount.value = runFormation.value?.layers[picked.name] ?? 0;
   },
   {immediate: true},
 );
@@ -261,7 +265,11 @@ const decisions = computed(
             </span>
             <span class="nt-threshold-effect">
               <GlossaryText
-                :text="LAYER_BREAKPOINTS[name].map((point) => point.effect).join('；')"
+                :text="
+                  LAYER_BREAKPOINTS[name]
+                    .map((point) => point.effect)
+                    .join('；')
+                "
                 :focusable="false" />
               <i>›</i>
             </span>
@@ -318,7 +326,7 @@ const decisions = computed(
           id="numbers-layer-calculator"
           class="nt-layer-detail"
           :style="{'--detail-order': detailOrder}">
-          <LayerCalculator v-model:layers="layerState.count" :name="selected" />
+          <LayerCalculator v-model:layers="layerCount" :name="selected" />
         </div>
       </div>
 
@@ -420,7 +428,9 @@ const decisions = computed(
             <p class="nt-match-note">
               基础出售
               <b>+1 资</b>
-              ；3 张同名合成<GlossaryText text="精锐" />，附赠
+              ；3 张同名合成
+              <GlossaryText text="精锐" />
+              ，附赠
               <b>当前等级 +1 阶</b>
               三选一（最高 Ⅵ 阶）。
             </p>
@@ -462,7 +472,9 @@ const decisions = computed(
             <div class="nt-budget-feedback">
               <output>
                 <span v-if="budget">
-                  还能刷新 <b>{{ budget.refreshes }}</b> 次
+                  还能刷新
+                  <b>{{ budget.refreshes }}</b>
+                  次
                 </span>
               </output>
               <StatusNotice

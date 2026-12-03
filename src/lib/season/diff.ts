@@ -129,34 +129,35 @@ export function matchScalingMetric(
   );
 }
 
-// 函数可能来自不同模块或捕获不同参数。按指标名称对称匹配并在支持的整数层数范围内
-// 寻找首个数值差异，确保左右两侧采样层数集合完全一致，不会因增删条目产生错位或虚假差异。
-function curveLayers(a: Covenant, b?: Covenant): number[] {
-  const layers = new Set([0, 100]);
-  if (b) {
-    const collect = (
-      left: readonly CovenantScaling[],
-      right: readonly CovenantScaling[],
-    ) => {
-      for (const metric of left) {
-        const other = matchScalingMetric(right, metric);
-        if (!other || metric.at === other.at) continue;
-        for (let n = 0; n <= MAX_LAYERS; n++) {
-          if (metric.at(n) !== other.at(n)) {
-            layers.add(n);
-            break;
-          }
+const BASE_CURVE_LAYERS = [0, 100] as const;
+
+// 两边共用一组采样层数。双向匹配兼容历史指标增删或改单位，同一对公式只需探测一次。
+function curveLayers(a: Covenant, b: Covenant): number[] {
+  const layers = new Set<number>(BASE_CURVE_LAYERS);
+  const compared = new Map<CovenantScaling, CovenantScaling>();
+  const collect = (
+    left: readonly CovenantScaling[],
+    right: readonly CovenantScaling[],
+  ) => {
+    for (const metric of left) {
+      const other = matchScalingMetric(right, metric);
+      if (!other || metric.at === other.at || compared.get(other) === metric)
+        continue;
+      compared.set(metric, other);
+      for (let n = 0; n <= MAX_LAYERS; n++) {
+        if (metric.at(n) !== other.at(n)) {
+          layers.add(n);
+          break;
         }
       }
-    };
-    collect(a.scaling, b.scaling);
-    collect(b.scaling, a.scaling);
-  }
+    }
+  };
+  collect(a.scaling, b.scaling);
+  collect(b.scaling, a.scaling);
   return [...layers].sort((x, y) => x - y);
 }
 
-function covenantFields(cov: Covenant, other?: Covenant): Fields {
-  const layers = curveLayers(cov, other);
+function covenantFields(cov: Covenant, layers: readonly number[]): Fields {
   const count = cov.headcountBreakpoint;
   const reward = cov.cycleReward;
   const m = cov.mechanics;
@@ -270,6 +271,7 @@ type Inventory = Record<SeasonEntityGroup, Map<string, SeasonEntitySnapshot>>;
 function inventory(
   season: SeasonDefinition,
   other: SeasonDefinition,
+  layersByCovenant: ReadonlyMap<string, readonly number[]>,
 ): Inventory {
   const recipes = recipesByResult(season);
   return {
@@ -312,9 +314,7 @@ function inventory(
           source: {group: 'covenants', item},
           fields: covenantFields(
             item,
-            Object.hasOwn(other.covenants, name)
-              ? other.covenants[name]
-              : undefined,
+            layersByCovenant.get(name) ?? BASE_CURVE_LAYERS,
           ),
         },
       ]),
@@ -425,7 +425,7 @@ function compareGroup(
     const right = after[group].get(name) ?? null;
     const changes: FieldChange<string | number>[] = [];
     let status: SeasonEntityComparison['status'] = 'unchanged';
-    if (left && right) {
+    if (left && right && left !== right) {
       const keys = new Set([
         ...Object.keys(left.fields),
         ...Object.keys(right.fields),
@@ -446,10 +446,10 @@ function compareGroup(
         changed.push({name, changes});
         status = 'changed';
       }
-    } else if (right) {
+    } else if (!left) {
       added.push(name);
       status = 'added';
-    } else {
+    } else if (!right) {
       removed.push(name);
       status = 'removed';
     }
@@ -473,8 +473,15 @@ export function diffSeasons(
   next: SeasonDefinition,
   options?: {readonly details: true},
 ): SeasonDiff & {readonly entries?: readonly SeasonEntityComparison[]} {
-  const before = inventory(prev, next);
-  const after = prev === next ? before : inventory(next, prev);
+  const layersByCovenant = new Map<string, readonly number[]>();
+  for (const [name, covenant] of Object.entries(prev.covenants)) {
+    if (!Object.hasOwn(next.covenants, name)) continue;
+    const nextCovenant = next.covenants[name];
+    layersByCovenant.set(name, curveLayers(covenant, nextCovenant));
+  }
+  const before = inventory(prev, next, layersByCovenant);
+  const after =
+    prev === next ? before : inventory(next, prev, layersByCovenant);
   const entries: SeasonEntityComparison[] | undefined = options?.details
     ? []
     : undefined;

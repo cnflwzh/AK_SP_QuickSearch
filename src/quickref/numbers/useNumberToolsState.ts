@@ -1,5 +1,8 @@
 import {reactive} from 'vue';
-import {COMMON_LAYER_COVENANTS, type SHOP_MODE_IDS} from '../../../data/index.ts';
+import {
+  COMMON_LAYER_COVENANTS,
+  type SHOP_MODE_IDS,
+} from '../../../data/index.ts';
 
 export type LayerSection = 'threshold' | 'cycle' | 'headcount';
 export type MatchOverviewSection = 'all' | 'layers' | 'dispatch';
@@ -11,7 +14,8 @@ interface NumberToolsState {
     viewSection: MatchOverviewSection;
     covenant: string;
     section: LayerSection;
-    count: number;
+    /** 同一次会话内，每个盟约分别记住它的层数。 */
+    counts: Map<string, number>;
     /** 已经从哪个本局方案带入过层数，离开小工具后保留玩家的手动选择。 */
     lastAutoRunKey: string;
   };
@@ -33,7 +37,7 @@ const state = reactive<NumberToolsState>({
     viewSection: 'all',
     covenant: COMMON_LAYER_COVENANTS[0],
     section: 'threshold',
-    count: 60,
+    counts: new Map(),
     lastAutoRunKey: '',
   },
   economy: {

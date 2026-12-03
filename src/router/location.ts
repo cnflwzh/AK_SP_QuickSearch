@@ -66,6 +66,16 @@ export function queryText(
   const value = query[key];
   return String((Array.isArray(value) ? value[0] : value) ?? '');
 }
+
+function boundedRouteText(text: string, limit: number): string {
+  // 沿用 URL 字段的 UTF-16 长度上限。u 模式只移除孤立码元，包括截断留下的半个字符。
+  return text.slice(0, limit).replace(/\p{Surrogate}/gu, '');
+}
+
+/** 将搜索输入限制在指定码元数内，并去除截断后露出的首尾空白，可直接用于路由查询。 */
+export function boundedSearchText(text: string, limit = 200): string {
+  return boundedRouteText(text.trimStart(), limit).trim();
+}
 /** 自选与替补详情在名单内展示，avatar 是赛季数据中稳定的干员标识。 */
 export function rosterLocation(avatar: string) {
   return {path: PAGE_PATHS.op, query: {roster: avatar}};
@@ -119,7 +129,10 @@ export function normalizeQuery(
   };
   if (tab === 'fx') {
     keep('group', ['core', 'addon']);
-    keep('tag', COVENANT_TAGS.map(({id}) => id));
+    keep(
+      'tag',
+      COVENANT_TAGS.map(({id}) => id),
+    );
     keep('layers', OVERVIEW_LAYERS.slice(1).map(String));
     keep('run', ['1']);
   }
@@ -137,8 +150,7 @@ export function normalizeQuery(
     if (read('group') === 'combo') normalized.group = 'combo';
     else tier();
   }
-  if (tab === 'st')
-    keep('category', CATEGORY_IDS.slice(1));
+  if (tab === 'st') keep('category', CATEGORY_IDS.slice(1));
   if (tab === 'ld') {
     if (!entityId) keep('kind', ['bounty', 'normal']);
     keep(
@@ -165,7 +177,9 @@ export function normalizeQuery(
     // 路由只标识工具子页；计算输入和本局记录由工具维护，不进入导航历史。
     keep(
       'tool',
-      NUMBER_TOOLS.map((tool) => tool.id).filter((id) => id !== 'match-reference'),
+      NUMBER_TOOLS.map((tool) => tool.id).filter(
+        (id) => id !== 'match-reference',
+      ),
     );
   }
   if (tab === 'bd') {
@@ -175,19 +189,20 @@ export function normalizeQuery(
         ? ['share', 'compare', 'import', 'backup', 'closed']
         : ['share', 'import', 'backup', 'closed'],
     );
-    if (editing && read('compare'))
-      normalized.compare = read('compare').slice(0, 100);
     if (editing) {
+      const compare = boundedRouteText(read('compare'), 100);
+      if (compare) normalized.compare = compare;
       const poolTier = boundedInteger(read('poolTier'), 0, 0, 6);
       if (poolTier) normalized.poolTier = String(poolTier);
       if (covenantName(read('poolCovenant')))
         normalized.poolCovenant = read('poolCovenant');
-      if (read('poolQuery').trim())
-        normalized.poolQuery = read('poolQuery').trim().slice(0, 100);
+      const poolQuery = boundedSearchText(read('poolQuery'), 100);
+      if (poolQuery) normalized.poolQuery = poolQuery;
       keep('strategyCategory', CATEGORY_IDS.slice(1));
     }
   }
-  if (read('q').trim()) normalized.q = read('q').trim().slice(0, 200);
+  const q = boundedSearchText(read('q'));
+  if (q) normalized.q = q;
   if (detailFromId(read('card'))) normalized.card = read('card');
   return normalized;
 }

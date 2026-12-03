@@ -91,7 +91,10 @@ function scoreTerm(
   const direct = scoreName(doc.name);
   const alias = doc.alias ? scoreName(doc.alias) : 0;
   if (direct || alias) return Math.max(direct, alias);
-  if (doc.exactTerms?.includes(text) || doc.terms?.some((term) => scoreName(term) > 0))
+  if (
+    doc.exactTerms?.includes(text) ||
+    doc.terms?.some((term) => scoreName(term) > 0)
+  )
     return 1.25;
   return doc.body?.includes(text) ? 1 : 0;
 }
@@ -288,11 +291,15 @@ function ranked<T>(
   query: SearchQuery,
   tieBreak?: (a: T, b: T) => number,
 ) {
-  if (!query.text) return [];
-  return items
-    .map((item) => ({item, score: query.score(describe(item))}))
-    .filter(({score}) => score > 0)
-    .sort((a, b) => b.score - a.score || tieBreak?.(a.item, b.item) || 0);
+  const hits: {item: T; score: number}[] = [];
+  if (!query.text) return hits;
+  for (const item of items) {
+    const score = query.score(describe(item));
+    if (score > 0) hits.push({item, score});
+  }
+  return hits.sort(
+    (a, b) => b.score - a.score || tieBreak?.(a.item, b.item) || 0,
+  );
 }
 
 type SearchBuild = {key: string} & (
@@ -301,24 +308,37 @@ type SearchBuild = {key: string} & (
 function buildDocument(build: SearchBuild): SearchDocument {
   const {plan, key} = build;
   const name = plan?.name ?? build.name ?? key;
-  return {
-    name,
-    alias: key !== name ? key : undefined,
-    terms:
-      plan &&
-      [
-        plan.strategy,
-        ...(plan.strategyAlternates ?? []),
-        ...[plan, ...(plan.stages ?? [])].flatMap((section) =>
-          section.ops.flatMap((slot) => [slot.name, ...slot.alt, ...slot.eq]),
-        ),
-      ].filter(Boolean),
-    body:
-      plan &&
-      normalize(
-        [plan.note, ...(plan.stages ?? []).map((s) => s.note)].join(' '),
-      ),
-  };
+  const doc: SearchDocument = {name, alias: key !== name ? key : undefined};
+  if (!plan) return doc;
+
+  const terms = new Set([plan.strategy, ...(plan.strategyAlternates ?? [])]);
+  const notes: string[] = [];
+  for (const section of [plan, ...(plan.stages ?? [])]) {
+    notes.push(section.note);
+    for (const slot of section.ops) {
+      terms.add(slot.name);
+      for (const name of slot.alt) terms.add(name);
+      for (const name of slot.eq) terms.add(name);
+    }
+  }
+  doc.terms = [...terms].filter(Boolean);
+  doc.body = normalize(notes.join(' '));
+  return doc;
+}
+
+interface IndexedBuild {
+  key: string;
+  document: SearchDocument;
+}
+
+/** 为当前方案生成检索快照。放入 computed 时，改名、阶段阵容和备注的编辑均会使快照失效。 */
+export function indexSearchBuilds(
+  builds: readonly SearchBuild[],
+): IndexedBuild[] {
+  return builds.map((build) => ({
+    key: build.key,
+    document: buildDocument(build),
+  }));
 }
 
 type Section =
@@ -342,11 +362,14 @@ interface SearchOperatorFilter {
 /** 返回各目录的有序条目、禁池命中数和回车目标。可选禁池过滤仅作用于固定干员。 */
 export function searchResults(
   query: SearchQuery,
-  builds: readonly SearchBuild[] = [],
+  builds: readonly (SearchBuild | IndexedBuild)[] = [],
   operatorFilter?: SearchOperatorFilter,
 ) {
-  const sections: {key: Section; score: number; target: SearchQuickTarget | null}[] =
-    [];
+  const sections: {
+    key: Section;
+    score: number;
+    target: SearchQuickTarget | null;
+  }[] = [];
   function groupHits<T>(
     key: Section,
     kind: SearchQuickTarget['kind'],
@@ -357,7 +380,11 @@ export function searchResults(
     const first = hits[0];
     const score = first?.score ?? emptyScore;
     if (score !== undefined) {
-      sections.push({key, score, target: first ? {kind, id: id(first.item)} : null});
+      sections.push({
+        key,
+        score,
+        target: first ? {kind, id: id(first.item)} : null,
+      });
     }
     return hits.map(({item}) => item);
   }
@@ -415,7 +442,7 @@ export function searchResults(
     'builds',
     'bd',
     builds,
-    buildDocument,
+    (build) => ('document' in build ? build.document : buildDocument(build)),
     (build) => build.key,
   ).map((build) => build.key);
   const leaders = group('leaders', 'ld', LEADERS, leaderDocument, byName);
@@ -457,5 +484,6 @@ export function topSearchTarget(
   builds: readonly SearchBuild[] = [],
   operatorFilter?: SearchOperatorFilter,
 ): SearchQuickTarget | null {
-  return searchResults(prepareSearchQuery(rawQuery), builds, operatorFilter).top;
+  return searchResults(prepareSearchQuery(rawQuery), builds, operatorFilter)
+    .top;
 }

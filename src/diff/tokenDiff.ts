@@ -41,41 +41,20 @@ function pushSegment(
   }
 }
 
-function diffSingleLine(before: string, after: string): TextTokenDiff {
-  if (before === after) {
-    const same: readonly DiffSegment[] = before
-      ? [{kind: 'equal', text: before}]
-      : [];
-    return {left: same, right: same, rewritten: false};
-  }
-  if (!before) {
-    return {
-      left: [],
-      right: after ? [{kind: 'add', text: after}] : [],
-      rewritten: true,
-    };
-  }
-  if (!after) {
-    return {
-      left: [{kind: 'del', text: before}],
-      right: [],
-      rewritten: true,
-    };
-  }
+function wholeReplacement(before: string, after: string): TextTokenDiff {
+  return {
+    left: before ? [{kind: 'del', text: before}] : [],
+    right: after ? [{kind: 'add', text: after}] : [],
+    rewritten: true,
+  };
+}
 
-  const a = tokenizeDiff(before);
-  const b = tokenizeDiff(after);
+const MAX_LCS_COMPARISONS = 45_000;
+
+// 调用方先按行数或词元数检查矩阵预算，回溯时遇到平局优先移除左侧。
+function lcsTable(a: readonly string[], b: readonly string[]): Uint16Array {
   const n = a.length;
   const m = b.length;
-
-  if (n * m > 45000) {
-    return {
-      left: [{kind: 'del', text: before}],
-      right: [{kind: 'add', text: after}],
-      rewritten: true,
-    };
-  }
-
   const cols = m + 1;
   const dp = new Uint16Array((n + 1) * cols);
   for (let i = n - 1; i >= 0; i--) {
@@ -92,6 +71,17 @@ function diffSingleLine(before: string, after: string): TextTokenDiff {
       }
     }
   }
+  return dp;
+}
+
+function diffSingleLine(before: string, after: string): TextTokenDiff {
+  const a = tokenizeDiff(before);
+  const b = tokenizeDiff(after);
+  const n = a.length;
+  const m = b.length;
+  if (n * m > MAX_LCS_COMPARISONS) return wholeReplacement(before, after);
+  const cols = m + 1;
+  const dp = lcsTable(a, b);
 
   const left: DiffSegment[] = [];
   const right: DiffSegment[] = [];
@@ -123,11 +113,7 @@ function diffSingleLine(before: string, after: string): TextTokenDiff {
 
   const maxLen = Math.max(before.length, after.length);
   if (maxLen >= 8 && equalChars / maxLen < 0.28) {
-    return {
-      left: [{kind: 'del', text: before}],
-      right: [{kind: 'add', text: after}],
-      rewritten: true,
-    };
+    return wholeReplacement(before, after);
   }
 
   return {left, right, rewritten: false};
@@ -155,28 +141,15 @@ function appendLineSegments(
 
 /** 对多行结构化字段先按行标识键对齐，再对同名改动行做词级 Diff，防止无关行交叉乱拼。 */
 function diffMultiline(before: string, after: string): TextTokenDiff {
-  const leftLines = before.split('\n');
-  const rightLines = after.split('\n');
-  const leftKeys = leftLines.map(lineAnchor);
-  const rightKeys = rightLines.map(lineAnchor);
+  const leftLines = before.split('\n', MAX_LCS_COMPARISONS + 1);
+  const rightLines = after.split('\n', MAX_LCS_COMPARISONS + 1);
   const n = leftLines.length;
   const m = rightLines.length;
+  if (n * m > MAX_LCS_COMPARISONS) return wholeReplacement(before, after);
+  const leftKeys = leftLines.map(lineAnchor);
+  const rightKeys = rightLines.map(lineAnchor);
   const cols = m + 1;
-  const dp = new Uint16Array((n + 1) * cols);
-
-  for (let i = n - 1; i >= 0; i--) {
-    const row = i * cols;
-    const nextRow = (i + 1) * cols;
-    for (let j = m - 1; j >= 0; j--) {
-      if (leftKeys[i] === rightKeys[j]) {
-        dp[row + j] = dp[nextRow + j + 1] + 1;
-      } else {
-        const down = dp[nextRow + j];
-        const right = dp[row + j + 1];
-        dp[row + j] = down >= right ? down : right;
-      }
-    }
-  }
+  const dp = lcsTable(leftKeys, rightKeys);
 
   const left: DiffSegment[] = [];
   const right: DiffSegment[] = [];
@@ -187,40 +160,27 @@ function diffMultiline(before: string, after: string): TextTokenDiff {
   while (i < n && j < m) {
     if (leftKeys[i] === rightKeys[j]) {
       matchedAny = true;
-      const lineDiff = diffSingleLine(leftLines[i], rightLines[j]);
-      appendLineSegments(left, lineDiff.left, left.length > 0);
-      appendLineSegments(right, lineDiff.right, right.length > 0);
+      const lineDiff = diffText(leftLines[i], rightLines[j]);
+      // 空行没有文字片段，分隔符的位置由原文行号决定。
+      appendLineSegments(left, lineDiff.left, i > 0);
+      appendLineSegments(right, lineDiff.right, j > 0);
       i++;
       j++;
     } else if (dp[(i + 1) * cols + j] >= dp[i * cols + j + 1]) {
-      appendLineSegments(
-        left,
-        [{kind: 'del', text: leftLines[i]}],
-        left.length > 0,
-      );
+      appendLineSegments(left, [{kind: 'del', text: leftLines[i]}], i > 0);
       i++;
     } else {
-      appendLineSegments(
-        right,
-        [{kind: 'add', text: rightLines[j]}],
-        right.length > 0,
-      );
+      appendLineSegments(right, [{kind: 'add', text: rightLines[j]}], j > 0);
       j++;
     }
   }
   while (i < n) {
-    appendLineSegments(
-      left,
-      [{kind: 'del', text: leftLines[i++]}],
-      left.length > 0,
-    );
+    appendLineSegments(left, [{kind: 'del', text: leftLines[i]}], i > 0);
+    i++;
   }
   while (j < m) {
-    appendLineSegments(
-      right,
-      [{kind: 'add', text: rightLines[j++]}],
-      right.length > 0,
-    );
+    appendLineSegments(right, [{kind: 'add', text: rightLines[j]}], j > 0);
+    j++;
   }
 
   return {left, right, rewritten: !matchedAny};
@@ -228,7 +188,8 @@ function diffMultiline(before: string, after: string): TextTokenDiff {
 
 /**
  * 计算两段描述文本的词级（多行字段先行对齐再词级）LCS 差异，
- * 分别输出左侧（equal + del）与右侧（equal + add）序列。
+ * 分别输出左侧（equal + del）与右侧（equal + add）序列，各自拼回原文。
+ * 行或词元比较超出矩阵预算时，将当前文本整体标为替换。
  */
 export function diffText(before: string, after: string): TextTokenDiff {
   if (before === after) {
@@ -237,20 +198,7 @@ export function diffText(before: string, after: string): TextTokenDiff {
       : [];
     return {left: same, right: same, rewritten: false};
   }
-  if (!before) {
-    return {
-      left: [],
-      right: after ? [{kind: 'add', text: after}] : [],
-      rewritten: true,
-    };
-  }
-  if (!after) {
-    return {
-      left: [{kind: 'del', text: before}],
-      right: [],
-      rewritten: true,
-    };
-  }
+  if (!before || !after) return wholeReplacement(before, after);
   if (before.includes('\n') || after.includes('\n')) {
     return diffMultiline(before, after);
   }

@@ -5,7 +5,13 @@ import {
   LEADERS,
 } from '../../data/index.ts';
 import {covenantName, detailFromId} from './entities.ts';
-import {PAGE_PATHS, normalizeQuery, queryText, sameQuery} from './location.ts';
+import {
+  PAGE_PATHS,
+  boundedSearchText,
+  normalizeQuery,
+  queryText,
+  sameQuery,
+} from './location.ts';
 
 /** 返回规范导航目的地，已规范时不重定向。无效实体通过 notify 提示；保留原路径上的分享片段。 */
 export function canonicalRoute(
@@ -19,8 +25,8 @@ export function canonicalRoute(
     if (card && !knownCard) notify('未找到这张卡片。');
     const boxQuery: Record<string, string> = {};
     if (queryText(to.query, 'import') === '1') boxQuery.import = '1';
-    if (queryText(to.query, 'q').trim())
-      boxQuery.q = queryText(to.query, 'q').trim().slice(0, 200);
+    const q = boundedSearchText(queryText(to.query, 'q'));
+    if (q) boxQuery.q = q;
     if (knownCard) boxQuery.card = card;
     if (!sameQuery(boxQuery, to.query))
       return {path: to.path, query: boxQuery, hash: to.hash};

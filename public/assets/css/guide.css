@@ -1022,7 +1022,7 @@ nav.top a.on i {
   align-items: flex-end;
   gap: 4px;
   height: 184px;
-  padding-top: 24px;
+  padding-top: 12px;
   overflow: hidden;
 }
 
@@ -1039,6 +1039,7 @@ nav.top a.on i {
 
 .tl .bar {
   width: 100%;
+  flex: none;
   background: color-mix(in srgb, var(--teal) 72%, transparent);
   border-radius: 3px 3px 0 0;
   position: relative;
@@ -1069,6 +1070,10 @@ nav.top a.on i {
 .tl .rn {
   font-family: var(--fn);
   font-size: 13px;
+  /* 领袖和核心在窄栏中会折行。所有回合共用同一条柱底基线。 */
+  line-height: 1.2;
+  flex: 0 0 2.4em;
+  text-align: center;
   margin-top: 4px;
   color: var(--ink);
 }

@@ -1,11 +1,5 @@
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  ref,
-  watch,
-  watchEffect,
-} from 'vue';
+import {computed, nextTick, ref, watch, watchEffect} from 'vue';
 import {
   collectRangePatchNotes,
   collectRangeReplacements,
@@ -195,12 +189,27 @@ function backWithinDiff(): void {
 
 const fromVersion = computed(() => versions.get(fromId.value) ?? defaultFrom);
 const toVersion = computed(() => versions.get(toId.value) ?? defaultTo);
-const selectedNotice = computed(() => pendingUpdates.find((update) =>
-  [toVersion.value, fromVersion.value].some((version) => version.preview && version.season.meta.ruleSource === update.announcementUrl),
-));
-const maintenanceLabel = computed(() => selectedNotice.value
-  ? new Intl.DateTimeFormat('zh-CN', {timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(Date.parse(selectedNotice.value.maintenanceStart))
-  : '');
+const selectedNotice = computed(() =>
+  pendingUpdates.find((update) =>
+    [toVersion.value, fromVersion.value].some(
+      (version) =>
+        version.preview &&
+        version.season.meta.ruleSource === update.announcementUrl,
+    ),
+  ),
+);
+const maintenanceLabel = computed(() =>
+  selectedNotice.value
+    ? new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(Date.parse(selectedNotice.value.maintenanceStart))
+    : '',
+);
 const fromShortLabel = computed(
   () => fromVersion.value.shortLabel ?? fromVersion.value.label,
 );
@@ -367,23 +376,16 @@ const categoryEntries = computed(() =>
 );
 
 const statusTabs = computed<readonly SubTabItem<StatusFilter>[]>(() => {
-  const list = categoryEntries.value;
-  let added = 0;
-  let modified = 0;
-  let removed = 0;
-  let unchanged = 0;
-  for (const item of list) {
-    if (item.status === 'added') added++;
-    else if (item.status === 'modified') modified++;
-    else if (item.status === 'removed') removed++;
-    else unchanged++;
-  }
+  const tab = activeTab.value;
+  const {totals, byCategory} = comparison.value;
+  const {added, modified, removed, unchanged, totalChanges} =
+    tab === 'all' || tab === 'infographic' ? totals : byCategory[tab];
   return [
-    {id: 'changed', label: '全部变动', count: added + modified + removed},
+    {id: 'changed', label: '全部变动', count: totalChanges},
     {id: 'added', label: '+ 新增', count: added},
     {id: 'modified', label: '~ 调整', count: modified},
     {id: 'removed', label: '− 移除', count: removed},
-    {id: 'all', label: '含未变', count: added + modified + removed + unchanged},
+    {id: 'all', label: '含未变', count: totalChanges + unchanged},
   ];
 });
 
@@ -505,14 +507,10 @@ function matchesStrategyFilters(entry: VisualDiffEntry): boolean {
   return true;
 }
 
-const matchingEntries = computed(() => {
-  if (focusedEntry.value) {
-    return [focusedEntry.value];
-  }
-  const query = normalize(searchQuery.value.trim());
+const candidates = computed(() => {
   const covenant = showCovenantSelect.value ? covenantFilter.value : '';
   const tier = showTierSelect.value ? tierFilter.value : 0;
-  const matches = categoryEntries.value.filter((entry) => {
+  return categoryEntries.value.filter((entry) => {
     if (covenant && !entry.covenants.includes(covenant)) return false;
     if (tier === -1) {
       if (entry.subKind !== 'additional-operator') return false;
@@ -523,7 +521,19 @@ const matchingEntries = computed(() => {
     ) {
       return false;
     }
-    if (!matchesStrategyFilters(entry)) return false;
+    return matchesStrategyFilters(entry);
+  });
+});
+
+const normalizedQuery = computed(() => normalize(searchQuery.value.trim()));
+const filteredEntries = computed(() => {
+  if (focusedEntry.value) return [focusedEntry.value];
+  const query = normalizedQuery.value;
+  const filter = statusFilter.value;
+  const matches = candidates.value.filter((entry) => {
+    if (filter === 'changed' && entry.status === 'unchanged') return false;
+    if (filter !== 'all' && filter !== 'changed' && entry.status !== filter)
+      return false;
     return matchesQuery(entry, query);
   });
   if (!query) return matches;
@@ -541,23 +551,15 @@ const matchingEntries = computed(() => {
   });
 });
 
-const filteredEntries = computed(() => {
-  if (focusedEntry.value) return [focusedEntry.value];
-  const filter = statusFilter.value;
-  if (filter === 'all') return matchingEntries.value;
-  return matchingEntries.value.filter((entry) =>
-    filter === 'changed'
-      ? entry.status !== 'unchanged'
-      : entry.status === filter,
-  );
+// 仅在当前状态没有结果、需要显示空态提示时，才检索未变实体的正文。
+const unchangedMatchCount = computed(() => {
+  if (filteredEntries.value.length || statusFilter.value === 'all') return 0;
+  return candidates.value.filter(
+    (entry) =>
+      entry.status === 'unchanged' &&
+      matchesQuery(entry, normalizedQuery.value),
+  ).length;
 });
-
-const unchangedMatchCount = computed(() =>
-  filteredEntries.value.length
-    ? 0
-    : matchingEntries.value.filter((entry) => entry.status === 'unchanged')
-        .length,
-);
 
 const SECTION_META: readonly {
   id: DiffCategory;
@@ -669,7 +671,10 @@ watch(
     const pathname = latest && !keepLatest ? '/diff.html' : location.pathname;
     const targetUrl =
       pathname + (nextSearch ? `?${nextSearch}` : '') + location.hash;
-    writeHistory(targetUrl, replaceOnNextChange || (queryInput && editingQuery));
+    writeHistory(
+      targetUrl,
+      replaceOnNextChange || (queryInput && editingQuery),
+    );
     editingQuery = queryInput;
     queryInput = false;
     replaceOnNextChange = false;
@@ -706,9 +711,10 @@ function onPopState(): void {
   strategyKindFilter.value = next.strategyKind;
 }
 
-const emptyRevision = computed(() =>
-  fromId.value === toId.value &&
-  (activeTab.value === 'infographic' || statusFilter.value !== 'all'),
+const emptyRevision = computed(
+  () =>
+    fromId.value === toId.value &&
+    (activeTab.value === 'infographic' || statusFilter.value !== 'all'),
 );
 </script>
 
@@ -726,7 +732,9 @@ const emptyRevision = computed(() =>
           class="df-peer-link df-back"
           aria-label="返回上一层对比"
           title="返回上一层对比"
-          @click="backWithinDiff">←</button>
+          @click="backWithinDiff">
+          ←
+        </button>
         <h1>版本更新对比</h1>
       </div>
       <nav class="df-peer-nav" aria-label="站点页面切换">
@@ -749,8 +757,16 @@ const emptyRevision = computed(() =>
     aria-label="版本与赛季更新对比内容">
     <PwaInstallNotice />
     <StatusNotice v-if="selectedNotice">
-      公告预览 · 计划于 {{ maintenanceLabel }}（UTC+8）开始维护。速查将在维护期间核实正式数据后更新。
-      <a :href="selectedNotice.announcementUrl" target="_blank" rel="noopener noreferrer">查看维护公告</a>
+      公告预览 · 计划于
+      {{
+        maintenanceLabel
+      }}（UTC+8）开始维护。速查将在维护期间核实正式数据后更新。
+      <a
+        :href="selectedNotice.announcementUrl"
+        target="_blank"
+        rel="noopener noreferrer">
+        查看维护公告
+      </a>
     </StatusNotice>
     <StatusNotice
       v-if="missingVersion"
@@ -983,7 +999,9 @@ const emptyRevision = computed(() =>
     </KeepAlive>
 
     <!-- 视图 B：图形化左右双栏 / 上下合并明细 -->
-    <div v-if="!emptyRevision && activeTab !== 'infographic'" v-bind="diffPanelAttrs">
+    <div
+      v-if="!emptyRevision && activeTab !== 'infographic'"
+      v-bind="diffPanelAttrs">
       <div
         v-if="viewMode === 'split' && filteredEntries.length > 0"
         class="df-col-banner"

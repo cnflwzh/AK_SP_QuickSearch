@@ -26,6 +26,7 @@ import {
   detailId,
 } from '../src/router/entities.ts';
 import {
+  boundedSearchText,
   enemyListLocation,
   PAGE_LABELS,
   PAGE_PATHS,
@@ -289,4 +290,39 @@ test('navigation guard canonicalizes shared links without losing fragments, vali
   advisor = true;
   await router.push(PAGE_PATHS.nu + '?tool=match-reference');
   assert.equal(router.currentRoute.value.query.tool, 'match-reference');
+});
+
+test('boundedSearchText and query normalization stay idempotent and URI-safe across truncation', () => {
+  const trailingSpace = 'a'.repeat(199) + ' b';
+  const splitEmoji = 'a'.repeat(199) + '😀';
+  for (const raw of [trailingSpace, splitEmoji]) {
+    const cleaned = boundedSearchText(raw);
+    assert.equal(cleaned, 'a'.repeat(199));
+    assert.equal(decodeURI(encodeURI(cleaned)), cleaned);
+
+    const once = normalizeQuery('fx', {q: raw});
+    const twice = normalizeQuery('fx', once);
+    assert.deepEqual(twice, once);
+    assert.equal(once.q, 'a'.repeat(199));
+    assert.equal(decodeURI(encodeURI(String(once.q))), once.q);
+  }
+
+  const poolRaw = 'b'.repeat(99) + '😀';
+  const editOnce = normalizeQuery('bd', {poolQuery: poolRaw}, 'yan', true);
+  assert.deepEqual(normalizeQuery('bd', editOnce, 'yan', true), editOnce);
+  assert.equal(editOnce.poolQuery, 'b'.repeat(99));
+
+  const boxRedirect = canonicalRoute(
+    {
+      name: 'box',
+      path: BOX_PATH,
+      query: {q: splitEmoji},
+      hash: '',
+      params: {},
+      meta: {},
+    },
+    false,
+    assert.fail,
+  );
+  assert.deepEqual(boxRedirect?.query, {q: 'a'.repeat(199)});
 });

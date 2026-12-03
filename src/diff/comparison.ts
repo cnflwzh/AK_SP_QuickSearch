@@ -544,7 +544,7 @@ function rowsFor(
   entry: SeasonEntityComparison,
   from: SeasonDefinition,
   to: SeasonDefinition,
-): VisualDiffRow[] {
+) {
   const differences = new Map(
     entry.changes.map((change) => [change.field, change]),
   );
@@ -554,6 +554,8 @@ function rowsFor(
     ...Object.keys(entry.after?.fields ?? {}),
   ]);
   const rows: VisualDiffRow[] = [];
+  let changedCount = 0;
+  let metaChangedCount = 0;
   for (const key of keys) {
     if (mergeTraits && key === 'elite') continue;
     const before = fieldText(key, entry.before, from);
@@ -577,7 +579,7 @@ function rowsFor(
       mergeTraits && key === 'trait'
         ? '初始 / 精锐特质（相同）'
         : (labels[key] ?? key);
-    rows.push({
+    const row: VisualDiffRow = {
       key,
       label,
       before,
@@ -585,13 +587,26 @@ function rowsFor(
       changed,
       importance: rowImportance(entry, key, from, to),
       delta,
-      tokenDiff:
-        changed && before !== null && after !== null
-          ? diffText(before, after)
-          : undefined,
-    });
+      tokenDiff: undefined,
+    };
+    if (changed) {
+      changedCount++;
+      if (row.importance === 'meta') metaChangedCount++;
+    }
+    if (changed && before !== null && after !== null) {
+      // 图解和搜索只读原文。左右栏首次渲染该行时才需要逐词着色。
+      let tokens: TextTokenDiff;
+      rows.push({
+        ...row,
+        get tokenDiff() {
+          return (tokens ??= diffText(before, after));
+        },
+      });
+    } else {
+      rows.push(row);
+    }
   }
-  return rows;
+  return {rows, changedCount, metaChangedCount};
 }
 
 const categoryOf: Readonly<Record<SeasonEntityGroup, DiffCategory>> = {
@@ -607,13 +622,12 @@ const categoryOf: Readonly<Record<SeasonEntityGroup, DiffCategory>> = {
 
 function computeStrategyChangeKind(
   status: DiffStatus,
-  rows: readonly VisualDiffRow[],
+  changedKeys: ReadonlySet<string>,
   notesCount: number,
 ): StrategyChangeKind {
   if (status === 'added') return 'added';
   if (status === 'removed') return 'removed';
   if (status === 'unchanged') return 'unchanged';
-  const changedKeys = new Set(rows.filter((r) => r.changed).map((r) => r.key));
   const hpChanged = changedKeys.has('hp');
   const skillChanged =
     changedKeys.has('effect') ||
@@ -631,13 +645,12 @@ function buildChangeTags(
   category: DiffCategory,
   subKind: VisualDiffEntry['subKind'],
   status: DiffStatus,
-  rows: readonly VisualDiffRow[],
+  changedKeys: ReadonlySet<string>,
   notes: readonly PatchNote[],
   strategyChangeKind?: StrategyChangeKind,
 ): string[] {
   const tags: string[] = [];
   if (status === 'unchanged') return tags;
-  const changedKeys = new Set(rows.filter((r) => r.changed).map((r) => r.key));
 
   if (category === 'strategies') {
     if (strategyChangeKind === 'hp-only') tags.push('仅调生命');
@@ -677,6 +690,7 @@ function entryKeyOf(kind: IconKind, name: string): string {
 }
 
 interface MutableEntry {
+  readonly entity?: SeasonEntityComparison;
   readonly key: string;
   readonly category: DiffCategory;
   readonly subKind: VisualDiffEntry['subKind'];
@@ -692,11 +706,6 @@ interface MutableEntry {
   readonly links: EntityCrossLink[];
   readonly left: EntitySideSnapshot | null;
   readonly right: EntitySideSnapshot | null;
-  readonly rows: readonly VisualDiffRow[];
-  readonly changedCount: number;
-  readonly primaryChangedCount: number;
-  readonly metaChangedCount: number;
-  readonly unchangedCount: number;
 }
 
 function createMutableEntry(
@@ -725,13 +734,6 @@ function createMutableEntry(
   );
   const kind = (right ?? left)!.iconKind;
   const subKind = kind === 'rule' ? 'global-rule' : kind;
-  const rows = rowsFor(entry, from, to);
-  const changedRows = rows.filter((row) => row.changed);
-  const changedCount = changedRows.length;
-  const metaChangedCount = changedRows.filter(
-    (row) => row.importance === 'meta',
-  ).length;
-  const primaryChangedCount = changedCount - metaChangedCount;
   const covenants = [...new Set([...afterNames, ...beforeNames])];
   const refStrategy =
     entry.after?.source.group === 'strategies'
@@ -772,6 +774,7 @@ function createMutableEntry(
       : undefined;
 
   return {
+    entity: entry,
     key: entryKeyOf(kind, name),
     category: categoryOf[entry.group],
     subKind,
@@ -787,11 +790,6 @@ function createMutableEntry(
     links: [],
     left,
     right,
-    rows,
-    changedCount,
-    primaryChangedCount,
-    metaChangedCount,
-    unchangedCount: rows.length - changedCount,
   };
 }
 
@@ -877,16 +875,14 @@ function attachPatchNotes(
       status: 'modified',
       covenants: [],
       tier: null,
+      strategyCategory: undefined,
+      strategyCategoryId: undefined,
+      hpDelta: undefined,
       notes: [note],
       noteOnly: true,
       links: [],
       left: null,
       right: null,
-      rows: [],
-      changedCount: 0,
-      primaryChangedCount: 0,
-      metaChangedCount: 0,
-      unchangedCount: 0,
     });
   }
   return activeNotes;
@@ -1103,16 +1099,18 @@ export function buildSeasonVisualComparison(
     to,
   );
 
-  const finalized: VisualDiffEntry[] = mutable.map((item) => {
+  const finalized: VisualDiffEntry[] = mutable.map(({entity, ...item}) => {
+    // 分类和标签只看字段名；完整字段、搜索正文在读到此实体的相应属性时才生成。
+    const changedKeys = new Set(entity?.changes.map(({field}) => field));
     const strategyChangeKind =
       item.category === 'strategies'
-        ? computeStrategyChangeKind(item.status, item.rows, item.notes.length)
+        ? computeStrategyChangeKind(item.status, changedKeys, item.notes.length)
         : undefined;
     const changeTags = buildChangeTags(
       item.category,
       item.subKind,
       item.status,
-      item.rows,
+      changedKeys,
       item.notes,
       strategyChangeKind,
     );
@@ -1125,44 +1123,49 @@ export function buildSeasonVisualComparison(
       changeTags.push('跨池转移');
     }
 
-    const searchParts = [
-      item.name,
-      ...item.covenants,
-      ...(item.strategyCategory ? [item.strategyCategory] : []),
-      ...changeTags,
-      ...item.notes.flatMap((n) => [n.summary ?? '', n.text]),
-      ...item.links.flatMap((l) => [l.label, l.targetName, l.detail ?? '']),
-      ...item.rows.flatMap((row) => [
-        row.label,
-        row.before ?? '',
-        row.after ?? '',
-      ]),
-    ];
+    let details: ReturnType<typeof rowsFor>;
+    const getDetails = () =>
+      (details ??= entity
+        ? rowsFor(entity, from, to)
+        : {rows: [], changedCount: 0, metaChangedCount: 0});
+    let searchText: string;
 
     return {
-      key: item.key,
-      category: item.category,
-      subKind: item.subKind,
-      name: item.name,
-      status: item.status,
-      covenants: item.covenants,
-      tier: item.tier,
-      strategyCategory: item.strategyCategory,
-      strategyCategoryId: item.strategyCategoryId,
+      ...item,
       strategyChangeKind,
-      hpDelta: item.hpDelta,
       changeTags,
-      notes: item.notes,
-      noteOnly: item.noteOnly,
-      links: item.links,
-      searchText: searchParts.join(' '),
-      left: item.left,
-      right: item.right,
-      rows: item.rows,
-      changedCount: item.changedCount,
-      primaryChangedCount: item.primaryChangedCount,
-      metaChangedCount: item.metaChangedCount,
-      unchangedCount: item.unchangedCount,
+      get searchText() {
+        return (searchText ??= [
+          item.name,
+          ...item.covenants,
+          ...(item.strategyCategory ? [item.strategyCategory] : []),
+          ...changeTags,
+          ...item.notes.flatMap((n) => [n.summary ?? '', n.text]),
+          ...item.links.flatMap((l) => [l.label, l.targetName, l.detail ?? '']),
+          ...getDetails().rows.flatMap((row) => [
+            row.label,
+            row.before ?? '',
+            row.after ?? '',
+          ]),
+        ].join(' '));
+      },
+      get rows() {
+        return getDetails().rows;
+      },
+      get changedCount() {
+        return getDetails().changedCount;
+      },
+      get primaryChangedCount() {
+        const {changedCount, metaChangedCount} = getDetails();
+        return changedCount - metaChangedCount;
+      },
+      get metaChangedCount() {
+        return getDetails().metaChangedCount;
+      },
+      get unchangedCount() {
+        const {rows, changedCount} = getDetails();
+        return rows.length - changedCount;
+      },
     };
   });
 

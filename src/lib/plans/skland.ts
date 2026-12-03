@@ -244,10 +244,30 @@ export async function fetchSklandGuide(
   }
 }
 
-const operatorNames = new Map(Object.values(PLAN_OPERATOR).map((op) => [op.avatar, op.name]));
+const operatorNames = new Map(
+  Object.values(PLAN_OPERATOR).map((op) => [op.avatar, op.name]),
+);
 export const isCurrentGuideSeason = (guide: SklandGuide): boolean =>
   SEASON_META.skland?.season === guide.season &&
   SEASON_META.skland.version === guide.version;
+
+function editableEnd(lineup: GuideLineup): number {
+  return typeof lineup.to === 'number' && Number.isInteger(lineup.to)
+    ? Math.min(lineup.to, MAX_STAGE_ROUND)
+    : NaN;
+}
+
+/** 找回当前赛季阶段对应的原文。导入时截短的结束回合也能匹配到装备，同一区间取首次出现的记录。 */
+export function guideLineupForStage(
+  guide?: SklandGuide,
+  stage?: PlanStage | null,
+): GuideLineup | undefined {
+  return stage
+    ? guide?.rounds.find(
+        (row) => row.from === stage.from && editableEnd(row) === stage.to,
+      )
+    : guide?.formation;
+}
 /** 按来源顺序返回本赛季可识别的干员，默认读取成型阵容。 */
 export function guideCandidates(
   guide: SklandGuide,
@@ -278,10 +298,7 @@ export function guidePlanFields(
   if (isCurrentGuideSeason(guide)) {
     for (const lineup of guide.rounds) {
       const {from} = lineup;
-      const to =
-        typeof lineup.to === 'number' && Number.isInteger(lineup.to)
-          ? Math.min(lineup.to, MAX_STAGE_ROUND)
-          : NaN;
+      const to = editableEnd(lineup);
       if (typeof from !== 'number' || !validStageRange(from, to, stages))
         continue;
       stages.push({

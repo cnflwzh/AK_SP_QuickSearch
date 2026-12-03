@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {BORROW_LIMIT, BUILD_NAMES, OPERATOR, OPERATORS, SEASON_META} from '../data/index.ts';
+import {
+  BORROW_LIMIT,
+  BUILD_NAMES,
+  OPERATOR,
+  OPERATORS,
+  SEASON_META,
+} from '../data/index.ts';
 import {
   BORROWABLE_SIX_STARS,
   BOX_CODE_PREFIX,
@@ -37,6 +43,7 @@ import {
 } from '../src/lib/box/index.ts';
 import {builtinPlan, newSlot} from '../src/lib/plans/index.ts';
 import {isBoxShareInput} from '../src/lib/box/shareInput.ts';
+import {parseBoxShare} from '../src/lib/box/importShare.ts';
 import {recommendBorrowBatch} from '../src/lib/box/insights.ts';
 
 test('box model distinguishes unowned (-1) from owned E0 (0) and trained ranks (1-3)', () => {
@@ -526,7 +533,9 @@ test('two remaining borrows can complete the 谢拉格 lineup instead of splitti
     builtin: true,
     ops: names.map((name) => ({...newSlot(name), core: true})),
   }));
-  const missing = new Set(sources.flatMap(({ops}) => ops.map((slot) => slot.name)));
+  const missing = new Set(
+    sources.flatMap(({ops}) => ops.map((slot) => slot.name)),
+  );
   const box = Object.fromEntries(
     BORROWABLE_SIX_STARS.filter((op) => !missing.has(op.name)).map((op) => [
       op.avatar,
@@ -651,7 +660,11 @@ test('WB 跨季同版本不同槽表不能互读，511 槽和版本 15 可往返
     const s2 = await fixture('s2', originalFormat.version, [325, 2]);
     const s3 = await fixture('s3', originalFormat.version, [2, 325]);
     const newCode = s2.encodeBox(sample);
-    for (const input of [newCode, s2.boxShareUrl(newCode), '同步码：' + newCode]) {
+    for (const input of [
+      newCode,
+      s2.boxShareUrl(newCode),
+      '同步码：' + newCode,
+    ]) {
       assert.ok(isBoxShareInput(input));
       assert.deepEqual(s2.decodeBox(input), sample);
       assert.equal(s3.decodeBox(input), null);
@@ -661,11 +674,19 @@ test('WB 跨季同版本不同槽表不能互读，511 槽和版本 15 可往返
     assert.equal(s2.decodeBox(boxShareUrl(legacy)), null);
     assert.equal(s2.decodeBox(s3.encodeBox(sample)), null);
 
-    const slots = [...Array.from({length: 510}, (_, index) => index + 100000), 2];
+    const slots = [
+      ...Array.from({length: 510}, (_, index) => index + 100000),
+      2,
+    ];
     const max = await fixture('s2', 15, slots);
     assert.deepEqual(max.decodeBox(max.encodeBox(sample)), sample);
     assert.equal(s2.decodeBox(max.encodeBox(sample)), null);
-    for (const [version, ids] of [[0, slots], [16, slots], [1, [...slots, 325]], [1, [2, 2]]]) {
+    for (const [version, ids] of [
+      [0, slots],
+      [16, slots],
+      [1, [...slots, 325]],
+      [1, [2, 2]],
+    ]) {
       const invalid = await fixture('s2', version, ids);
       assert.throws(() => invalid.encodeBox(sample), /协议范围/);
       assert.equal(invalid.decodeBox(newCode), null);
@@ -673,5 +694,21 @@ test('WB 跨季同版本不同槽表不能互读，511 槽和版本 15 可往返
   } finally {
     SEASON_META.id = originalSeason;
     SEASON_META.boxShare = originalFormat;
+  }
+});
+
+test('轮换前发行的 WB 短码保留退池干员与现役干员练度并可往返解析', () => {
+  const legacy = {
+    char_4221_ju: 'WBEgEAIgiAQw',
+    char_455_nothin: 'WBEgEAINyA1Q',
+  };
+  for (const [retired, code] of Object.entries(legacy)) {
+    const expected = {char_002_amiya: 3, [retired]: 0};
+    assert.deepEqual(decodeBox(code), expected);
+    assert.deepEqual(decodeBox(encodeBox(expected)), expected);
+    const imported = parseBoxShare(code);
+    assert.deepEqual(imported.entries, expected);
+    assert.equal(imported.matchedCount, 1);
+    assert.equal(imported.otherSeasonCount, 1);
   }
 });
