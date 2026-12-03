@@ -1046,7 +1046,30 @@
       "band_yan",
       "band_yan2"
     ],
-    "reason": "通用策略资料的 unlockDesc 从中文说明改为对应的条件类型标识。玩法配置、生命和策略文本没有变化。"
+    "reason": "逐项比对 6f63c14e 与 a4a8be6d 的 bandDataDict。unlockDesc 恢复为与维护前逐字相同的说明，conditionType 沿用 9a712102 的条件类型，次数、人数、资金、盟约门槛和策略效果均无变化。"
+  },
+  {
+    "section": "strategies",
+    "change": "changed",
+    "ids": [
+      "band_amiya",
+      "band_copy",
+      "band_dance",
+      "band_emperor",
+      "band_evolve",
+      "band_ioleta",
+      "band_jenga",
+      "band_jesica",
+      "band_price",
+      "band_qalaisa",
+      "band_sarkazb",
+      "band_shield",
+      "band_smith",
+      "band_survive",
+      "band_takecare",
+      "band_transfer"
+    ],
+    "reason": "已核对各策略的 unlockDesc 仍为空，新增 conditionType 为空，均保持初始可用。策略效果、起始生命与模式配置一致。"
   },
   {
     "section": "strategies",
@@ -1999,7 +2022,12 @@
     "section": "battleTemplates",
     "change": "added",
     "ids": ["morphs_t_1[spawn_token]", "morphs_t_1[upgrade]"],
-    "targets": [{"entry": "additional-operator:莫菲丝", "field": "added"}]
+    "targets": [
+      {
+        "entry": "additional-operator:莫菲丝",
+        "field": "added"
+      }
+    ]
   },
   {
     "section": "battleTemplates",
@@ -2048,5 +2076,26 @@
         "terms": ["碰碰撞圆舞曲", "撞击", "持续法术伤害"]
       }
     ]
+  },
+  {
+    "section": "activityConfig",
+    "change": "changed",
+    "ids": ["trainingData/overrideAutoChessData"],
+    "reason": "教程的华法琳、阿米娅、绮良、杜遥夜四项策略身份新增空 conditionType，原 unlockDesc 均为空。教程可用策略、效果、波次和配置未变。"
+  },
+  {
+    "section": "levels",
+    "change": "changed",
+    "ids": [
+      "activities/act3autochess/level_act3autochess_h07_04.json",
+      "activities/act3autochess/level_act3autochess_h07_04_s.json",
+      "activities/act3autochess/level_act3autochess_h07_06.json",
+      "activities/act3autochess/level_act3autochess_h07_06_s.json",
+      "activities/act3autochess/level_act3autochess_h07_07.json",
+      "activities/act3autochess/level_act3autochess_h07_07_s.json",
+      "activities/act3autochess/level_act3autochess_h07_09.json",
+      "activities/act3autochess/level_act3autochess_h07_09_s.json"
+    ],
+    "reason": "在分区报告逐图对照 enemyDbRefs 的关卡覆盖。只增加 isolateImmune，m_defined 与 m_value 都为 false。路线、波次、地图及其余敌人覆盖值一致。"
   }
 ]

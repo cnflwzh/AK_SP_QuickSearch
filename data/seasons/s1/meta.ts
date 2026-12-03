@@ -8,7 +8,7 @@ export const S1_META: SeasonMeta = {
   ruleVersion: 'act3autochess.V3_1_1 / CN 2.8.01',
   skland: {season: 'act3autochess', version: 'V3_1_1'},
   ruleSource:
-    'https://github.com/Kengxxiao/ArknightsGameData/blob/9a71210244df6a1db918b9637a43418c4727a5fd/zh_CN/gamedata/excel/activity_table.json',
+    'https://github.com/Kengxxiao/ArknightsGameData/blob/a4a8be6de10f69f96490c0d3e7282759b8b0941c/zh_CN/gamedata/excel/activity_table.json',
   defaultCovenant: '乌萨斯',
   guideStarterBuilds: ['伊比利亚', '叙拉古'],
   defaultBuild: '伊比利亚 · 精简池入门',
