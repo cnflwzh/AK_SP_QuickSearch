@@ -853,7 +853,11 @@ body > footer {
 }
 
 body > footer .foot-content {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1.25em;
   min-width: 0;
 }
 
@@ -1252,6 +1256,9 @@ dialog.about::backdrop {
 }
 
 .foot-about {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
   border: 0;
   background: none;
   padding: 0;

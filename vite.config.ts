@@ -14,6 +14,7 @@ import {latestComparisonPair} from './data/comparison/index.ts';
 const root = import.meta.dirname;
 const dist = resolve(root, 'dist');
 const edgeManifestName = 'manifest-edge.webmanifest';
+let icpLink = '';
 
 const serveLatestComparison: Connect.NextHandleFunction = (request, _response, next) => {
   const url = request.url ?? '';
@@ -88,6 +89,14 @@ export default defineConfig({
     },
   }, {
     name: 'site-build-metadata',
+    configResolved(config) {
+      // 各部署独立填写备案号。直接写入静态页脚，让备案信息随页面一起送达。
+      const number = config.env.VITE_ICP_NUMBER?.trim();
+      const label = number?.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      icpLink = label
+        ? `<a class="foot-about" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">${label}</a>`
+        : '';
+    },
     generateBundle() {
       // 让发布任务验收实际部署的卡池和对比目录，避免只看提交号而漏掉仍在使用的预览。
       const {id, ruleVersion, ruleSource} = CURRENT_SEASON.meta;
@@ -111,7 +120,8 @@ export default defineConfig({
     transformIndexHtml: {
       order: 'post',
       handler(html) {
-        return html.replace('<code class="build-version" data-build-version hidden></code>',
+        return html.replace('<!-- site-icp -->', () => icpLink)
+          .replace('<code class="build-version" data-build-version hidden></code>',
           `<code class="build-version" data-build-version title="Git commit ${commit}" aria-label="构建版本 ${commit.slice(0, 7)}">${commit.slice(0, 7)}</code>`);
       },
     },
