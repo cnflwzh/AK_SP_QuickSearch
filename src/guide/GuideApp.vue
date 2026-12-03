@@ -186,16 +186,15 @@ onMounted(async () => {
     },
     {rootMargin: '320px 0px'},
   );
-  const initial = new Set<HTMLElement>();
   const initialHash = location.hash;
   const target = hashSection(initialHash);
-  if (target) initial.add(target);
-  sections.forEach((section) => {
-    const rect = section.getBoundingClientRect();
-    if (rect.top < innerHeight + 280 && rect.bottom > -280)
-      initial.add(section);
-    else nearby.observe(section);
-  });
+  // 短占位展开后通常会占满数屏。先加载锚点或视口内第一章，再按真实位置预取后续章节。
+  const initial =
+    target ??
+    sections.find((section) => {
+      const rect = section.getBoundingClientRect();
+      return rect.top < innerHeight && rect.bottom > 0;
+    });
   const onHash = () => {
     const hash = location.hash;
     const section = hashSection(hash);
@@ -226,9 +225,12 @@ onMounted(async () => {
     );
   }
   try {
-    await Promise.all([...initial].map((section) => loadChapter(section.id)));
-    await nextTick();
+    if (initial) await loadChapter(initial.id);
+    if (!mounted) return;
     if (target) revealAnchor(initialHash);
+    for (const section of sections) {
+      if (section !== initial) nearby.observe(section);
+    }
     updateNavHints();
     updateActiveSection();
     props.ready();

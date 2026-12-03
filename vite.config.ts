@@ -65,8 +65,26 @@ export default defineConfig({
       // The critical rules precede every sheet. A single capture listener covers all
       // generated module scripts, including failures before the boot module can run.
       const critical = readFileSync(resolve(root, 'src/boot-screen.css'), 'utf8');
-      const startup = `{const m=document.querySelector('link[rel="manifest"]');if(m&&/\\bEdg\\//.test(navigator.userAgent))m.href='/${edgeManifestName}';addEventListener('error',e=>{if(e.target?.matches?.('script[type="module"],link[data-site-style]')){const fail=()=>document.getElementById('load-screen')?.setAttribute('data-state','error');if(document.body)fail();else document.addEventListener('DOMContentLoaded',fail,{once:true})}},true)}`;
-      return html.replace('<!-- boot-screen -->', `<style>${critical}</style><script>${startup}</script>`);
+      const startup = `{
+        const manifest=document.querySelector('link[rel="manifest"]');
+        if(manifest && /\\bEdg\\//.test(navigator.userAgent)) manifest.href='/${edgeManifestName}';
+        const screen=()=>document.getElementById('load-screen');
+        setTimeout(()=>{if(document.body?.classList.contains('is-loading') && !screen()?.dataset.state) screen()?.setAttribute('data-state','slow')},15000);
+        addEventListener('load',e=>{
+          if(e.target?.matches?.('link[data-site-style][rel="preload"]')) e.target.rel='stylesheet';
+        },true);
+        addEventListener('error',e=>{
+          if(!e.target?.matches?.('script[type="module"],link[data-site-style]')) return;
+          if(e.target.matches('link')) e.target.dataset.failed='true';
+          const fail=()=>screen()?.setAttribute('data-state','error');
+          if(screen()) fail(); else document.addEventListener('DOMContentLoaded',fail,{once:true});
+        },true);
+      }`;
+      // Vite discovers each entry's component CSS in its static import graph. Fetch
+      // those sheets alongside the modules while the inline loading screen can paint.
+      return html.replaceAll('<link rel="stylesheet" crossorigin href="/assets/bundles/',
+        '<link rel="preload" as="style" data-site-style crossorigin href="/assets/bundles/')
+        .replace('<!-- boot-screen -->', `<style>${critical}</style><script>${startup}</script>`);
     },
   }, {
     name: 'site-build-metadata',

@@ -27,16 +27,12 @@ function markOnboardingDismissed(): void {
 
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue';
-import {hasAnyBox} from '../../lib/box/store.ts';
-import {initialNoticeComplete} from '../../lib/ui/initialNotice.ts';
 import {currentRoute, navigate, routeQuery} from '../../router/navigation.ts';
 
 const dialog = ref<HTMLDialogElement>();
 const renderDialog = ref(false);
 const eligible = computed(
   () =>
-    initialNoticeComplete.value &&
-    !hasAnyBox.value &&
     currentRoute.value.name !== 'box' &&
     !routeQuery.value.q &&
     !routeQuery.value.card &&

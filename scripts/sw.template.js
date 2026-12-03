@@ -37,8 +37,10 @@ function navigationShell(url) {
 
 // 托管平台的 SPA 回退可能给已下线的资源返回首页 HTML。按资源缺失处理，
 // 避免把 HTML 当作图片、字体或脚本写入离线缓存。
-async function fetchSiteResource(request, options) {
-  const response = await fetch(request, options);
+async function fetchSiteResource(request, options, preloadResponse) {
+  // 导航预加载与 Worker 启动并行。预加载失败时仍可重试网络，再由调用方回退到离线副本。
+  const preloaded = request.mode === 'navigate' && await preloadResponse?.catch(() => undefined);
+  const response = preloaded || await fetch(request, options);
   if (response.ok && response.headers.get('content-type')?.includes('text/html')) {
     const url = new URL(typeof request === 'string' ? request : request.url);
     if (url.pathname.startsWith('/assets/') || url.pathname.endsWith('.webmanifest'))
@@ -129,6 +131,9 @@ self.addEventListener('activate', event => {
     const fonts = await caches.open(FONT_CACHE);
     await Promise.all((await fonts.keys()).filter(request => !FONTS.has(request.url))
       .map(request => fonts.delete(request)));
+    try {
+      await self.registration.navigationPreload?.enable();
+    } catch { /* 受限环境继续使用原有的导航请求。 */ }
     await self.clients.claim();
   })());
 });
@@ -141,7 +146,7 @@ async function cacheFirst(event, name, searchPrevious = false) {
   const hit = await cache?.match(request, options).catch(() => undefined);
   if (hit) return hit;
   const previous = searchPrevious && await caches.match(request, options).catch(() => undefined);
-  const response = previous || await fetchSiteResource(request);
+  const response = previous || await fetchSiteResource(request, undefined, event.preloadResponse);
   if (cache && response.ok && (ALLOWED.has(request.url) || FONTS.has(request.url)))
     event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
   return response;
@@ -149,7 +154,7 @@ async function cacheFirst(event, name, searchPrevious = false) {
 
 function networkFirst(event) {
   const request = event.request;
-  return fetchSiteResource(request).then(async res => {
+  return fetchSiteResource(request, undefined, event.preloadResponse).then(async res => {
     if (res.ok && res.type === 'basic') {
       const copy = res.clone();
       event.waitUntil(caches.open(CORE_CACHE).then(cache => storeResponse(cache, new URL(request.url), copy)).catch(() => {}));

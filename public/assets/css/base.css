@@ -146,25 +146,14 @@ body {
 
 /* layout */
 /* 遮罩仅使用系统字体；页面初始化为缓存字体保留一个有上限的就绪窗口。 */
-body.is-loading {
-  overflow: hidden;
-}
-body.is-loading > :not(#load-screen):not(script) {
-  visibility: hidden;
-}
+/* 启动遮罩的尺寸和排版由内联 boot-screen.css 提供，避免首帧与完整样式之间跳动。 */
 #load-screen {
-  position: fixed;
-  inset: 0;
   z-index: 10000;
-  display: grid;
-  place-items: center;
-  padding: 20px;
   background-color: var(--bg);
   background-image:
     linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 32px 32px;
-  font: 500 14px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: var(--ink2);
   transition: opacity .2s cubic-bezier(.22, 1, .36, 1);
 }
@@ -173,25 +162,13 @@ body.is-loading > :not(#load-screen):not(script) {
   pointer-events: none;
 }
 .load-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  text-align: center;
   transition: transform .2s cubic-bezier(.22, 1, .36, 1), opacity .2s ease;
 }
 #load-screen.is-leaving .load-stage {
   transform: translateY(-4px);
   opacity: 0;
 }
-.load-core {
-  width: 74px;
-  height: 74px;
-}
 .load-squad {
-  width: 100%;
-  height: 100%;
-  display: block;
   overflow: visible;
 }
 /* 卫戍 4 人小队盾牌动画：绿色代表自己常驻就位，三位队友依次入位集结 */
@@ -227,24 +204,9 @@ body.is-loading > :not(#load-screen):not(script) {
   animation: load-mate-3 2.4s cubic-bezier(.22, 1, .36, 1) infinite;
 }
 .load-title {
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: .14em;
-  padding-left: .14em;
   color: var(--ink);
 }
-.load-status {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  min-height: 20px;
-}
 #load-screen p {
-  margin: 0;
-  font-size: 12.5px;
-  letter-spacing: .08em;
   color: var(--ink3);
 }
 #load-screen noscript {
@@ -323,11 +285,6 @@ body.is-loading > :not(#load-screen):not(script) {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
-}
-@media (max-height: 600px) {
-  .load-stage { gap: 10px; }
-  .load-core { width: 58px; height: 58px; }
-  .load-title { font-size: 15.5px; }
 }
 .chap[aria-busy="true"] .chap-h::after {
   content: '';

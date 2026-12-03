@@ -5,11 +5,11 @@ import {
   OPERATOR,
   OPERATORS,
   RESERVE_COVENANTS,
-  buildByName,
   isCoreCovenant,
   type Operator,
 } from '../../../data/index.ts';
-import {isBuildUnderReview} from '../../../data/rosterUpdates.ts';
+import {isBanned, recommendedBuild} from './eligibility.ts';
+export {isBanned, recommendedBuild} from './eligibility.ts';
 import {activePlanOps} from '../plans/activeRoster.ts';
 import {createBoxAffinityScorer} from '../box/insights.ts';
 import type {OperatorBox} from '../box/model.ts';
@@ -59,10 +59,6 @@ export interface LineupEvaluationOptions {
   reserve?: readonly PlanOp[];
   bannedCovenants?: ReadonlySet<string>;
 }
-
-/** 只从已校订的内置方案读取阵容、核心和装备偏好；历史方案仍可在流派库中浏览。 */
-export const recommendedBuild = (name: string) =>
-  isBuildUnderReview(name) ? undefined : buildByName(name);
 
 /** 依照已有预设区分混搭与六人主盟约；用户仍可在局内工具里手选目标。 */
 export function defaultLineupGoal(covenant: string): LineupGoal {
@@ -441,18 +437,6 @@ export interface BanResult {
   /** 原本激活、换人后失效的盟约；被 ban 的盟约不计。 */
   lost: string[];
 }
-/** 当前赛季入门指南：核心缺席整组禁用；附加则仅所有原生附加均缺席时禁用。
- * 来源：ArknightsGameData 6f63c14 / story/activities/autochess/guide/mode_training_2/
- * guide_auto_chess_mode_training_2_stage_info.txt；装备赋予的盟约不改变招募资格。
- */
-export const isBanned = (name: string, bans: ReadonlySet<string>): boolean => {
-  const covenants = OPERATOR[name]?.covenants;
-  if (!covenants) return false;
-  if (covenants.some((c) => isCoreCovenant(c) && bans.has(c))) return true;
-  const addons = covenants.filter((c) => !isCoreCovenant(c));
-  return addons.length > 0 && addons.every((c) => bans.has(c));
-};
-
 type ReplacementCandidate = {
   name: string;
   bit: bigint;

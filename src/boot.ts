@@ -40,114 +40,104 @@ import.meta.hot?.dispose(() =>
 
 /** Mount content and controls first; visited-only offline caching starts after first paint. */
 const screen = document.getElementById('load-screen');
-const slow = setTimeout(() => {
-  if (screen) screen.dataset.state = 'slow';
-}, 15000);
 const painted = () =>
   new Promise<void>((resolve) => {
     if (document.hidden) resolve();
     else requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
   });
-try {
-  // 预加载让浏览器先取正文 CSS，内联遮罩仍能先绘制。切换为样式表后再等待解析完成。
-  const styles = [...document.querySelectorAll<HTMLLinkElement>('link[data-site-style]')];
-  await Promise.all(styles.map((link) => new Promise<void>((resolve, reject) => {
-    const failed = () => reject(new Error('Page stylesheet unavailable: ' + link.href));
-    if (link.dataset.failed) return failed();
-    if (link.sheet) return resolve();
-    const onLoad = () => {
-      // 若预加载的 load 事件刚刚排入队列，此时仍可能没有可用的样式表。
-      if (!link.sheet) return;
-      link.removeEventListener('load', onLoad);
-      link.removeEventListener('error', failed);
-      resolve();
-    };
-    link.addEventListener('load', onLoad);
-    link.addEventListener('error', failed, {once: true});
-    link.rel = 'stylesheet';
-  })));
-  if (import.meta.env.DEV && 'serviceWorker' in navigator) {
-    // An earlier production preview may have registered a worker on this localhost port.
-    try {
-      const registration = await navigator.serviceWorker.getRegistration();
-      const siteWorker = new URL('/sw.js', location.origin).href;
-      if (
-        registration &&
-        [
-          registration.installing,
-          registration.waiting,
-          registration.active,
-        ].some((worker) => worker?.scriptURL === siteWorker)
-      ) {
-        await registration.unregister();
-      }
-    } catch {
-      /* 开发环境禁用 Service Worker 时，仍可直接加载 Vite 模块。 */
-    }
-  }
-  if (document.body.dataset.page === 'guide') {
-    const {mountGuide} = await import('./guide/main.ts');
-    await mountGuide();
-  } else if (document.body.dataset.page === 'diff') {
-    const {mountDiff} = await import('./diff/main.ts');
-    const unmount = mountDiff();
-    import.meta.hot?.dispose(unmount);
-  } else {
-    const {mountQuickref} = await import('./quickref/main.ts');
-    const unmount = await mountQuickref();
-    import.meta.hot?.dispose(unmount);
-  }
-  await settleInitialFonts();
-  clearTimeout(slow);
-  document.body.classList.remove('is-loading');
-  document.getElementById('app')?.removeAttribute('aria-busy');
-  if (screen) {
-    if (prefersReducedMotion() || document.hidden) {
-      screen.remove();
-    } else {
-      screen.classList.add('is-leaving');
-      let removed = false;
-      const cleanup = () => {
-        if (removed) return;
-        removed = true;
-        screen.remove();
+type PageMount = () => void | (() => void) | Promise<void | (() => void)>;
+
+/** 各 HTML 入口静态引入自己的页面，让浏览器并行请求脚本和样式；样式就绪后才挂载。 */
+export async function boot(mount: PageMount): Promise<void> {
+  try {
+    // 预加载让浏览器先取正文 CSS，内联遮罩仍能先绘制。切换为样式表后再等待解析完成。
+    const styles = [...document.querySelectorAll<HTMLLinkElement>('link[data-site-style]')];
+    await Promise.all(styles.map((link) => new Promise<void>((resolve, reject) => {
+      const failed = () => reject(new Error('Page stylesheet unavailable: ' + link.href));
+      if (link.dataset.failed) return failed();
+      if (link.sheet) return resolve();
+      const onLoad = () => {
+        // 若预加载的 load 事件刚刚排入队列，此时仍可能没有可用的样式表。
+        if (!link.sheet) return;
+        link.removeEventListener('load', onLoad);
+        link.removeEventListener('error', failed);
+        resolve();
       };
-      screen.addEventListener('transitionend', cleanup, {once: true});
-      setTimeout(cleanup, 260);
+      link.addEventListener('load', onLoad);
+      link.addEventListener('error', failed, {once: true});
+      link.rel = 'stylesheet';
+    })));
+    if (import.meta.env.DEV && 'serviceWorker' in navigator) {
+      // An earlier production preview may have registered a worker on this localhost port.
+      try {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const siteWorker = new URL('/sw.js', location.origin).href;
+        if (
+          registration &&
+          [
+            registration.installing,
+            registration.waiting,
+            registration.active,
+          ].some((worker) => worker?.scriptURL === siteWorker)
+        ) {
+          await registration.unregister();
+        }
+      } catch {
+        /* 开发环境禁用 Service Worker 时，仍可直接加载 Vite 模块。 */
+      }
     }
+    const unmount = await mount();
+    if (unmount) import.meta.hot?.dispose(unmount);
+    await settleInitialFonts();
+    document.body.classList.remove('is-loading');
+    document.getElementById('app')?.removeAttribute('aria-busy');
+    if (screen) {
+      if (prefersReducedMotion() || document.hidden) {
+        screen.remove();
+      } else {
+        screen.classList.add('is-leaving');
+        let removed = false;
+        const cleanup = () => {
+          if (removed) return;
+          removed = true;
+          screen.remove();
+        };
+        screen.addEventListener('transitionend', cleanup, {once: true});
+        setTimeout(cleanup, 260);
+      }
+    }
+    performance.mark('app-ready');
+    await painted();
+    // 速览是附加交互，模块下载或初始化失败时仍可使用页面和详情。
+    if (document.body.dataset.page !== 'diff') {
+      import('./lib/ui/peek.ts')
+        .then((module) => {
+          const dispose = module.initPeek();
+          import.meta.hot?.dispose(dispose);
+        })
+        .catch((error) => console.warn('Hover previews unavailable', error));
+    }
+    // 三个页面共用同一个视口浮层；只有启用了 GA4 的生产构建才挂载。
+    if (import.meta.env.PROD && import.meta.env.VITE_GA_MEASUREMENT_ID?.trim()) {
+      import('./lib/runtime/analytics.ts')
+        .then(async ({initializeAnalytics, isAnalyticsEnabled}) => {
+          if (!isAnalyticsEnabled()) return;
+          initializeAnalytics();
+          const {default: AnalyticsConsentNotice} = await import('./lib/ui/AnalyticsConsentNotice.vue');
+          const host = document.createElement('div');
+          document.body.append(host);
+          createApp(AnalyticsConsentNotice).mount(host);
+        })
+        .catch((error) => console.warn('Analytics preferences unavailable', error));
+    }
+    void loadAbout();
+    import('./lib/runtime/deferred.ts')
+      .then((module) => module.loadDeferredAssets())
+      .catch(() => {});
+  } catch (error) {
+    recordDiagnosticError('页面启动失败', error);
+    document.getElementById('app')?.removeAttribute('aria-busy');
+    if (screen) screen.dataset.state = 'error';
+    console.error('Page initialization failed', error);
   }
-  performance.mark('app-ready');
-  await painted();
-  // 速览是附加交互，模块下载或初始化失败时仍可使用页面和详情。
-  if (document.body.dataset.page !== 'diff') {
-    import('./lib/ui/peek.ts')
-      .then((module) => {
-        const dispose = module.initPeek();
-        import.meta.hot?.dispose(dispose);
-      })
-      .catch((error) => console.warn('Hover previews unavailable', error));
-  }
-  // 三个页面共用同一个视口浮层；只有启用了 GA4 的生产构建才挂载。
-  if (import.meta.env.PROD && import.meta.env.VITE_GA_MEASUREMENT_ID?.trim()) {
-    import('./lib/runtime/analytics.ts')
-      .then(async ({initializeAnalytics, isAnalyticsEnabled}) => {
-        if (!isAnalyticsEnabled()) return;
-        initializeAnalytics();
-        const {default: AnalyticsConsentNotice} = await import('./lib/ui/AnalyticsConsentNotice.vue');
-        const host = document.createElement('div');
-        document.body.append(host);
-        createApp(AnalyticsConsentNotice).mount(host);
-      })
-      .catch((error) => console.warn('Analytics preferences unavailable', error));
-  }
-  void loadAbout();
-  import('./lib/runtime/deferred.ts')
-    .then((module) => module.loadDeferredAssets())
-    .catch(() => {});
-} catch (error) {
-  recordDiagnosticError('页面启动失败', error);
-  clearTimeout(slow);
-  document.getElementById('app')?.removeAttribute('aria-busy');
-  if (screen) screen.dataset.state = 'error';
-  console.error('Page initialization failed', error);
 }

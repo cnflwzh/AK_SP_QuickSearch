@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  defineAsyncComponent,
   nextTick,
   onMounted,
   onUnmounted,
@@ -23,7 +24,8 @@ import {
   TIER_LABELS,
 } from '../../data/index.ts';
 import {OWNABLE_OPERATORS} from '../lib/box/model.ts';
-import {boxSeasonCount, boxStorageWriteFailed, initBoxStorageSync} from '../lib/box/store.ts';
+import {boxSeasonCount, boxStorageWriteFailed, hasAnyBox, initBoxStorageSync} from '../lib/box/store.ts';
+import {initialNoticeComplete} from '../lib/ui/initialNotice.ts';
 import {prefersReducedMotion} from '../lib/ui/dom.ts';
 import {useComponentErrorDiagnostics} from '../lib/runtime/diagnosticErrors.ts';
 import ViewportSizeBadge from '../lib/ui/ViewportSizeBadge.vue';
@@ -74,7 +76,6 @@ import {lazyView} from '../lib/ui/lazyView.ts';
 import CovenantIcon from './components/CovenantIcon.vue';
 import PrtsPanel from './components/PrtsPanel.vue';
 import {activeBreakpoints, isFloatingWindow, navigationLayout} from '../lib/ui/windowMode.ts';
-import BoxOnboardingDialog from './components/BoxOnboardingDialog.vue';
 import {mirrorEntryToken} from '../lib/settings/mirrorSite.ts';
 import {provideWikiPanel} from './wikiPanel.ts';
 import SkipLink from '../lib/ui/SkipLink.vue';
@@ -85,6 +86,8 @@ useComponentErrorDiagnostics();
 const wikiPanel = provideWikiPanel();
 const DetailSheet = lazyView(() => import('./components/DetailSheet.vue'));
 const SearchView = lazyView(() => import('./views/SearchView.vue'));
+// 首访公告处理完后才可能弹出 Box 引导，首屏不必等待它的脚本与样式。
+const BoxOnboardingDialog = defineAsyncComponent(() => import('./components/BoxOnboardingDialog.vue'));
 const TAB_META: Record<TabId, {label: string; count: number | ''}> = {
   // 速览：全部盟约效果平铺；盟约详情：单个盟约的成员、叠层、装备策略
   fx: {label: '速览', count: ''},
@@ -873,6 +876,8 @@ onUnmounted(() => {
       :split-view="wikiPanel.isOpen.value" />
     <BoxOnboardingDialog
       v-if="
+        initialNoticeComplete &&
+        !hasAnyBox &&
         !isFloatingWindow &&
         currentRoute.name !== 'not-found' &&
         !(mirrorEntryToken && currentRoute.name === 'settings')

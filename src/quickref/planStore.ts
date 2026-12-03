@@ -27,22 +27,26 @@ export {stageKey, stageLabel} from '../lib/plans/lineup.ts';
 import {
   MAX_EQ,
   MAX_OPS,
-  blankPlan,
+  MAX_STAGE_ROUND,
   builtinPlan,
-  covenantStats,
-  loadPlans,
-  newId,
+  effectivePlanIcon,
   newSlot,
   samePlan,
-  type CovenantStat,
   type Plan,
   type PlanStage,
-} from '../lib/plans/core.ts';
-import {PLANS_STORAGE_KEY, readPlanSnapshot, savePlanSnapshot} from '../lib/plans/storage.ts';
-import {effectivePlanIcon, MAX_STAGE_ROUND} from '../lib/plans/model.ts';
+} from '../lib/plans/model.ts';
+import {covenantStats, type CovenantStat} from '../lib/plans/covenants.ts';
+import {
+  PLANS_STORAGE_KEY,
+  blankPlan,
+  loadPlans,
+  newId,
+  readPlanSnapshot,
+  savePlanSnapshot,
+} from '../lib/plans/storage.ts';
 import {guidePlanFields, isCurrentGuideSeason, matchesGuidePlan, type SklandGuide} from '../lib/plans/skland.ts';
-import {isBanned} from '../lib/recommendation/index.ts';
-import {recommendedBuild} from '../lib/recommendation/planning.ts';
+// 速查首屏只读取资格规则。规划器和局内助手打开时再加载阵容搜索与评分。
+import {isBanned, recommendedBuild} from '../lib/recommendation/eligibility.ts';
 import {mergePlanBackup, type PlanBackupMerge} from '../lib/plans/backup.ts';
 const RUN_KEY = seasonStorageKey('wsq.run');
 const RUN_STAGE_KEY = seasonStorageKey('wsq.runStage');

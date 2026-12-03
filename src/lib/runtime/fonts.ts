@@ -1,4 +1,7 @@
 const FONT_CACHE = 'wsq-font-local-v1';
+// A cold face gets a short chance to beat the fallback. Cached faces finish decoding
+// separately, so an offline or returning reader can still see the chosen typography.
+const COLD_FONT_WAIT_MS = 150;
 const FAMILIES = [
   'Noto Sans SC',
   'ZCOOL QingKe HuangYou',
@@ -33,11 +36,23 @@ interface Source {
   used: boolean;
 }
 
-/** Read text from the mounted app under its visibility mask, including form placeholders. */
+/** Sample the mounted viewport under its visibility mask, including the values of controls. */
 function currentCharacters(): Samples {
   const points = new Map(FAMILIES.map((family) => [family, new Set<number>()]));
-  const collect = (element: Element, value: string) => {
-    if (!value.trim() || element.closest('script,style,noscript,#load-screen'))
+  const range = document.createRange();
+  const width = document.documentElement.clientWidth;
+  // Include the next line(s) in case font metrics move them into view before reveal.
+  const bottom = document.documentElement.clientHeight + 96;
+  const collect = (element: Element, value: string, box: Range | Element) => {
+    const rect = box.getBoundingClientRect();
+    if (
+      !rect.width ||
+      !rect.height ||
+      rect.bottom <= 0 ||
+      rect.top >= bottom ||
+      rect.right <= 0 ||
+      rect.left >= width
+    )
       return;
     const stack = getComputedStyle(element).fontFamily;
     for (const [family, codes] of points) {
@@ -46,12 +61,35 @@ function currentCharacters(): Samples {
     }
   };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode())
-    if (node.parentElement) collect(node.parentElement, node.nodeValue || '');
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const element = node.parentElement;
+    const value = node.nodeValue;
+    if (
+      !element ||
+      !value?.trim() ||
+      element.closest('script,style,noscript,select,textarea,#load-screen')
+    )
+      continue;
+    range.selectNodeContents(node);
+    collect(element, value, range);
+  }
   for (const input of document.querySelectorAll<
     HTMLInputElement | HTMLTextAreaElement
   >('input,textarea'))
-    collect(input, input.value || input.placeholder);
+    collect(input, input.value || input.placeholder, input);
+  for (const select of document.querySelectorAll('select')) {
+    // A collapsed native select paints its current label, even though the option's
+    // text has no separate layout box. List boxes can display several options.
+    const options =
+      select.multiple || select.size > 1
+        ? select.options
+        : select.selectedOptions;
+    collect(
+      select,
+      [...options].map((option) => option.label).join(' '),
+      select,
+    );
+  }
   return new Map(
     [...points].map(([family, codes]) => [
       family,
@@ -205,7 +243,7 @@ export async function settleInitialFonts(): Promise<void> {
     timer = window.setTimeout(() => {
       expired = true;
       resolve(null);
-    }, 700);
+    }, COLD_FONT_WAIT_MS);
   });
   try {
     selectScreenFamilies();
@@ -276,31 +314,30 @@ export async function settleInitialFonts(): Promise<void> {
     link.media = 'all';
     const required = faces.filter((face) => face.used);
     const urls = [...new Set(required.map((source) => source.url))];
-    const hits = new Map<string, Response>();
-    await Promise.all(
-      urls.map(async (url) => {
-        const hit = await cache
-          ?.match(url, {ignoreVary: true})
-          .catch(() => undefined);
-        if (hit?.ok) hits.set(url, hit);
-      }),
-    );
+    const hits = new Set<string>();
+    const lookups: Promise<Response | undefined>[] = [];
     const downloads = new Map<string, Promise<ArrayBuffer>>();
-    const bytesFor = (url: string) => {
-      let bytes = downloads.get(url);
-      if (!bytes) {
-        const hit = hits.get(url);
-        bytes = hit
-          ? hit.arrayBuffer()
-          : downloadFont(url, cache).then((response) => response.arrayBuffer());
-        downloads.set(url, bytes);
-      }
-      return bytes;
-    };
+    for (const url of urls) {
+      const lookup =
+        cache?.match(url, {ignoreVary: true}).catch(() => undefined) ??
+        Promise.resolve(undefined);
+      lookups.push(lookup);
+      // Each shard can start decoding or downloading as soon as its own lookup returns.
+      downloads.set(
+        url,
+        lookup.then(async (hit) => {
+          if (hit?.ok) {
+            hits.add(url);
+            return hit.arrayBuffer();
+          }
+          return (await downloadFont(url, cache)).arrayBuffer();
+        }),
+      );
+    }
     const ready = new Map<Source, FontFace>();
     const loads = required.map(async (source) => {
       try {
-        const bytes = await bytesFor(source.url);
+        const bytes = await downloads.get(source.url)!;
         if (expired && !hits.has(source.url)) return;
         const face = await new FontFace(
           screenFamily(source.family),
@@ -314,6 +351,7 @@ export async function settleInitialFonts(): Promise<void> {
       }
     });
     await Promise.race([Promise.all(loads), deadline]);
+    await Promise.all(lookups);
     await Promise.all(loads.filter((_, i) => hits.has(required[i].url)));
     for (const source of faces) {
       const selected = ready.get(source);

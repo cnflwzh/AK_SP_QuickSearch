@@ -45,9 +45,9 @@ import SubTabs, {
   type SubTabDirection,
   type SubTabItem,
 } from '../quickref/components/SubTabs.vue';
-import DiffCardList from './DiffCardList.vue';
 import {lazyView} from '../lib/ui/lazyView.ts';
 
+const DiffCardList = lazyView(() => import('./DiffCardList.vue'));
 const SeasonDiffInfographic = lazyView(
   () => import('./SeasonDiffInfographic.vue'),
 );

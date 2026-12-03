@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed} from 'vue';
+import {computed, ref, watch} from 'vue';
 import {round1} from '../lib/ui/dom.ts';
 import type {CovenantCurveSeries} from './infographic.ts';
 import SelectInput, {
@@ -16,6 +16,28 @@ const props = defineProps<{
 }>();
 const activeCurveKey = defineModel<string>({required: true});
 const emit = defineEmits<{inspect: [name: string]}>();
+
+const chartSlot = ref<HTMLElement>();
+const showChart = ref(false);
+// 图表位于图解中段。临近视口时才请求 Chart.js，切换曲线时复用已挂载的图表。
+watch(chartSlot, (element, _, onCleanup) => {
+  if (!element || showChart.value) return;
+  if (typeof IntersectionObserver === 'undefined') {
+    showChart.value = true;
+    return;
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        showChart.value = true;
+        observer.disconnect();
+      }
+    },
+    {rootMargin: '320px 0px'},
+  );
+  observer.observe(element);
+  onCleanup(() => observer.disconnect());
+});
 
 const curveSelectOptions = computed<readonly SelectOption<string>[]>(() =>
   props.curves.map((c) => {
@@ -214,12 +236,15 @@ const curveMilestoneNotes = computed<readonly string[]>(() => {
       </span>
     </div>
 
-    <LineChart
-      :labels="activeCurve.layers"
-      :datasets="activeCurveDatasets"
-      x-suffix="层"
-      :y-suffix="activeCurve.unit"
-      :aria-label="`${activeCurve.name} 0至200层${activeCurve.metricLabel}更新前后折线对比图`" />
+    <div ref="chartSlot" class="ig-chart-slot">
+      <LineChart
+        v-if="showChart"
+        :labels="activeCurve.layers"
+        :datasets="activeCurveDatasets"
+        x-suffix="层"
+        :y-suffix="activeCurve.unit"
+        :aria-label="`${activeCurve.name} 0至200层${activeCurve.metricLabel}更新前后折线对比图`" />
+    </div>
     <details class="ig-curve-data">
       <summary>查看折线数据</summary>
       <table>
@@ -263,6 +288,16 @@ const curveMilestoneNotes = computed<readonly string[]>(() => {
 </template>
 
 <style scoped>
+.ig-chart-slot {
+  min-width: 0;
+  min-height: 224px;
+}
+@media (max-height: 600px) {
+  .ig-chart-slot {
+    min-height: 184px;
+  }
+}
+
 .ig-curve-box {
   padding: 10px 12px;
   border-radius: 9px;
