@@ -31,9 +31,6 @@ interface Source {
   family: Family;
   url: string;
   descriptors: FontFaceDescriptors;
-  /** Range left for later routes after excluding characters already on screen. */
-  remaining: string;
-  used: boolean;
 }
 
 /** Sample the mounted viewport under its visibility mask, including the values of controls. */
@@ -98,21 +95,13 @@ function currentCharacters(): Samples {
   );
 }
 
-/** Split each CSS unicode interval around the first screen's codepoints, retaining unseen glyphs. */
-function remainingRange(
-  range: string,
-  codes: number[],
-): {remaining: string; used: boolean} {
-  if (!codes.length) return {remaining: range, used: false};
-  const spans: string[] = [];
-  let used = false;
-  const span = (a: number, b: number) =>
-    'U+' + a.toString(16) + (a === b ? '' : '-' + b.toString(16));
-  for (const part of range.split(',')) {
+/** Does this font shard cover any character sampled before the loading screen is removed? */
+function coversSample(range: string, codes: readonly number[]): boolean {
+  return range.split(',').some((part) => {
     const [start, end] = part.trim().slice(2).split('-');
-    let low = parseInt(start.replaceAll('?', '0'), 16);
+    const low = parseInt(start.replaceAll('?', '0'), 16);
     const high = parseInt((end || start).replaceAll('?', 'F'), 16);
-    // Ranges and text are both sorted. Locate the first possibly overlapping codepoint.
+    // The sampled codepoints are sorted. Find the first one at or above this range.
     let left = 0,
       right = codes.length;
     while (left < right) {
@@ -120,21 +109,15 @@ function remainingRange(
       if (codes[mid] < low) left = mid + 1;
       else right = mid;
     }
-    if (left === codes.length || codes[left] > high) {
-      spans.push(part);
-      continue;
-    }
-    for (let i = left; i < codes.length && codes[i] <= high; i++) {
-      used = true;
-      if (low < codes[i]) spans.push(span(low, codes[i] - 1));
-      low = codes[i] + 1;
-    }
-    if (low <= high) spans.push(span(low, high));
-  }
-  return {used, remaining: used ? spans.join(',') : range};
+    return left < codes.length && codes[left] <= high;
+  });
 }
 
-function sources(sheet: CSSStyleSheet, url: string, chars: Samples): Source[] {
+function requiredSources(
+  sheet: CSSStyleSheet,
+  url: string,
+  chars: Samples,
+): Source[] {
   return [...sheet.cssRules].flatMap((rule) => {
     if (!(rule instanceof CSSFontFaceRule)) return [];
     const style = rule.style;
@@ -145,11 +128,12 @@ function sources(sheet: CSSStyleSheet, url: string, chars: Samples): Source[] {
     const file = style
       .getPropertyValue('src')
       .match(/url\(["']?([^"')]+)["']?\)/)?.[1];
-    if (!sample || !file) return [];
+    if (!sample?.length || !file) return [];
     const sourceUrl = new URL(file, url);
     if (sourceUrl.origin !== location.origin) return [];
     const unicodeRange =
       style.getPropertyValue('unicode-range') || 'U+0-10FFFF';
+    if (!coversSample(unicodeRange, sample)) return [];
     return [
       {
         family,
@@ -160,46 +144,9 @@ function sources(sheet: CSSStyleSheet, url: string, chars: Samples): Source[] {
           unicodeRange,
           display: 'optional' as const,
         },
-        ...remainingRange(unicodeRange, sample),
       },
     ];
   });
-}
-
-function addRemaining(source: Source, pendingBytes?: Promise<ArrayBuffer>) {
-  if (!source.remaining) return;
-  const register = (url: string) => {
-    const face = new FontFace(
-      screenFamily(source.family),
-      'url("' + url + '")',
-      {
-        ...source.descriptors,
-        // Initial glyphs were removed from this range. New text stays readable on
-        // slow links and can use its downloaded face without changing the first screen.
-        display: 'swap',
-        unicodeRange: source.remaining,
-      },
-    );
-    document.fonts.add(face);
-    if (url !== source.url) {
-      const release = () => URL.revokeObjectURL(url);
-      void face.loaded.then(release, release);
-    }
-  };
-  if (!pendingBytes) {
-    register(source.url);
-    return;
-  }
-  // The first visit may already be fetching this file for other glyphs. Reuse
-  // those bytes lazily instead of issuing a second HTTP request for the same URL.
-  void pendingBytes
-    .then(
-      (bytes) => {
-        register(URL.createObjectURL(new Blob([bytes], {type: 'font/woff2'})));
-      },
-      () => register(source.url),
-    )
-    .catch(() => {});
 }
 
 /** Reuse a locally cached sheet even when the stylesheet request has not completed. */
@@ -218,21 +165,23 @@ async function cachedSheet(url: string): Promise<CSSStyleSheet | null> {
 }
 
 async function downloadFont(url: string, cache?: Cache): Promise<Response> {
+  // A worker that takes control during this request cannot cache it retroactively.
+  const pageCache = !navigator.serviceWorker?.controller ? cache : undefined;
   const response = await fetch(url, {cache: 'force-cache'});
   if (
     !response.ok ||
     response.headers.get('Content-Type')?.includes('text/html')
   )
     throw new Error('Font download failed');
-  if (cache && !navigator.serviceWorker?.controller)
-    void cache.put(url, response.clone()).catch(() => {});
+  if (pageCache) void pageCache.put(url, response.clone()).catch(() => {});
   return response;
 }
 
 /**
  * Select fonts once beneath the loading screen. Cached faces finish local decoding even
  * beyond the network budget. Cold downloads can still populate the next visit's cache.
- * Late faces cover only unseen characters, keeping previously displayed glyphs stable.
+ * Register only decoded faces before reveal: registering even an offscreen unicode range
+ * afterwards invalidates text layout throughout long catalogues during scrolling.
  */
 export async function settleInitialFonts(): Promise<void> {
   const link = document.querySelector<HTMLLinkElement>('#site-fonts');
@@ -269,50 +218,28 @@ export async function settleInitialFonts(): Promise<void> {
       /* HTTP cache only. */
     }
     if (!sheet) {
-      // Keep the non-applying link. A slow CSS response can still serve a later route,
-      // without suddenly changing any characters visible when the sheet arrives.
+      // A late sheet still serves explicit font consumers (e.g. canvas exports).
+      // Warm the next visit from the original sample without measuring the visible page again.
       void stylesheet
         .then(async (late) => {
           if (!late) return;
-          const shown = currentCharacters();
-          for (const family of FAMILIES)
-            shown.set(
-              family,
-              [
-                ...new Set([
-                  ...(shown.get(family) || []),
-                  ...(initial.get(family) || []),
-                ]),
-              ].sort((a, b) => a - b),
-            );
-          const faces = sources(late, link.href, shown);
-          // The screen uses private family names. Explicit consumers such as canvas
-          // posters can still request the original families from the regular CSS.
           link.media = 'all';
-          const warming = new Map<string, Promise<ArrayBuffer>>();
-          for (const source of faces) {
-            if (source.used && !warming.has(source.url)) {
-              const bytes = async () => {
-                const hit = await cache
-                  ?.match(source.url, {ignoreVary: true})
-                  .catch(() => undefined);
-                const response = hit?.ok
-                  ? hit
-                  : await downloadFont(source.url, cache);
-                return response.arrayBuffer();
-              };
-              warming.set(source.url, bytes());
-            }
-            addRemaining(source, warming.get(source.url));
-          }
-          await Promise.allSettled(warming.values());
+          const required = requiredSources(late, link.href, initial);
+          const urls = new Set(required.map((source) => source.url));
+          await Promise.allSettled(
+            [...urls].map(async (url) => {
+              const hit = await cache
+                ?.match(url, {ignoreVary: true})
+                .catch(() => undefined);
+              if (!hit?.ok) await downloadFont(url, cache);
+            }),
+          );
         })
         .catch(() => {});
       return;
     }
-    const faces = sources(sheet, link.href, initial);
+    const required = requiredSources(sheet, link.href, initial);
     link.media = 'all';
-    const required = faces.filter((face) => face.used);
     const urls = [...new Set(required.map((source) => source.url))];
     const hits = new Set<string>();
     const lookups: Promise<Response | undefined>[] = [];
@@ -334,8 +261,9 @@ export async function settleInitialFonts(): Promise<void> {
         }),
       );
     }
-    const ready = new Map<Source, FontFace>();
-    const loads = required.map(async (source) => {
+    // Preserve CSS declaration order even when shards finish decoding out of order.
+    const ready: (FontFace | undefined)[] = [];
+    const loads = required.map(async (source, index) => {
       try {
         const bytes = await downloads.get(source.url)!;
         if (expired && !hits.has(source.url)) return;
@@ -344,7 +272,7 @@ export async function settleInitialFonts(): Promise<void> {
           bytes,
           source.descriptors,
         ).load();
-        if (!expired || hits.has(source.url)) ready.set(source, face);
+        if (!expired || hits.has(source.url)) ready[index] = face;
       } catch {
         if (hits.has(source.url))
           await cache?.delete(source.url).catch(() => {});
@@ -353,14 +281,8 @@ export async function settleInitialFonts(): Promise<void> {
     await Promise.race([Promise.all(loads), deadline]);
     await Promise.all(lookups);
     await Promise.all(loads.filter((_, i) => hits.has(required[i].url)));
-    for (const source of faces) {
-      const selected = ready.get(source);
-      if (selected) document.fonts.add(selected);
-      else
-        addRemaining(
-          source,
-          hits.has(source.url) ? undefined : downloads.get(source.url),
-        );
+    for (const face of ready) {
+      if (face) document.fonts.add(face);
     }
   } catch {
     // Optional font APIs or storage failures must never strand the startup screen.
