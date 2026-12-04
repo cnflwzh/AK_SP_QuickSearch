@@ -9,6 +9,7 @@ export {
   MAX_SETTINGS_BACKUP_BYTES,
   SETTINGS_BACKUP_FORMAT,
   SETTINGS_BACKUP_VERSION,
+  parseMigrationBackup,
   parseSettingsBackup,
   serializeSettingsBackup,
   type SettingsBackup,

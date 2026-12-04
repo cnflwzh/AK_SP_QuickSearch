@@ -94,7 +94,7 @@ export default defineConfig({
       const number = config.env.VITE_ICP_NUMBER?.trim();
       const label = number?.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
       icpLink = label
-        ? `<a class="foot-about" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">${label}</a>`
+        ? `<a class="foot-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">${label}</a>`
         : '';
     },
     generateBundle() {

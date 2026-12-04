@@ -843,6 +843,7 @@ td.n {
 
 body > footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 12px 20px;
   padding-block: 40px 60px;
@@ -861,6 +862,25 @@ body > footer .foot-content {
   min-width: 0;
 }
 
+.foot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-inline-start: auto;
+}
+
+.foot-meta .foot-icp {
+  color: inherit;
+  text-decoration: none;
+}
+
+.foot-meta .foot-icp:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 /* 调试边框不参与盒模型，小窗和弹层的尺寸仍可直接测量。 */
 :root[data-debug-bounds] :is(.qbar, main, .build-picker, .source-guide, .settings-card, .pl-sheet, .icon-library) {
   outline: 2px solid var(--teal);
@@ -873,7 +893,6 @@ body > footer .foot-content {
 
 .build-version {
   flex: none;
-  margin-left: auto;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 12px;
   letter-spacing: .04em;

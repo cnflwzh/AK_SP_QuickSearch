@@ -4,6 +4,7 @@ import {prefersReducedMotion} from './lib/ui/dom.ts';
 import {finishInitialNotice} from './lib/ui/initialNotice.ts';
 import {initWindowMode} from './lib/ui/windowMode.ts';
 import {initSettingsDom} from './lib/settings/store.ts';
+import {isNewOrigin} from './lib/settings/domainMigration.ts';
 import {initInstallPrompt} from './lib/runtime/installPrompt.ts';
 import {initDiagnosticErrors, recordDiagnosticError} from './lib/runtime/diagnosticErrors.ts';
 
@@ -13,6 +14,15 @@ const disposeInstallPrompt = initInstallPrompt();
 import.meta.hot?.dispose(disposeInstallPrompt);
 initWindowMode();
 initSettingsDom();
+
+if (window.top === window && isNewOrigin(location.origin)) {
+  const recovery = document.createElement('a');
+  recovery.className = 'foot-about';
+  recovery.href = '/settings#set-backup';
+  recovery.textContent = '从旧域名取回存档';
+  document.querySelector('footer .foot-content')?.append(recovery);
+  import.meta.hot?.dispose(() => recovery.remove());
+}
 
 // 页脚来自静态 HTML。用户可在首屏就绪前点它，让首次点击和首访公告共用一次加载。
 let aboutReady: Promise<(() => void) | undefined> | undefined;
