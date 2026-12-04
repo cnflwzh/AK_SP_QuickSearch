@@ -284,3 +284,16 @@ export function useMirrorBackup(exportText: ExportText, receive: Receive) {
   };
 }
 
+/** 旧站通知从任意入口同步开窗，随后用同一交接协议发送备份。 */
+export function useMigrationSender(peer: MirrorPeer, exportText: ExportText) {
+  const session = useExchange(exportText);
+  return {
+    busy: session.busy,
+    activeHere: session.activeHere,
+    message: session.message,
+    failed: session.failed,
+    cancel: session.cancel,
+    start: () => session.start('send', peer),
+  };
+}
+

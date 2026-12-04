@@ -21,7 +21,7 @@ const markSeen = () => {
 };
 
 /** 初始化首访公告；show 可从页脚再次打开，dispose 卸载弹窗。 */
-export function initAbout(onInitialNoticeComplete: () => void) {
+export function initAbout(onInitialNoticeComplete: () => void, showOnFirstVisit = true) {
   let host: HTMLDivElement | undefined;
   let app: ReturnType<typeof createApp> | undefined;
   let instance: InstanceType<typeof AboutDialog> | undefined;
@@ -40,8 +40,10 @@ export function initAbout(onInitialNoticeComplete: () => void) {
     }
     instance.show();
   }
-  if (!mirrorEntryToken && !mirrorReloadNotice && seenVersion() !== String(ABOUT_VERSION)) show();
-  else onInitialNoticeComplete();
+  if (showOnFirstVisit) {
+    if (!mirrorEntryToken && !mirrorReloadNotice && seenVersion() !== String(ABOUT_VERSION)) show();
+    else onInitialNoticeComplete();
+  }
   return {
     show,
     dispose() {

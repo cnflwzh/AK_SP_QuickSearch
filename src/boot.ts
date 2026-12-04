@@ -4,7 +4,8 @@ import {prefersReducedMotion} from './lib/ui/dom.ts';
 import {finishInitialNotice} from './lib/ui/initialNotice.ts';
 import {initWindowMode} from './lib/ui/windowMode.ts';
 import {initSettingsDom} from './lib/settings/store.ts';
-import {isNewOrigin} from './lib/settings/domainMigration.ts';
+import {isLegacyOrigin, isNewOrigin, migrationPeer} from './lib/settings/domainMigration.ts';
+import {mirrorEntryToken} from './lib/settings/mirrorSite.ts';
 import {initInstallPrompt} from './lib/runtime/installPrompt.ts';
 import {initDiagnosticErrors, recordDiagnosticError} from './lib/runtime/diagnosticErrors.ts';
 
@@ -14,6 +15,11 @@ const disposeInstallPrompt = initInstallPrompt();
 import.meta.hot?.dispose(disposeInstallPrompt);
 initWindowMode();
 initSettingsDom();
+
+const legacyTarget =
+  window.top === window && isLegacyOrigin(location.origin) && !mirrorEntryToken
+    ? migrationPeer(location.origin)
+    : null;
 
 if (window.top === window && isNewOrigin(location.origin)) {
   const recovery = document.createElement('a');
@@ -29,7 +35,7 @@ let aboutReady: Promise<(() => void) | undefined> | undefined;
 function loadAbout() {
   return (aboutReady ??= import('./lib/ui/about.ts')
     .then(({initAbout}) => {
-      const {show, dispose} = initAbout(finishInitialNotice);
+      const {show, dispose} = initAbout(finishInitialNotice, !legacyTarget);
       import.meta.hot?.dispose(dispose);
       return show;
     })
@@ -140,7 +146,32 @@ export async function boot(mount: PageMount): Promise<void> {
         })
         .catch((error) => console.warn('Analytics preferences unavailable', error));
     }
-    void loadAbout();
+    if (legacyTarget) {
+      const target = legacyTarget;
+      import('./lib/ui/MigrationDialog.vue')
+        .then(({default: MigrationDialog}) => {
+          const host = document.createElement('div');
+          document.body.append(host);
+          const app = createApp(MigrationDialog, {target, onDismiss: finishInitialNotice});
+          const migration = app.mount(host) as InstanceType<typeof MigrationDialog>;
+          const reopen = document.createElement('button');
+          reopen.type = 'button';
+          reopen.className = 'foot-about';
+          reopen.textContent = '迁移存档到新站 ▸';
+          reopen.addEventListener('click', migration.show);
+          document.querySelector('footer .foot-content')?.append(reopen);
+          import.meta.hot?.dispose(() => {
+            reopen.remove();
+            app.unmount();
+            host.remove();
+          });
+        })
+        .catch((error) => {
+          recordDiagnosticError('迁移提示加载失败', error);
+          void loadAbout();
+          finishInitialNotice();
+        });
+    } else void loadAbout();
     import('./lib/runtime/deferred.ts')
       .then((module) => module.loadDeferredAssets())
       .catch(() => {});
