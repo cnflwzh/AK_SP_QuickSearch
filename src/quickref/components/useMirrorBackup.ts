@@ -1,7 +1,8 @@
 import {onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef} from 'vue';
 import {useRouter} from 'vue-router';
 import {SEASON_META} from '../../../data/index.ts';
-import {migrationPeer} from '../../lib/settings/domainMigration.ts';
+import {isLegacyOrigin, migrationPeer} from '../../lib/settings/domainMigration.ts';
+import {trackMigrationEvent} from '../../lib/runtime/analytics.ts';
 import {
   mirrorEntry,
   mirrorPeer,
@@ -15,7 +16,8 @@ type ExportText = (migrating: boolean) => string | Promise<string>;
 type Receive = (
   text: string,
   source: MirrorPeer,
-  sourceSeason?: string,
+  sourceSeason: string | undefined,
+  method: 'one_click' | 'retrieve',
 ) => void;
 type Phase =
   MirrorDirection | 'command' | 'request' | 'backup' | 'exporting' | 'receipt';
@@ -137,7 +139,7 @@ function useExchange(exportText: ExportText, receive?: Receive) {
         (active.phase === 'command' || active.phase === 'backup') &&
         typeof data.text === 'string'
       ) {
-        receive(data.text, active.peer, active.remoteSeason);
+        receive(data.text, active.peer, active.remoteSeason, active.child ? 'one_click' : 'retrieve');
         post(active, 'received');
         finish('');
         if (active.child) window.opener = null;
@@ -194,6 +196,10 @@ function useExchange(exportText: ExportText, receive?: Receive) {
 
   function start(direction: MirrorDirection, peer: MirrorPeer | null) {
     if (!peer || busy.value || window.top !== window) return;
+    const sourceOrigin = location.origin;
+    const migrating = peer.origin === migrationPeer(sourceOrigin)?.origin;
+    if (migrating && direction === 'send' && isLegacyOrigin(sourceOrigin))
+      trackMigrationEvent('click', {sourceOrigin, method: 'one_click'});
     try {
       const token = crypto.randomUUID();
       const url = mirrorTransferUrl(
@@ -212,7 +218,7 @@ function useExchange(exportText: ExportText, receive?: Receive) {
         token,
         phase: direction,
         child: false,
-        migrating: peer.origin === migrationPeer(location.origin)?.origin,
+        migrating,
       });
     } catch (cause) {
       finish(cause instanceof Error ? cause.message : '无法打开另一站。', true);

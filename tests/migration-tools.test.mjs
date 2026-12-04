@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {LEGACY_MIRROR_ORIGIN, LEGACY_PRIMARY_ORIGIN} from '../src/lib/runtime/siteOrigins.ts';
 import {SEASON_META} from '../data/index.ts';
 import {BOX_STORAGE_KEY} from '../src/lib/box/persistence.ts';
 import {blankPlan, PLANS_STORAGE_KEY} from '../src/lib/plans/storage.ts';
@@ -19,6 +20,21 @@ const options = {
   plans: true,
   tools: ['mistakes', 'recent'],
 };
+
+test('迁移备份保留受支持的旧域来源，旧版或未经认可的来源仍可导入', () => {
+  for (const origin of [LEGACY_MIRROR_ORIGIN, LEGACY_PRIMARY_ORIGIN]) {
+    const text = serializeSettingsBackup(settings, [], {}, {}, origin);
+    assert.equal(parseSettingsBackup(text).legacySource, origin);
+    assert.equal(
+      parseSettingsBackup(text.replace(origin, 'https://other.example')).legacySource,
+      undefined,
+    );
+  }
+  assert.equal(
+    parseMigrationBackup(serializeSettingsBackup(settings)).legacySource,
+    undefined,
+  );
+});
 
 test('跨季迁移先识别版本和来源，保留完整旧季原文，通用项可独立恢复', () => {
   const season = SEASON_META.id;

@@ -17,9 +17,17 @@ const mainlandSite = {
 };
 const sites = [globalSite, mainlandSite];
 
+export type LegacyOrigin =
+  | typeof LEGACY_PRIMARY_ORIGIN
+  | typeof LEGACY_MIRROR_ORIGIN;
+export interface MigrationAttribution {
+  sourceOrigin: LegacyOrigin;
+  method: 'one_click' | 'retrieve' | 'file' | 'paste';
+}
+
 /** 传入浏览器的完整 origin，精确判断它是不是需要退役的旧站。 */
-export const isLegacyOrigin = (origin: string) =>
-  sites.some((site) => site.old === origin);
+export const isLegacyOrigin = (origin: unknown): origin is LegacyOrigin =>
+  origin === LEGACY_PRIMARY_ORIGIN || origin === LEGACY_MIRROR_ORIGIN;
 
 /** 判断传入的完整 origin 是否属于本次迁移的两个新域名。 */
 export const isNewOrigin = (origin: string) =>

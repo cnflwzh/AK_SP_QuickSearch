@@ -13,8 +13,10 @@ import {downloadBlob} from '../../lib/ui/download.ts';
 import {layoutReport} from '../../lib/ui/layoutDiagnostics.ts';
 import {
   analyticsConsent,
+  initializeAnalytics,
   isAnalyticsEnabled,
   setAnalyticsConsent,
+  trackMigrationEvent,
 } from '../../lib/runtime/analytics.ts';
 import {
   CONTENT_TAB_IDS,
@@ -61,10 +63,11 @@ import {useMirrorBackup} from '../components/useMirrorBackup.ts';
 import {
   mirrorReloadNotice,
   saveMirrorReloadNotice,
+  takeMirrorReloadAttribution,
   type MirrorDirection,
   type MirrorPeer,
 } from '../../lib/settings/mirrorSite.ts';
-import {isNewOrigin} from '../../lib/settings/domainMigration.ts';
+import {isLegacyOrigin, isNewOrigin, type MigrationAttribution} from '../../lib/settings/domainMigration.ts';
 import type {MigrationToolId} from '../../lib/settings/migrationTools.ts';
 import SectionHeading from '../components/SectionHeading.vue';
 import Segmented from '../components/Segmented.vue';
@@ -233,6 +236,9 @@ const pendingSourceName = ref('');
 const errorMessage = ref('');
 const statusMessage = ref(mirrorReloadNotice);
 let readRequest = 0;
+let pendingAttribution: MigrationAttribution | undefined;
+const resumedAttribution = takeMirrorReloadAttribution();
+if (resumedAttribution) trackMigrationEvent('restore', resumedAttribution);
 
 const mirrorChanges = computed(() => mirrorPreview.value?.changes);
 
@@ -269,10 +275,15 @@ function startMirror(direction: MirrorDirection, target: MirrorPeer | null) {
   openMirror(direction, target);
 }
 
-function prepareMirrorPreview(backup: SettingsBackup, sourceName: string) {
+function prepareMirrorPreview(
+  backup: SettingsBackup,
+  sourceName: string,
+  attribution?: MigrationAttribution,
+) {
   const preview = previewMirrorBackup(backup);
   pendingBackup.value = backup;
   pendingSourceName.value = sourceName;
+  pendingAttribution = attribution;
   mirrorPreview.value = preview;
   const {changes} = preview;
   importPageSettings.value = changes.settings > 0 && !changes.incomingDefault;
@@ -287,7 +298,8 @@ function prepareMirrorPreview(backup: SettingsBackup, sourceName: string) {
 function receiveMirrorBackup(
   text: string,
   source: MirrorPeer,
-  sourceSeason?: string,
+  sourceSeason: string | undefined,
+  method: 'one_click' | 'retrieve',
 ): void {
   if (pendingBackup.value || readingFile.value)
     throw new Error('接收页还有待处理的配置，请先完成或取消，再重试。');
@@ -300,7 +312,11 @@ function receiveMirrorBackup(
     throw new Error('备份来源赛季与发送页声明的赛季不一致，请在来源站重新导出。');
   if (!migrating && (backup.tools || backup.archive))
     throw new Error('请使用同地区的新旧网址交接迁移备份。');
-  const changes = prepareMirrorPreview(backup, source.name);
+  const sourceOrigin = source.origin;
+  const attribution = migrating && newSite && isLegacyOrigin(sourceOrigin)
+    ? {sourceOrigin, method}
+    : undefined;
+  const changes = prepareMirrorPreview(backup, source.name, attribution);
   // 跨季原始备份含有不会写入本站的数据。即使目标全空或没有差异，也留给玩家确认和下载。
   if (
     !backup.archive &&
@@ -472,15 +488,18 @@ async function copySettingsText(): Promise<void> {
   }
 }
 
-function loadBackupText(text: string, sourceLabel: string): void {
+function loadBackupText(text: string, sourceLabel: string, method: 'file' | 'paste'): void {
   const backup = migrateLegacyFile.value
     ? parseMigrationBackup(text)
     : parseSettingsBackup(text);
   if (backup.tools || backup.archive || migrateLegacyFile.value) {
-    prepareMirrorPreview(backup, sourceLabel);
+    const sourceOrigin = backup.legacySource;
+    const attribution = newSite && sourceOrigin ? {sourceOrigin, method} : undefined;
+    prepareMirrorPreview(backup, sourceLabel, attribution);
     return;
   }
   pendingBackup.value = backup;
+  pendingAttribution = undefined;
   mirrorPreview.value = null;
   importPageSettings.value = true;
   pendingSourceName.value = sourceLabel;
@@ -496,6 +515,7 @@ async function onSelectFile(event: Event): Promise<void> {
   const request = ++readRequest;
   clearNotices();
   pendingBackup.value = null;
+  pendingAttribution = undefined;
   readingFile.value = true;
   try {
     if (file.size > MAX_SETTINGS_BACKUP_BYTES) {
@@ -505,7 +525,7 @@ async function onSelectFile(event: Event): Promise<void> {
     const text = new TextDecoder('utf-8', {ignoreBOM: true, fatal: true})
       .decode(await file.arrayBuffer());
     if (request !== readRequest) return;
-    loadBackupText(text, file.name);
+    loadBackupText(text, file.name, 'file');
   } catch (cause) {
     if (request === readRequest) {
       errorMessage.value =
@@ -522,12 +542,13 @@ function parsePastedBackup(): void {
   readingFile.value = false;
   clearNotices();
   pendingBackup.value = null;
+  pendingAttribution = undefined;
   if (!pasteText.value.trim()) {
     errorMessage.value = '请先粘贴导出的配置 JSON 文本。';
     return;
   }
   try {
-    loadBackupText(pasteText.value, '剪贴板文本');
+    loadBackupText(pasteText.value, '剪贴板文本', 'paste');
   } catch (cause) {
     errorMessage.value =
       cause instanceof Error ? cause.message : '配置解析失败，请检查粘贴内容。';
@@ -545,13 +566,22 @@ function confirmImportBackup(): void {
     const messages: string[] = [];
     let merged;
     let restoredTools = false;
+    let appliedAttribution: MigrationAttribution | undefined;
     if (mirrorPreview.value) {
-      merged = commitMirrorBackup(mirrorPreview.value, pendingBackup.value, {
+      const preview = mirrorPreview.value;
+      merged = commitMirrorBackup(preview, pendingBackup.value, {
         settings: importPageSettings.value,
         plans: importPlansFromBackup.value,
         box: importBoxFromBackup.value,
         tools: importTools.value,
       });
+      const {changes} = preview;
+      if (
+        (importPageSettings.value && changes.settings) ||
+        merged?.additions.length ||
+        (importBoxFromBackup.value && changes.newOperators + changes.upgrades) ||
+        importTools.value.length
+      ) appliedAttribution = pendingAttribution;
       if (importTools.value.length) {
         restoredTools = true;
         const labels = mirrorPreview.value.changes.tools
@@ -590,14 +620,20 @@ function confirmImportBackup(): void {
       lastSeasonArchive.value = pendingBackup.value.archive;
     }
     pendingBackup.value = null;
+    pendingAttribution = undefined;
     pendingSourceName.value = '';
     mirrorPreview.value = null;
     pasteText.value = '';
     showPasteBox.value = false;
     if (restoredTools) {
-      saveMirrorReloadNotice(statusMessage.value);
+      initializeAnalytics();
+      const attribution = analyticsConsent.value === 'granted' ? appliedAttribution : undefined;
+      if (!saveMirrorReloadNotice(statusMessage.value, attribution) && attribution)
+        trackMigrationEvent('restore', attribution);
       // 浏览器先排入跨窗口回执，再让错题本和最近查看重新读取已恢复的记录。
       window.setTimeout(() => location.reload(), 0);
+    } else if (appliedAttribution) {
+      trackMigrationEvent('restore', appliedAttribution);
     }
   } catch (cause) {
     errorMessage.value =
@@ -609,6 +645,7 @@ function cancelImportPreview(): void {
   readRequest++;
   readingFile.value = false;
   pendingBackup.value = null;
+  pendingAttribution = undefined;
   pendingSourceName.value = '';
   mirrorPreview.value = null;
 }

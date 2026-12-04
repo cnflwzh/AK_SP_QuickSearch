@@ -1,4 +1,5 @@
 import {readonly, shallowRef} from 'vue';
+import type {MigrationAttribution} from '../settings/domainMigration.ts';
 
 declare global {
   interface Window {
@@ -19,6 +20,9 @@ export const analyticsConsent = readonly(consent);
 let initialized = false;
 let scriptState: 'idle' | 'loading' | 'ready' = 'idle';
 let configured = false;
+type EventName = 'domain_migration_click' | 'domain_migration_restore' | 'pwa_install';
+type EventParameters = Record<string, string>;
+const queuedEvents: [EventName, EventParameters][] = [];
 
 /** 返回当前生产构建是否配置了有效的 GA4 数据流，用于决定是否展示统计选项。 */
 export function isAnalyticsEnabled(): boolean {
@@ -37,6 +41,8 @@ function enableLoadedTag(): void {
     // config 自带本次浏览；此后路由跳转由数据流的增强型衡量处理。
     gtag('config', measurementId);
   }
+  for (const [name, parameters] of queuedEvents.splice(0))
+    gtag('event', name, parameters);
 }
 
 function startMeasurement(): void {
@@ -67,6 +73,7 @@ function startMeasurement(): void {
   script.onerror = () => {
     script.remove();
     scriptState = 'idle';
+    queuedEvents.length = 0;
   };
   document.head.append(script);
 }
@@ -79,8 +86,10 @@ function applyConsent(next: ConsentState): void {
   consent.value = next;
   if (allowed) {
     if (previous !== next || scriptState === 'idle') startMeasurement();
-  } else if (previous === 'granted' && configured) {
-    window.gtag?.('consent', 'update', {analytics_storage: 'denied'});
+  } else {
+    queuedEvents.length = 0;
+    if (previous === 'granted' && configured)
+      window.gtag?.('consent', 'update', {analytics_storage: 'denied'});
   }
 }
 
@@ -111,6 +120,37 @@ export function initializeAnalytics(): void {
   if (initialized || !isAnalyticsEnabled()) return;
   listenForConsentChanges();
   syncStoredConsent();
+}
+
+function trackEvent(name: EventName, parameters: EventParameters = {}): void {
+  try {
+    initializeAnalytics();
+    if (consent.value !== 'granted') return;
+    if (scriptState === 'ready' && configured)
+      window.gtag?.('event', name, parameters);
+    else if (queuedEvents.length < 16) queuedEvents.push([name, parameters]);
+  } catch {
+    // 统计脚本不可用时，迁移和安装仍照常继续。
+  }
+}
+
+/** 只发送获准统计的旧站主机名及迁移方式。 */
+export function trackMigrationEvent(
+  action: 'click' | 'restore',
+  {sourceOrigin, method}: MigrationAttribution,
+): void {
+  trackEvent(
+    action === 'click' ? 'domain_migration_click' : 'domain_migration_restore',
+    {
+      migration_source: new URL(sourceOrigin).hostname,
+      migration_method: method,
+    },
+  );
+}
+
+/** 浏览器发出 appinstalled 后，记录一次已确认的安装。 */
+export function trackPwaInstall(): void {
+  trackEvent('pwa_install');
 }
 
 /** 立即应用玩家选择的统计授权并保存到本站；存储受限时选择仍在本页生效。 */
