@@ -30,6 +30,7 @@ export function subTabPanelAttrs(
 
 <script setup lang="ts" generic="T extends string | number = string">
 import {computed, nextTick, ref, useAttrs, type StyleValue} from 'vue';
+import {useSubTabAnalytics} from '../uiAnalytics.ts';
 import {useSlidingPill} from './useSlidingPill.ts';
 
 defineOptions({inheritAttrs: false});
@@ -67,6 +68,14 @@ const resolvedLabel = computed(
 
 const activeIndex = computed(() =>
   props.items.findIndex((item) => item.id === model.value),
+);
+const recordTabClick = useSubTabAnalytics(
+  () => props.attr,
+  () => {
+    const index = activeIndex.value;
+    const item = props.items[index];
+    return item && !item.disabled ? {item, index} : undefined;
+  },
 );
 
 const tabStopIndex = computed(() =>
@@ -244,7 +253,7 @@ function onKeydown(event: KeyboardEvent): void {
             },
           ]"
           v-bind="attr ? {[`data-${attr}`]: String(item.id)} : undefined"
-          @click="select(item.id)">
+          @click="recordTabClick(item, index); select(item.id)">
           <slot name="icon" :item="item" />
           <span class="subtabs-label">{{ item.label }}</span>
           <i

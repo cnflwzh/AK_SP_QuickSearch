@@ -20,7 +20,8 @@ export const analyticsConsent = readonly(consent);
 let initialized = false;
 let scriptState: 'idle' | 'loading' | 'ready' = 'idle';
 let configured = false;
-type EventName = 'domain_migration_click' | 'domain_migration_restore' | 'pwa_install';
+type UiEventName = 'ui_tab_view' | 'ui_tab_click' | 'ui_button_click' | 'ui_card_click';
+type EventName = 'domain_migration_click' | 'domain_migration_restore' | 'pwa_install' | UiEventName;
 type EventParameters = Record<string, string>;
 const queuedEvents: [EventName, EventParameters][] = [];
 
@@ -151,6 +152,25 @@ export function trackMigrationEvent(
 /** 浏览器发出 appinstalled 后，记录一次已确认的安装。 */
 export function trackPwaInstall(): void {
   trackEvent('pwa_install');
+}
+
+/** 采集公开界面标识与固定栏目路径，沿用本站的统计授权。 */
+export function trackUiEvent(
+  name: UiEventName,
+  {section, group, target, path}: {
+    section: string;
+    group: string;
+    target: string;
+    path: string;
+  },
+): void {
+  trackEvent(name, {
+    ui_section: section,
+    ui_group: group,
+    ui_target: target,
+    page_location: window.location.origin + path,
+    page_referrer: '',
+  });
 }
 
 /** 立即应用玩家选择的统计授权并保存到本站；存储受限时选择仍在本页生效。 */

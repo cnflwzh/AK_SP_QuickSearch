@@ -20,6 +20,8 @@ const isRec = computed(() => runStrategies.value.all.has(props.strategy.name));
   <NavigationLink
     :to="cardLocation('st', strategy.name)"
     :activate="() => actions.openDetail('st', strategy.name)"
+    :data-analytics-card="strategy.name"
+    data-analytics-group="策略卡片"
     :class="['oc', 'st-card', {inplan: isRec}]"
     :data-key="`st:${strategy.name}`"
     style="--tc: var(--teal)"

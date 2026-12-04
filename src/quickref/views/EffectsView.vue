@@ -202,6 +202,8 @@ const cards = computed(() =>
             type="button"
             class="n"
             :data-cv="c.name"
+            :data-analytics-card="c.name"
+            data-analytics-group="盟约卡片"
             data-peek="off"
             :title="`查看${c.name}盟约页`"
             @click="actions.openCovenant(c.name)">

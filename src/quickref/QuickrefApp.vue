@@ -78,6 +78,7 @@ import PrtsPanel from './components/PrtsPanel.vue';
 import {activeBreakpoints, isFloatingWindow, navigationLayout} from '../lib/ui/windowMode.ts';
 import {mirrorEntryToken, mirrorReloadNotice} from '../lib/settings/mirrorSite.ts';
 import {provideWikiPanel} from './wikiPanel.ts';
+import {trackQuickrefClick} from './uiAnalytics.ts';
 import SkipLink from '../lib/ui/SkipLink.vue';
 import PwaInstallNotice from '../lib/ui/PwaInstallNotice.vue';
 import SectionHeading from './components/SectionHeading.vue';
@@ -646,7 +647,10 @@ onUnmounted(() => {
 });
 </script>
 <template>
-  <div :class="['quickref-layout', {'wiki-open': wikiPanel.isOpen.value}]">
+  <div
+    :class="['quickref-layout', {'wiki-open': wikiPanel.isOpen.value}]"
+    @click.capture="trackQuickrefClick"
+    @auxclick.capture="trackQuickrefClick">
     <ViewportSizeBadge v-if="settings.developerMode" />
     <div class="quickref-content" :inert="wikiPanel.isOpen.value && !!detail">
       <SkipLink target-id="view" sticky-header="#qbar" />
@@ -814,6 +818,8 @@ onUnmounted(() => {
                   :key="tab.id"
                   :to="tabLocation(tab.id)"
                   :data-tab="tab.id"
+                  :data-analytics-action="tab.label"
+                  data-analytics-group="主导航"
                   :class="{on: currentRoute.meta.tab === tab.id}"
                   :aria-current="
                     currentRoute.meta.tab === tab.id ? 'page' : undefined

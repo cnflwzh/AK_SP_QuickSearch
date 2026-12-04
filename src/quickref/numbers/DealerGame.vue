@@ -351,7 +351,7 @@ function inspectCardDetail(
 </script>
 
 <template>
-  <div class="nt-dealer">
+  <div class="nt-dealer" data-analytics-tool="痛扁发牌">
     <div class="bar nt-dealer-bar">
       <SubTabs
         v-model="selectedMode"
@@ -383,6 +383,7 @@ function inspectCardDetail(
           class="btn nt-dealer-hint-btn"
           :class="{used: round.hintRevealed}"
           :disabled="round.hintRevealed"
+          data-analytics-action="查看提示"
           @click="game.requestRoundHint">
           {{ round.hintRevealed ? '💡 已开提示' : '💡 提示' }}
         </button>
@@ -391,6 +392,7 @@ function inspectCardDetail(
           class="btn nt-dealer-mistakes-btn"
           :class="{p: showMistakes}"
           :aria-expanded="showMistakes"
+          data-analytics-action="切换错题本"
           @click="toggleMistakesPanel">
           错题本
           <b v-if="activeMistakeList.length">{{ activeMistakeList.length }}</b>
@@ -411,6 +413,7 @@ function inspectCardDetail(
           type="button"
           class="btn"
           :class="{p: session.showReport}"
+          :data-analytics-action="session.showReport ? '返回牌局' : '查看战报'"
           @click="toggleReportPanel">
           {{ session.showReport ? '返回牌局' : '战报/分享' }}
         </button>
@@ -782,6 +785,8 @@ function inspectCardDetail(
                   : `指出${card.title}不符合「${round.targetCovenant}」并痛扁发牌员`
                 : `${card.title}：${card.revealTags.map((t) => t.label).join('、')}`
             "
+            :data-analytics-card="card.title"
+            data-analytics-group="痛扁发牌卡片"
             @click="game.tapCard(index)">
             <div class="nt-dealer-pic">
               <img
@@ -944,6 +949,7 @@ function inspectCardDetail(
             class="btn"
             :class="{p: isRoundCleared}"
             :disabled="!isRoundCleared"
+            data-analytics-action="下一轮"
             @click="game.nextRound">
             {{
               !isRoundCleared

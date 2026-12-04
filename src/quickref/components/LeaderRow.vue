@@ -24,6 +24,8 @@ const isRunLeader = computed(() => runLeaderKey.value === props.leader.name);
   <NavigationLink
     :to="leaderDestination(leader.name)"
     :activate="() => openLeader(leader.name)"
+    :data-analytics-card="leader.name"
+    data-analytics-group="Boss 卡片"
     :class="['lwr', {'is-run-leader': isRunLeader}]"
     :data-key="`ld:${leader.name}`"
     :style="{'--i': index ?? 0}">

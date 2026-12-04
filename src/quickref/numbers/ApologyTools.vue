@@ -374,7 +374,7 @@ async function exportPoster(action: 'copy' | 'save'): Promise<void> {
 </script>
 
 <template>
-  <div class="nt-apology">
+  <div class="nt-apology" data-analytics-tool="漏怪文书">
     <div class="bar nt-toolbar nt-apology-toolbar">
       <div class="nt-apology-title-wrap">
         <h4 class="nt-section-title" aria-level="2">漏怪文书</h4>
@@ -393,12 +393,14 @@ async function exportPoster(action: 'copy' | 'save'): Promise<void> {
           type="button"
           class="btn nt-apology-action"
           title="将当前本局流派与领袖带入文书"
+          data-analytics-action="带入本局"
           @click="applyCurrentRun">
           带入本局
         </button>
         <button
           type="button"
           class="btn p nt-apology-action"
+          data-analytics-action="随机生成文书"
           @click="applyRandomMeme">
           🎲 随机换一套
         </button>
@@ -722,6 +724,7 @@ async function exportPoster(action: 'copy' | 'save'): Promise<void> {
               type="button"
               class="btn p nt-apology-export-btn"
               :disabled="!canExport"
+              data-analytics-action="复制文书图片"
               @click="exportPoster('copy')">
               {{
                 imageStatus === 'copied'
@@ -734,6 +737,7 @@ async function exportPoster(action: 'copy' | 'save'): Promise<void> {
             <CopyButton
               :text="plainText"
               label="复制纯文本"
+              data-analytics-action="复制文书文字"
               copied-label="已复制文字"
               fallback-mode="emit"
               @copied="copyFallback = ''"
@@ -749,6 +753,7 @@ async function exportPoster(action: 'copy' | 'save'): Promise<void> {
               type="button"
               class="btn p nt-apology-export-btn"
               :disabled="!canExport"
+              data-analytics-action="复制文书图片"
               @click="exportPoster('copy')">
               {{
                 imageStatus === 'copied'
@@ -762,12 +767,14 @@ async function exportPoster(action: 'copy' | 'save'): Promise<void> {
               type="button"
               class="btn nt-apology-export-btn"
               :disabled="!canExport"
+              data-analytics-action="保存文书图片"
               @click="exportPoster('save')">
               保存 PNG
             </button>
             <CopyButton
               :text="plainText"
               label="复制文字"
+              data-analytics-action="复制文书文字"
               copied-label="已复制文字"
               fallback-mode="emit"
               @copied="copyFallback = ''"

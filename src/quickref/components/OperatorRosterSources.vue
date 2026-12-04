@@ -643,7 +643,9 @@ defineExpose({visibleOwnable, rosterFilters});
                   class="rs-slot-card"
                   :data-t="slot.tier"
                   :to="cardLocation('op', slot.name)"
-                  :activate="() => actions.openDetail('op', slot.name)">
+                  :activate="() => actions.openDetail('op', slot.name)"
+                  :data-analytics-card="slot.name"
+                  data-analytics-group="干员卡片">
                   <span class="rs-slot-av">
                     <img
                       v-if="avatarSrc(slot.name)"

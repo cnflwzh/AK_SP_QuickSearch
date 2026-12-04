@@ -26,7 +26,7 @@ const showPrivacy = ref(false);
     </SectionHeading>
     <p>
       允许使用 Google Analytics
-      统计页面访问情况吗？你可以随时在速查页的设置中更改选择。
+      统计页面、小工具的访问情况和按钮、卡片的点击次数吗？你可以随时在速查页的设置中更改选择。
     </p>
     <div v-show="showPrivacy" id="analytics-privacy-info" class="privacy-info">
       <p>

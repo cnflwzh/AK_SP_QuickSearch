@@ -85,7 +85,7 @@ function rollAndCopy(): void {
 </script>
 
 <template>
-  <div class="nt-excuses">
+  <div class="nt-excuses" data-analytics-tool="抽象文案">
     <div class="bar nt-toolbar">
       <h4 class="nt-section-title" aria-level="2">
         抽象文案 · {{ filteredExcuses.length }} 条
@@ -98,7 +98,11 @@ function rollAndCopy(): void {
           rel="noopener noreferrer">
           投稿文案 ↗
         </a>
-        <button type="button" class="btn p nt-excuse-roll" @click="rollAndCopy">
+        <button
+          type="button"
+          class="btn p nt-excuse-roll"
+          data-analytics-action="随机并复制文案"
+          @click="rollAndCopy">
           🎲 随机抽一条复制
         </button>
       </div>
@@ -107,7 +111,11 @@ function rollAndCopy(): void {
     <section v-if="lastCopiedText" class="nc nt-excuse-flash panel-reveal">
       <div class="nt-heading">
         <b>{{ copyFallback ? '已选中文本 · 手动复制' : '✓ 已复制到剪贴板' }}</b>
-        <button type="button" class="btn nt-text-button" @click="rollAndCopy">
+        <button
+          type="button"
+          class="btn nt-text-button"
+          data-analytics-action="随机并复制文案"
+          @click="rollAndCopy">
           再换一条
         </button>
       </div>
@@ -153,6 +161,7 @@ function rollAndCopy(): void {
             <button
               type="button"
               :class="['btn', 'nt-excuse-copy', {p: copiedId === item.id}]"
+              data-analytics-action="复制指定文案"
               @click="copyItem(item)">
               {{ copiedId === item.id ? '✓ 已复制' : '一键复制' }}
             </button>
@@ -160,6 +169,7 @@ function rollAndCopy(): void {
           <p
             class="nt-excuse-text"
             title="点击正文直接复制"
+            data-analytics-action="复制指定文案"
             @click="copyItem(item)">
             {{ item.text }}
           </p>

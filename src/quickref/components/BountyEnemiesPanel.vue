@@ -289,6 +289,8 @@ function resetFilters(): void {
               type="button"
               :class="['bty-expand-btn', {on: expandedName === bounty.name}]"
               :aria-expanded="expandedName === bounty.name"
+              :data-analytics-card="bounty.name"
+              data-analytics-group="悬赏敌人卡片"
               @click="toggleCounter(bounty)">
               {{
                 expandedName === bounty.name ? '收起对策干员 ▲' : '查对策干员 ▾'

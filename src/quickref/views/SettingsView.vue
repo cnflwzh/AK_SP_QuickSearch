@@ -762,7 +762,7 @@ function handleResetAll(): void {
             <span class="settings-row-info">
               <b id="set-analytics-title">访问统计</b>
               <small id="set-analytics-hint">
-                开启后，本站使用 Google Analytics 统计页面访问情况。
+                开启后，本站使用 Google Analytics 统计页面、小工具的访问情况和按钮、卡片的点击次数。
               </small>
             </span>
             <input

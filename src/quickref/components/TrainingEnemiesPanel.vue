@@ -83,6 +83,8 @@ const activeRoleNotes = computed(() =>
         :class="['tr-item', {on: activeItem?.name === item.name}]"
         :style="{'--tr-c': item.tone}"
         :aria-current="activeItem?.name === item.name ? 'true' : undefined"
+        :data-analytics-card="item.name"
+        data-analytics-group="普通敌人卡片"
         @click="activeName = item.name">
         <i class="tr-dot" aria-hidden="true"></i>
         <span class="tr-item-main">

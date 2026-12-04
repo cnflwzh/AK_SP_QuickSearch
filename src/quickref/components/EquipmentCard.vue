@@ -36,6 +36,8 @@ const actions = useQuickrefActions();
   <NavigationLink
     :to="cardLocation('eq', item.name)"
     :activate="() => actions.openDetail('eq', item.name)"
+    :data-analytics-card="item.name"
+    data-analytics-group="装备卡片"
     :class="['oc', {inplan: isRec, inalt: !isRec && craftsInto.length > 0}]"
     :data-key="`eq:${item.name}`"
     :data-t="item.tier"

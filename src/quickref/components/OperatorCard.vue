@@ -55,6 +55,8 @@ const wikiSelected = computed(
       class="operator-card-main"
       :to="cardLocation('op', operator.name)"
       :activate="() => actions.openDetail('op', operator.name)"
+      :data-analytics-card="operator.name"
+      data-analytics-group="干员卡片"
       :aria-label="`查看${operator.name}详情`">
       <div class="h">
         <span class="op-av">
