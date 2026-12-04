@@ -17,6 +17,7 @@ import {
 } from '../plans/backup.ts';
 import type {Plan} from '../plans/model.ts';
 import {normalizeSettings, type UserSettings} from './model.ts';
+import {isLegacyOrigin, type LegacyOrigin} from './domainMigration.ts';
 import {
   countMigrationTools,
   readMigrationTools,
@@ -36,6 +37,8 @@ export interface SettingsBackup {
   plans?: Plan[];
   box?: OperatorBox;
   tools?: MigrationTools;
+  /** 迁移文件可记住来源站点，便于在新站确认导入后归属到相应旧域。 */
+  legacySource?: LegacyOrigin;
   /** 只在跨季预览中出现；原文供玩家下载后在来源赛季恢复，不写入目标站。 */
   archive?: {
     season: string;
@@ -58,6 +61,7 @@ export function serializeSettingsBackup(
   plans?: readonly Plan[],
   box?: Readonly<OperatorBox>,
   tools?: MigrationTools,
+  legacySource?: LegacyOrigin,
 ): string {
   const cleanSettings = normalizeSettings(settings);
   const cleanBox = box ? normalizeOperatorBox(box) : undefined;
@@ -75,6 +79,7 @@ export function serializeSettingsBackup(
     ...(plans ? {plans: writeBackupPlans(plans)} : {}),
     ...(cleanBox && Object.keys(cleanBox).length ? {box: cleanBox} : {}),
     ...(tools ? {tools} : {}),
+    ...(tools && legacySource ? {legacySource} : {}),
   };
   return serializeBackupDocument(
     backup,
@@ -140,6 +145,9 @@ function parseBackup(text: string, migration: boolean): SettingsBackup {
     version: value.version,
     exportedAt: value.exportedAt,
     settings: normalizeSettings(value.settings),
+    ...(value.version === 5 && isLegacyOrigin(value.legacySource)
+      ? {legacySource: value.legacySource}
+      : {}),
   } as const;
   if (migrating) {
     if (

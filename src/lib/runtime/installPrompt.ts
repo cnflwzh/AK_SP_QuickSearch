@@ -69,8 +69,14 @@ export function initInstallPrompt(): () => void {
     pending.value = event as InstallPromptEvent;
   }
   function onInstalled() {
+    if (justInstalled) return;
     justInstalled = true;
     syncMode();
+    if (import.meta.env.PROD && import.meta.env.VITE_GA_MEASUREMENT_ID?.trim()) {
+      void import('./analytics.ts')
+        .then(({trackPwaInstall}) => trackPwaInstall())
+        .catch(() => {});
+    }
   }
   syncDismissal();
   syncMode();

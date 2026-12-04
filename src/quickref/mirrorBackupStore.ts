@@ -11,6 +11,7 @@ import {
   exportOperatorBox,
 } from '../lib/box/store.ts';
 import {PLANS_STORAGE_KEY} from '../lib/plans/storage.ts';
+import {isLegacyOrigin} from '../lib/settings/domainMigration.ts';
 import {
   serializeSettingsBackup,
   type SettingsBackup,
@@ -60,11 +61,13 @@ function readMirrorState(carryDraft = false, includeSeasonPlans = true) {
 /** 发送前重读同站存档。迁移时携带本赛季工具历史，同代镜像继续使用原备份格式。 */
 export function exportMirrorBackup(migrating = false): string {
   const state = readMirrorState(true);
+  const origin = typeof location === 'undefined' ? undefined : location.origin;
   return serializeSettingsBackup(
     settingsStorageWriteFailed ? settings : state.settings,
     plans,
     boxStorageWriteFailed.value ? exportOperatorBox() : state.box,
     migrating ? readMigrationSnapshot().tools : undefined,
+    migrating && isLegacyOrigin(origin) ? origin : undefined,
   );
 }
 

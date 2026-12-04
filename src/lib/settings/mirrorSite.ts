@@ -1,8 +1,10 @@
 import {
+  isLegacyOrigin,
   isNewOrigin,
   migrationPeer,
   mirrorPeer as pairedMirror,
   type SitePeer,
+  type MigrationAttribution,
 } from './domainMigration.ts';
 
 export type MirrorDirection = 'send' | 'fetch';
@@ -88,13 +90,21 @@ export const mirrorEntry =
 export const mirrorEntryToken = mirrorEntry?.token;
 
 const reloadNoticeKey = 'wsq.migration-reload-notice';
+let reloadAttribution: MigrationAttribution | undefined;
 
 /** 工具页需要重读自己的状态。把本次成功结果留给刷新后的设置页，消费一次即移除。 */
-export function saveMirrorReloadNotice(note: string): void {
+export function saveMirrorReloadNotice(
+  note: string,
+  attribution?: MigrationAttribution,
+): boolean {
   try {
-    sessionStorage.setItem(reloadNoticeKey, note);
+    sessionStorage.setItem(reloadNoticeKey, attribution
+      ? JSON.stringify({note, ...attribution})
+      : note);
+    return true;
   } catch {
     // 存档已写入，浏览器禁用会话存储时仅省略刷新后的提示。
+    return false;
   }
 }
 
@@ -108,8 +118,22 @@ export const mirrorReloadNotice = (() => {
   try {
     const note = sessionStorage.getItem(reloadNoticeKey);
     sessionStorage.removeItem(reloadNoticeKey);
-    return note ?? '';
+    if (!note?.startsWith('{')) return note ?? '';
+    const parsed = JSON.parse(note);
+    if (typeof parsed?.note !== 'string') return '';
+    const {sourceOrigin, method} = parsed;
+    if (isLegacyOrigin(sourceOrigin) &&
+      (method === 'one_click' || method === 'retrieve' || method === 'file' || method === 'paste'))
+      reloadAttribution = {sourceOrigin, method};
+    return parsed.note;
   } catch {
     return '';
   }
 })();
+
+/** 同一次事务只在刷新后的设置页记录一次，重复挂载不再次上报。 */
+export function takeMirrorReloadAttribution(): MigrationAttribution | undefined {
+  const attribution = reloadAttribution;
+  reloadAttribution = undefined;
+  return attribution;
+}
