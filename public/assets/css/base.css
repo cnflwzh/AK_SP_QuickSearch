@@ -1283,7 +1283,14 @@ dialog.about::backdrop {
   padding: 0;
   font: inherit;
   color: var(--teal);
+  text-align: start;
+  text-decoration: none;
+  text-underline-offset: .18em;
   cursor: pointer;
+}
+
+.foot-about:is(:hover, :focus-visible) {
+  text-decoration: underline;
 }
 
 @media (max-width:600px) {
