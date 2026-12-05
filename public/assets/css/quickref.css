@@ -3,6 +3,12 @@
    ========================================================================== */
 
 /* head & unified chrome surface */
+/* 位移只作用于吸顶元素，滚动换向时无需让长列表继承一个新值。 */
+@property --dock-shift {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
 :root {
   --chrome-bg: var(--bg);
   --chrome-stuck-bg: color-mix(in srgb, var(--bg) 85%, var(--surface) 5%);
@@ -10,14 +16,13 @@
   --dock-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --run-dock-height: 0px;
   --effective-dock-top: max(var(--run-dock-height, 0px), var(--safe-area-top, 0px));
-  --qbar-visible-height: var(--qbar-height, 44px);
   --top-chrome-height: calc(var(--effective-dock-top) + var(--qbar-height, 44px));
-  --top-chrome-visible: calc(var(--effective-dock-top) + var(--qbar-visible-height, 44px));
-  --dock-shift: 0px;
-  scroll-padding-block-start: calc(var(--top-chrome-visible, 0px) + 8px);
+  scroll-padding-block-start: calc(var(--top-chrome-height) + 8px);
 }
-:root[data-qbar-tucked] {
-  --qbar-visible-height: 0px;
+.qbar.is-tucked,
+.sticky-toolbar.is-tucked,
+#qbar.is-tucked ~ #view,
+#qbar.is-tucked ~ #view :is(.cvside, .pl-pool, .nt-layer-detail, .nt-apology-preview, .tr-nav) {
   --dock-shift: calc(-1 * var(--qbar-height, 44px));
 }
 
@@ -534,10 +539,21 @@ body:has(.sticky-toolbar.is-stuck) .qbar.is-scrolled:not(.is-tucked) {
 #view {
   /* Wiki 分栏会缩窄内容区；页内布局以可用宽度为准。 */
   container: quickref-view / inline-size;
+  --dock-shift: 0px;
   /* 横向滑入不能撑大手机的布局视口；clip 不创建滚动容器，保留页内 sticky。 */
   overflow-x: clip;
   padding-block: 10px 40px;
   min-height: 60vh;
+}
+
+/* 文档滚动内边距保持稳定。只有焦点和锚点需要根据速查栏的收起状态补偿位置。 */
+#view:is(:focus, :target) {
+  scroll-margin-block-start: var(--dock-shift);
+}
+@container quickref-view not style(--dock-shift: 0px) {
+  #view :is(:focus, :target):not(dialog *) {
+    scroll-margin-block-start: calc(var(--anchor-gap, 0px) - var(--qbar-height, 44px));
+  }
 }
 
 @media (max-width: 640px) {
@@ -2223,7 +2239,7 @@ mark {
     backdrop-filter: blur(12px);
   }
   @media (max-height: 600px) {
-    :root[data-qbar-tucked] .cvside {
+    #qbar.is-tucked ~ #view .cvside {
       transform: translate3d(0, calc(-100% + var(--dock-shift, 0px) - 8px), 0);
       opacity: 0;
       pointer-events: none;
@@ -3004,7 +3020,7 @@ mark {
 /* 左栏卡片放进独立纵列，右侧干员池再高也不会撑开左侧卡片之间的间距。 */
 .pl-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .pl-main { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.pl-pool { position: sticky; top: calc(var(--top-chrome-height, 44px) + 10px); max-height: calc(100vh - var(--top-chrome-visible, 44px) - 22px); overflow: auto; overscroll-behavior: contain; transform: translate3d(0, var(--dock-shift, 0px), 0); transition: transform var(--dock-dur) var(--dock-ease); }
+.pl-pool { position: sticky; top: calc(var(--top-chrome-height, 44px) + 10px); max-height: calc(100vh - var(--top-chrome-height, 44px) - var(--dock-shift, 0px) - 22px); overflow: auto; overscroll-behavior: contain; transform: translate3d(0, var(--dock-shift, 0px), 0); transition: transform var(--dock-dur) var(--dock-ease); }
 .pl-card { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); padding: 10px 12px 12px; min-width: 0; animation: tin .3s both; }
 .pl-card h4 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; font-size: 13.5px; }
 .pl-card h4 .tag { font-weight: 400; }

@@ -27,7 +27,7 @@ const attrs = useAttrs();
 const sentinelRef = ref<HTMLElement | null>(null);
 const isStuck = ref(false);
 
-const {setStuck} = useToolbarRegistration();
+const {qbarTucked, setStuck} = useToolbarRegistration();
 watch(isStuck, (stuck) => setStuck(stuck));
 
 let observer: IntersectionObserver | undefined;
@@ -90,7 +90,11 @@ defineExpose({
   <div
     :role="props.ariaLabel ? 'region' : undefined"
     :aria-label="props.ariaLabel"
-    :class="['sticky-toolbar', {'is-stuck': isStuck}, attrs.class]"
+    :class="[
+      'sticky-toolbar',
+      {'is-stuck': isStuck, 'is-tucked': qbarTucked},
+      attrs.class,
+    ]"
     :style="attrs.style as StyleValue">
     <div class="sticky-toolbar-inner">
       <slot :stuck="isStuck" :scroll-to-anchor="scrollToAnchor" />
@@ -114,15 +118,12 @@ defineExpose({
   margin: 0 0 10px;
   padding: 5px 0 7px;
   background: transparent;
-  transform: translate3d(0, 0, 0);
+  transform: translate3d(0, var(--dock-shift, 0px), 0);
   will-change: transform;
   transition:
     transform var(--dock-dur, 0.22s)
       var(--dock-ease, cubic-bezier(0.22, 1, 0.36, 1)),
     opacity 0.16s ease;
-}
-:global(:root[data-qbar-tucked] .sticky-toolbar) {
-  transform: translate3d(0, var(--dock-shift, 0px), 0);
 }
 
 /* 吸顶背板与顶栏共用同一个 --chrome-stuck-bg 毛玻璃面，向上微搭 2px 消除高分屏亚像素接缝 */
@@ -141,7 +142,7 @@ defineExpose({
   transition: opacity 0.16s ease;
 }
 
-:global(.wiki-open) .sticky-toolbar::before {
+:global(.wiki-open .sticky-toolbar::before) {
   left: -16px;
   right: -16px;
 }
@@ -175,10 +176,7 @@ defineExpose({
     margin-bottom: 6px;
     padding: 3px 0 5px;
   }
-  :global(
-    :root[data-qbar-tucked]
-      .sticky-toolbar.is-stuck:not(:has(.bx-editor-drawer.open))
-  ) {
+  :global(.sticky-toolbar.is-tucked.is-stuck:not(:has(.bx-editor-drawer.open))) {
     transform: translate3d(0, calc(-100% + var(--dock-shift, 0px) - 8px), 0);
     opacity: 0;
     pointer-events: none;

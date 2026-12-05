@@ -2306,7 +2306,8 @@ watch(
 .build-name,
 .build-panel-heading h2,
 .build-page-in :deep(.pl-bar) {
-  scroll-margin-top: 6px;
+  --anchor-gap: 6px;
+  scroll-margin-block-start: var(--anchor-gap);
 }
 
 /* 按等阶抓牌：宽屏左→中→右三阶递进动线 */

@@ -84,19 +84,10 @@ function hasInteractiveOverlayOpen(): boolean {
   return false;
 }
 
-function syncRootDom(): void {
-  if (typeof document === 'undefined') return;
-  document.documentElement.toggleAttribute(
-    'data-qbar-tucked',
-    qbarTucked.value,
-  );
-}
-
 function setQbarTucked(next: boolean): void {
   if (qbarTucked.value === next) return;
   qbarTucked.value = next;
   directionalDelta = 0;
-  syncRootDom();
 }
 
 export function revealScrollDock(): void {

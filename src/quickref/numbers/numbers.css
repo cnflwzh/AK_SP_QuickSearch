@@ -32,7 +32,7 @@
 }
 .nt-layer-detail {
   grid-column: 2; grid-row: 1 / 4; position: sticky; top: calc(var(--top-chrome-height, 44px) + 56px);
-  max-height: calc(100dvh - var(--top-chrome-visible, 44px) - 70px); overflow-y: auto;
+  max-height: calc(100dvh - var(--top-chrome-height, 44px) - var(--dock-shift, 0px) - 70px); overflow-y: auto;
   border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--qr-card-shadow);
   transform: translate3d(0, var(--dock-shift, 0px), 0);
   transition: transform var(--dock-dur, 0.22s) var(--dock-ease, cubic-bezier(0.22, 1, 0.36, 1));

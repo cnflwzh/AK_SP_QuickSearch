@@ -880,6 +880,7 @@ const equipmentGroups = computed(() => {
     display: grid;
     grid-template-rows: 0fr;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     transition:
       grid-template-rows 0.22s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
@@ -888,6 +889,7 @@ const equipmentGroups = computed(() => {
   .op-dropdown-drawer.open {
     grid-template-rows: 1fr;
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
   }
   .op-dropdown-inner {
