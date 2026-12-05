@@ -378,7 +378,7 @@ const resultSummary = computed(() => {
   min-height: 34px;
   padding: 3px 9px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--ink);
   font-weight: 600;
@@ -403,7 +403,7 @@ const resultSummary = computed(() => {
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--teal);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -426,7 +426,7 @@ const resultSummary = computed(() => {
 .sr-bty-card img {
   width: 38px;
   height: 38px;
-  border-radius: 5px;
+  border-radius: var(--r-inner);
   border: 1px solid var(--line);
   background: #172321;
   object-fit: cover;
@@ -490,7 +490,7 @@ const resultSummary = computed(() => {
   gap: 3px;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--surface);
 }
 .sr-gloss-item dt {

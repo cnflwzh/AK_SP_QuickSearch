@@ -794,7 +794,7 @@ function sideIconClass(side: EntitySideSnapshot): string {
   background: var(--surface);
   border: 1px solid var(--line2);
   border-left-width: 3px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(18, 34, 32, 0.06);
 }

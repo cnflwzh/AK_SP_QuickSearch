@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
   max-height: calc(var(--planner-viewport-height, 100dvh) - 12px);
   height: min(86dvh, calc(var(--planner-viewport-height, 100dvh) - 12px));
   border: 1px solid var(--line);
-  border-radius: 14px 14px 0 0;
+  border-radius: var(--r-2xl) var(--r-2xl) 0 0;
   color: var(--ink);
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -129,10 +129,14 @@ onBeforeUnmount(() => {
 .pl-sheet[open] {
   display: flex;
   flex-direction: column;
-  animation: planner-sheet-in 0.2s ease-out;
+  animation: planner-sheet-in 0.24s
+    var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
 }
-.pl-sheet::backdrop {
+.pl-sheet[open]::backdrop {
   background: rgba(5, 12, 14, 0.5);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: planner-backdrop-in 0.18s ease;
 }
 .pl-sheet-heading {
   display: flex;
@@ -189,16 +193,26 @@ onBeforeUnmount(() => {
 @keyframes planner-sheet-in {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translate3d(0, 22px, 0);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .pl-sheet[open] {
-    animation: none;
+@keyframes planner-backdrop-in {
+  from {
+    opacity: 0;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-sheet[open],
+  .pl-sheet[open]::backdrop {
+    animation: none !important;
+  }
+}
+:global(:root[data-motion='reduce'] .pl-sheet[open]),
+:global(:root[data-motion='reduce'] .pl-sheet[open]::backdrop) {
+  animation: none !important;
 }
 </style>

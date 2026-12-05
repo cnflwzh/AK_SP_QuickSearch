@@ -38,9 +38,9 @@ import {
   runStrategies,
 } from '../planStore.ts';
 import {useCatalogEntrance} from '../catalogEntrance.ts';
-import RunBanner from '../components/RunBanner.vue';
 import Segmented from '../components/Segmented.vue';
 import SelectInput, {type SelectOption} from '../components/SelectInput.vue';
+import StickyToolbar from '../components/StickyToolbar.vue';
 import SubTabs, {
   subTabPanelAttrs,
   type SubTabDirection,
@@ -61,13 +61,21 @@ const rosterTarget = computed(() => {
   if (props.kind !== 'op' || routeQuery.value.q) return;
   return rosterOperator(queryText(routeQuery.value, 'roster'));
 });
-watch(rosterTarget, (target) => {
-  if (target) rosterSource.value = target.source === 'reserve' ? 'substitute' : 'selectable';
-}, {immediate: true});
+watch(
+  rosterTarget,
+  (target) => {
+    if (target)
+      rosterSource.value =
+        target.source === 'reserve' ? 'substitute' : 'selectable';
+  },
+  {immediate: true},
+);
 function switchRoster(direction: SubTabDirection): void {
   rosterDir.value = direction;
   if (rosterTarget.value) void updateQuery({roster: null}, true);
 }
+const opTierDir = ref<SubTabDirection>('');
+const eqTierDir = ref<SubTabDirection>('');
 const stDir = ref<SubTabDirection>('');
 const vEnter = useCatalogEntrance();
 const actions = useQuickrefActions();
@@ -124,20 +132,29 @@ const operators = computed(() =>
       (!state.opCovenant || o.covenants.includes(state.opCovenant)) &&
       (!state.opType || o.type === state.opType) &&
       (!state.opRole ||
-        operatorRolesAtElite(o, state.opElite).some((role) => role === state.opRole)) &&
+        operatorRolesAtElite(o, state.opElite).some(
+          (role) => role === state.opRole,
+        )) &&
       matchesOperatorTrigger(o, state.opTrigger, state.opElite),
   ),
 );
+const operatorDropdownCount = computed(
+  () =>
+    Number(!!state.opCovenant) +
+    Number(!!state.opTrigger) +
+    Number(!!state.opType) +
+    Number(!!state.opRole) +
+    Number(filterToRunOps.value) +
+    Number(hideBannedActive.value),
+);
+const mobileFiltersOpen = ref(operatorDropdownCount.value > 0);
 const operatorFiltersActive = computed(
   () =>
     !!(
       filterToRunOps.value ||
       hideBannedActive.value ||
       state.opTier ||
-      state.opCovenant ||
-      state.opTrigger ||
-      state.opType ||
-      state.opRole
+      operatorDropdownCount.value
     ),
 );
 function clearOperatorFilters(): void {
@@ -279,300 +296,446 @@ const equipmentGroups = computed(() => {
 });
 </script>
 <template>
-  <RunBanner />
   <OperatorRosterSources
     v-if="kind === 'op'"
     v-model="rosterSource"
     panel-id="catalog-roster-panel"
     :focus-name="rosterTarget?.name"
-    @switch="switchRoster" />
-  <div
-    v-if="kind === 'op' && rosterSource === 'fixed'"
-    v-bind="
-      ADDITIONAL_OPERATORS.length
-        ? subTabPanelAttrs('catalog-roster-panel', rosterSource, false)
-        : undefined
-    "
-    :class="{'subtab-panel': !!rosterDir}"
-    :data-dir="rosterDir || undefined">
-    <div class="bar" data-key="filters">
+    @switch="switchRoster">
+    <template v-if="rosterSource === 'fixed'" #source-extra="{scrollToAnchor}">
       <button
         v-if="run && inRunAny.size"
         type="button"
-        :class="['run-filter-btn', {on: filterToRunOps}]"
+        :class="['run-filter-btn', 'op-pc-run-btn', {on: filterToRunOps}]"
         :aria-pressed="filterToRunOps"
-        @click="onlyRunOps = !onlyRunOps">
+        @click="
+          onlyRunOps = !onlyRunOps;
+          scrollToAnchor?.();
+        ">
         本局抓牌 {{ inRunAny.size }}
       </button>
       <button
         v-if="bannedCount"
         type="button"
-        :class="['run-ban-btn', {on: hideBannedActive}]"
+        :class="['run-ban-btn', 'op-pc-run-btn', {on: hideBannedActive}]"
         :aria-pressed="hideBannedActive"
         title="隐藏本局禁池盟约的干员"
-        @click="hideBannedOps = !hideBannedOps">
+        @click="
+          hideBannedOps = !hideBannedOps;
+          scrollToAnchor?.();
+        ">
         {{
           hideBannedActive
             ? `已藏禁池 -${bannedCount}`
             : `排除禁池 ${bannedCount}`
         }}
       </button>
-      <SubTabs
-        v-model="state.opTier"
-        :items="opTierTabs"
-        :level="3"
-        inline
-        aria-label="干员等阶"
-        attr="opt" />
-      <SelectInput
-        id="opC"
-        v-model="state.opCovenant"
-        :options="opCovenantOptions"
-        highlight-active
-        aria-label="盟约" />
-      <SelectInput
-        id="opTrigger"
-        v-model="state.opTrigger"
-        :options="opTriggerOptions"
-        highlight-active
-        aria-label="触发时机" />
-      <SelectInput
-        id="opType"
-        v-model="state.opType"
-        :options="opTypeOptions"
-        highlight-active
-        aria-label="特质类型" />
-      <SelectInput
-        id="opRole"
-        v-model="state.opRole"
-        :options="opRoleOptions"
-        highlight-active
-        aria-label="实战职能" />
       <Segmented
         :labels="['初始', '精锐']"
         :active="state.opElite ? 1 : 0"
         attr="opel"
         @change="state.opElite = $event === 1" />
-      <button
-        v-if="operatorFiltersActive"
-        type="button"
-        class="filter-clear"
-        @click="clearOperatorFilters">
-        重置
-      </button>
-      <span class="cnt">{{ operators.length }} 名</span>
-    </div>
-    <template v-for="group in operatorGroups" :key="group.tier">
-      <div
-        class="tierh"
-        role="heading"
-        aria-level="2"
-        :data-key="`heading:${group.tier}`"
-        :data-t="group.tier">
-        <i>{{ TIER_LABELS[group.tier] }}</i>
-        <span>{{ group.items.length }}</span>
-      </div>
-      <div class="qg" :data-key="`tier:${group.tier}`">
-        <OperatorCard
-          v-enter
-          v-for="operator in group.items"
-          :key="operator.name"
-          :operator="operator"
-          :show-elite="state.opElite"
-          show-wiki-link />
-      </div>
+      <span class="cnt op-fixed-cnt">{{ operators.length }} 名</span>
     </template>
-    <EmptyState
-      v-if="!operators.length"
-      message="当前筛选下没有干员"
-      action-label="清空筛选"
-      :show-action="operatorFiltersActive"
-      @action="clearOperatorFilters" />
-  </div>
-  <template v-else-if="kind === 'eq'">
-    <div class="bar eq-filter-bar" data-key="filters">
-      <button
-        v-if="hasRunEquip"
-        type="button"
-        :class="['run-filter-btn', {on: filterToRunEq}]"
-        :aria-pressed="filterToRunEq"
-        @click="onlyRunEq = !onlyRunEq">
-        本局配装
-      </button>
-      <SubTabs
-        v-model="state.eqTier"
-        :items="eqTierTabs"
-        :level="2"
-        inline
-        aria-label="装备等阶"
-        attr="eqt" />
-      <SelectInput
-        v-if="equipCovenants.length"
-        v-model="eqCovenant"
-        :options="equipCovenantOptions"
-        highlight-active
-        aria-label="装备盟约" />
-      <button
-        v-if="SEASON_CRAFT_MATERIALS.length"
-        type="button"
-        :class="['run-filter-btn eq-craft-toggle', {on: craftPickerOpen}]"
-        :aria-expanded="craftPickerOpen"
-        aria-controls="eq-craft-picker"
-        @click="toggleCraftPicker">
-        散件合成
-      </button>
-      <button
-        v-if="equipmentFiltersActive"
-        type="button"
-        class="filter-clear"
-        @click="clearEquipFilters">
-        重置
-      </button>
-      <span class="cnt">{{ equipment.length }} 件</span>
-    </div>
-    <section
-      v-if="craftPickerOpen"
-      id="eq-craft-picker"
-      class="eq-craft-bar"
-      aria-label="散件合成反查">
-      <SectionHeading title="选散件反查" :level="2" variant="plain">
-        <template #extra>
-          <span class="eq-craft-count">
-            已选 {{ selectedMaterials.length }} 件
-          </span>
+
+    <template v-if="rosterSource === 'fixed'" #fixed-toolbar="{scrollToAnchor}">
+      <div class="op-filter-bar" data-key="filters">
+        <div class="op-tier-row">
+          <SubTabs
+            v-model="state.opTier"
+            :items="opTierTabs"
+            :level="3"
+            inline
+            overflow="scroll"
+            aria-label="干员等阶"
+            attr="opt"
+            @change="
+              (_, dir) => {
+                opTierDir = dir;
+                scrollToAnchor?.();
+              }
+            " />
           <button
             type="button"
-            class="eq-craft-clear"
-            :disabled="!selectedMaterials.length"
-            @click="selectedMaterials = []">
-            清空已选
+            :class="[
+              'op-more-filters-btn',
+              {
+                on: mobileFiltersOpen,
+                active: operatorDropdownCount > 0,
+              },
+            ]"
+            :aria-expanded="mobileFiltersOpen"
+            aria-controls="op-dropdown-drawer"
+            @click="mobileFiltersOpen = !mobileFiltersOpen">
+            <span>筛选</span>
+            <b v-if="operatorDropdownCount">{{ operatorDropdownCount }}</b>
+            <i aria-hidden="true">{{ mobileFiltersOpen ? '▴' : '▾' }}</i>
           </button>
-        </template>
-      </SectionHeading>
-      <div class="eq-craft-pills">
-        <button
-          v-for="mat in SEASON_CRAFT_MATERIALS"
-          :key="mat"
-          type="button"
-          :class="['eq-craft-pill', {on: craft.selectedMaterials.has(mat)}]"
-          :aria-pressed="craft.selectedMaterials.has(mat)"
-          @click="toggleMaterial(mat)">
-          <img
-            v-if="equipIconSrc(mat)"
-            :src="equipIconSrc(mat)"
-            alt=""
-            width="18"
-            height="18" />
-          {{ mat }}
-        </button>
-      </div>
-      <div v-if="selectedMaterials.length" class="eq-craft-results">
-        <section
-          v-for="group in craftGroups"
-          :key="group.kind"
-          :class="['eq-craft-group', {ready: group.kind === 'ready'}]">
-          <SectionHeading
-            :title="group.title"
-            :count="group.rows.length"
-            :accent="group.kind === 'ready' ? 'var(--teal)' : undefined"
-            variant="dot" />
-          <div
-            v-for="row in group.rows"
-            :key="JSON.stringify(row.recipe)"
-            class="eq-craft-row">
-            <div class="eq-craft-formula">
-              <template
-                v-for="(material, index) in row.recipe.slice(0, 2)"
-                :key="index">
-                <span v-if="index" aria-hidden="true">＋</span>
-                <button
-                  v-if="material === row.missing"
-                  type="button"
-                  class="eq-craft-item missing"
-                  :aria-label="`缺 ${material}，点击加入已选散件`"
-                  @click="toggleMaterial(material)">
-                  缺 {{ material }} · 补选
-                </button>
-                <button
-                  v-else
-                  type="button"
-                  class="eq-craft-item self"
-                  @click="actions.openDetail('eq', material)">
-                  {{ material }}
-                </button>
-              </template>
-              <span aria-hidden="true">→</span>
-              <button
-                type="button"
-                class="eq-craft-item result"
-                @click="actions.openDetail('eq', row.result)">
-                {{ row.result }}
-              </button>
-              <small
-                v-if="runEquipRecommended.has(row.result)"
-                class="eq-craft-recommended">
-                本局推荐
-              </small>
-            </div>
-            <small class="eq-craft-effect">{{ EQUIP[row.result]?.effect }}</small>
+          <button
+            v-if="operatorFiltersActive"
+            type="button"
+            class="filter-clear op-mobile-reset"
+            @click="
+              clearOperatorFilters();
+              scrollToAnchor?.();
+            ">
+            重置
+          </button>
+        </div>
+        <div
+          id="op-dropdown-drawer"
+          :class="['op-dropdown-drawer', {open: mobileFiltersOpen}]">
+          <div class="op-dropdown-inner">
+            <SelectInput
+              id="opC"
+              v-model="state.opCovenant"
+              :options="opCovenantOptions"
+              idle-label="盟约"
+              highlight-active
+              aria-label="盟约"
+              @change="() => scrollToAnchor?.()" />
+            <SelectInput
+              id="opTrigger"
+              v-model="state.opTrigger"
+              :options="opTriggerOptions"
+              idle-label="触发时机"
+              highlight-active
+              aria-label="触发时机"
+              @change="() => scrollToAnchor?.()" />
+            <SelectInput
+              id="opType"
+              v-model="state.opType"
+              :options="opTypeOptions"
+              idle-label="特质类型"
+              highlight-active
+              aria-label="特质类型"
+              @change="() => scrollToAnchor?.()" />
+            <SelectInput
+              id="opRole"
+              v-model="state.opRole"
+              :options="opRoleOptions"
+              idle-label="实战职能"
+              highlight-active
+              aria-label="实战职能"
+              @change="() => scrollToAnchor?.()" />
+            <button
+              v-if="run && inRunAny.size"
+              type="button"
+              :class="[
+                'run-filter-btn',
+                'op-mobile-run-btn',
+                {on: filterToRunOps},
+              ]"
+              :aria-pressed="filterToRunOps"
+              @click="
+                onlyRunOps = !onlyRunOps;
+                scrollToAnchor?.();
+              ">
+              本局抓牌 {{ inRunAny.size }}
+            </button>
+            <button
+              v-if="bannedCount"
+              type="button"
+              :class="[
+                'run-ban-btn',
+                'op-mobile-run-btn',
+                {on: hideBannedActive},
+              ]"
+              :aria-pressed="hideBannedActive"
+              @click="
+                hideBannedOps = !hideBannedOps;
+                scrollToAnchor?.();
+              ">
+              {{
+                hideBannedActive
+                  ? `已藏禁池 -${bannedCount}`
+                  : `排除禁池 ${bannedCount}`
+              }}
+            </button>
+            <button
+              v-if="operatorFiltersActive"
+              type="button"
+              class="filter-clear op-desktop-reset"
+              @click="
+                clearOperatorFilters();
+                scrollToAnchor?.();
+              ">
+              重置
+            </button>
           </div>
-        </section>
-      </div>
-    </section>
-    <template v-for="group in equipmentGroups" :key="group.id">
-      <SectionHeading
-        v-if="group.tier === undefined"
-        class="eq-craft-list-heading"
-        :title="group.title"
-        :level="2"
-        :count="group.items.length"
-        :accent="group.id === 'ready' ? 'var(--teal)' : undefined" />
-      <div
-        v-else
-        class="tierh"
-        role="heading"
-        aria-level="2"
-        :data-key="`heading:${group.tier}`"
-        :data-t="group.tier">
-        <i>{{ group.title }}</i>
-        <span>{{ group.items.length }}</span>
-      </div>
-      <div class="qg" :data-key="group.id">
-        <EquipmentCard
-          v-enter
-          v-for="item in group.items"
-          :key="item.name"
-          :item="item"
-          :craft-status="craftStatuses.get(item.name)" />
+        </div>
       </div>
     </template>
+
+    <div
+      v-if="rosterSource === 'fixed'"
+      v-bind="
+        ADDITIONAL_OPERATORS.length
+          ? subTabPanelAttrs('catalog-roster-panel', rosterSource, false)
+          : undefined
+      "
+      :class="{'subtab-panel': !!rosterDir}"
+      :data-dir="rosterDir || undefined">
+      <div
+        :key="state.opTier"
+        :class="{'subtab-panel': !!opTierDir}"
+        :data-dir="opTierDir || undefined">
+        <template v-for="group in operatorGroups" :key="group.tier">
+          <div
+            class="tierh"
+            role="heading"
+            aria-level="2"
+            :data-key="`heading:${group.tier}`"
+            :data-t="group.tier">
+            <i>{{ TIER_LABELS[group.tier] }}</i>
+            <span>{{ group.items.length }}</span>
+          </div>
+          <div class="qg" :data-key="`tier:${group.tier}`">
+            <OperatorCard
+              v-enter
+              v-for="operator in group.items"
+              :key="operator.name"
+              :operator="operator"
+              :show-elite="state.opElite"
+              show-wiki-link />
+          </div>
+        </template>
+      </div>
+      <EmptyState
+        v-if="!operators.length"
+        message="当前筛选下没有干员"
+        action-label="清空筛选"
+        :show-action="operatorFiltersActive"
+        @action="clearOperatorFilters" />
+    </div>
+  </OperatorRosterSources>
+  <div v-else-if="kind === 'eq'" class="cat-eq-wrap">
+    <StickyToolbar v-slot="{scrollToAnchor}" aria-label="装备筛选与合成反查">
+      <div class="bar eq-filter-bar" data-key="filters">
+        <button
+          v-if="hasRunEquip"
+          type="button"
+          :class="['run-filter-btn', {on: filterToRunEq}]"
+          :aria-pressed="filterToRunEq"
+          @click="
+            onlyRunEq = !onlyRunEq;
+            scrollToAnchor();
+          ">
+          本局配装
+        </button>
+        <SubTabs
+          v-model="state.eqTier"
+          :items="eqTierTabs"
+          :level="2"
+          inline
+          overflow="scroll"
+          aria-label="装备等阶"
+          attr="eqt"
+          @change="
+            (_, dir) => {
+              eqTierDir = dir;
+              scrollToAnchor();
+            }
+          " />
+        <SelectInput
+          v-if="equipCovenants.length"
+          v-model="eqCovenant"
+          :options="equipCovenantOptions"
+          idle-label="盟约"
+          highlight-active
+          aria-label="装备盟约"
+          @change="() => scrollToAnchor()" />
+        <button
+          v-if="SEASON_CRAFT_MATERIALS.length"
+          type="button"
+          :class="['run-filter-btn eq-craft-toggle', {on: craftPickerOpen}]"
+          :aria-expanded="craftPickerOpen"
+          aria-controls="eq-craft-picker"
+          @click="toggleCraftPicker">
+          散件合成
+        </button>
+        <button
+          v-if="equipmentFiltersActive"
+          type="button"
+          class="filter-clear"
+          @click="
+            clearEquipFilters();
+            scrollToAnchor();
+          ">
+          重置
+        </button>
+        <span class="cnt">{{ equipment.length }} 件</span>
+      </div>
+    </StickyToolbar>
+    <Transition name="q-expand">
+      <div v-if="craftPickerOpen" class="q-expand-shell eq-craft-shell">
+        <div class="q-expand-inner">
+          <section
+            id="eq-craft-picker"
+            class="eq-craft-bar"
+            aria-label="散件合成反查">
+            <SectionHeading title="选散件反查" :level="2" variant="plain">
+              <template #extra>
+                <span class="eq-craft-count">
+                  已选 {{ selectedMaterials.length }} 件
+                </span>
+                <button
+                  type="button"
+                  class="eq-craft-clear"
+                  :disabled="!selectedMaterials.length"
+                  @click="selectedMaterials = []">
+                  清空已选
+                </button>
+              </template>
+            </SectionHeading>
+            <div class="eq-craft-pills">
+              <button
+                v-for="mat in SEASON_CRAFT_MATERIALS"
+                :key="mat"
+                type="button"
+                :class="[
+                  'eq-craft-pill',
+                  {on: craft.selectedMaterials.has(mat)},
+                ]"
+                :aria-pressed="craft.selectedMaterials.has(mat)"
+                @click="toggleMaterial(mat)">
+                <img
+                  v-if="equipIconSrc(mat)"
+                  :src="equipIconSrc(mat)"
+                  alt=""
+                  width="18"
+                  height="18" />
+                {{ mat }}
+              </button>
+            </div>
+            <div v-if="selectedMaterials.length" class="eq-craft-results">
+              <section
+                v-for="group in craftGroups"
+                :key="group.kind"
+                :class="['eq-craft-group', {ready: group.kind === 'ready'}]">
+                <SectionHeading
+                  :title="group.title"
+                  :count="group.rows.length"
+                  :accent="group.kind === 'ready' ? 'var(--teal)' : undefined"
+                  variant="dot" />
+                <div
+                  v-for="row in group.rows"
+                  :key="JSON.stringify(row.recipe)"
+                  class="eq-craft-row">
+                  <div class="eq-craft-formula">
+                    <template
+                      v-for="(material, index) in row.recipe.slice(0, 2)"
+                      :key="index">
+                      <span v-if="index" aria-hidden="true">＋</span>
+                      <button
+                        v-if="material === row.missing"
+                        type="button"
+                        class="eq-craft-item missing"
+                        :aria-label="`缺 ${material}，点击加入已选散件`"
+                        @click="toggleMaterial(material)">
+                        缺 {{ material }} · 补选
+                      </button>
+                      <button
+                        v-else
+                        type="button"
+                        class="eq-craft-item self"
+                        @click="actions.openDetail('eq', material)">
+                        {{ material }}
+                      </button>
+                    </template>
+                    <span aria-hidden="true">→</span>
+                    <button
+                      type="button"
+                      class="eq-craft-item result"
+                      @click="actions.openDetail('eq', row.result)">
+                      {{ row.result }}
+                    </button>
+                    <small
+                      v-if="runEquipRecommended.has(row.result)"
+                      class="eq-craft-recommended">
+                      本局推荐
+                    </small>
+                  </div>
+                  <small class="eq-craft-effect">
+                    {{ EQUIP[row.result]?.effect }}
+                  </small>
+                </div>
+              </section>
+            </div>
+          </section>
+        </div>
+      </div>
+    </Transition>
+    <div
+      :key="state.eqTier"
+      :class="{'subtab-panel': !!eqTierDir}"
+      :data-dir="eqTierDir || undefined">
+      <template v-for="group in equipmentGroups" :key="group.id">
+        <SectionHeading
+          v-if="group.tier === undefined"
+          class="eq-craft-list-heading"
+          :title="group.title"
+          :level="2"
+          :count="group.items.length"
+          :accent="group.id === 'ready' ? 'var(--teal)' : undefined" />
+        <div
+          v-else
+          class="tierh"
+          role="heading"
+          aria-level="2"
+          :data-key="`heading:${group.tier}`"
+          :data-t="group.tier">
+          <i>{{ group.title }}</i>
+          <span>{{ group.items.length }}</span>
+        </div>
+        <div class="qg" :data-key="group.id">
+          <EquipmentCard
+            v-enter
+            v-for="item in group.items"
+            :key="item.name"
+            :item="item"
+            :craft-status="craftStatuses.get(item.name)" />
+        </div>
+      </template>
+    </div>
     <EmptyState
       v-if="!equipment.length"
       message="当前筛选下没有装备"
       action-label="清空筛选"
       :show-action="equipmentFiltersActive"
       @action="clearEquipFilters" />
-  </template>
-  <template v-else-if="kind === 'st'">
-    <div class="bar">
-      <button
-        v-if="run && runStrategies.all.size"
-        type="button"
-        :class="['run-filter-btn', {on: filterToRunSt}]"
-        :aria-pressed="filterToRunSt"
-        @click="onlyRunSt = !onlyRunSt">
-        本局策略 {{ runStrategies.all.size }}
-      </button>
-      <SubTabs
-        v-model="state.stCategory"
-        :items="stCategoryTabs"
-        :level="2"
-        inline
-        aria-label="策略分类"
-        attr="stc"
-        @change="(_, dir) => (stDir = dir)" />
-      <span class="cnt">{{ strategies.length }} 名</span>
-    </div>
+  </div>
+  <div v-else-if="kind === 'st'" class="cat-st-wrap">
+    <StickyToolbar v-slot="{scrollToAnchor}" aria-label="策略分类筛选">
+      <div class="bar">
+        <button
+          v-if="run && runStrategies.all.size"
+          type="button"
+          :class="['run-filter-btn', {on: filterToRunSt}]"
+          :aria-pressed="filterToRunSt"
+          @click="
+            onlyRunSt = !onlyRunSt;
+            scrollToAnchor();
+          ">
+          本局策略 {{ runStrategies.all.size }}
+        </button>
+        <SubTabs
+          v-model="state.stCategory"
+          :items="stCategoryTabs"
+          :level="2"
+          inline
+          overflow="scroll"
+          aria-label="策略分类"
+          attr="stc"
+          @change="
+            (_, dir) => {
+              stDir = dir;
+              scrollToAnchor();
+            }
+          " />
+        <span class="cnt">{{ strategies.length }} 名</span>
+      </div>
+    </StickyToolbar>
     <div
       :key="state.stCategory"
       :class="['qg', {'subtab-panel': !!stDir}]"
@@ -591,7 +754,7 @@ const equipmentGroups = computed(() => {
         onlyRunSt = false;
         state.stCategory = 0;
       " />
-  </template>
+  </div>
   <LiveStatus
     v-if="kind !== 'op' || rosterSource === 'fixed'"
     :message="
@@ -602,3 +765,170 @@ const equipmentGroups = computed(() => {
           : `筛选结果：${strategies.length} 个策略`
     " />
 </template>
+
+<style scoped>
+.op-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed color-mix(in srgb, var(--line2) 48%, var(--line));
+}
+.op-tier-row {
+  display: contents;
+}
+.op-more-filters-btn,
+.op-mobile-reset,
+.op-mobile-run-btn {
+  display: none;
+}
+.op-dropdown-drawer {
+  display: contents;
+}
+.op-dropdown-inner {
+  display: contents;
+}
+
+/* 窄屏与半栏分屏（<= 680px）：将维度下拉与本局筛选项收纳进平滑折叠抽屉，保证吸顶条仅占紧凑两行 */
+@container quickref-view (max-width: 680px) {
+  .op-pc-run-btn,
+  .op-fixed-cnt {
+    display: none !important;
+  }
+  .op-mobile-run-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+  }
+  .op-filter-bar {
+    display: grid;
+    gap: 0;
+    padding-top: 3px;
+  }
+  .op-tier-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .op-tier-row :deep(.subtabs) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .op-more-filters-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 34px;
+    padding: 3px 10px;
+    border: 1px solid var(--line2);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--ink2);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease,
+      color 0.15s ease,
+      transform 0.16s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+  }
+  .op-more-filters-btn:active {
+    transform: scale(0.965);
+    transition-duration: 0.06s;
+  }
+  .op-more-filters-btn:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+  .op-more-filters-btn.active {
+    border-color: color-mix(in srgb, var(--accent) 58%, var(--line2));
+    background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+    color: var(--ink);
+  }
+  .op-more-filters-btn.on {
+    border-color: var(--accent);
+  }
+  .op-more-filters-btn b {
+    font-family: var(--fn);
+    font-size: 11.5px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .op-more-filters-btn i {
+    font-style: normal;
+    font-size: 11px;
+    color: var(--ink3);
+  }
+  .op-mobile-reset {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+  }
+  .op-desktop-reset {
+    display: none;
+  }
+  .op-dropdown-drawer {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      grid-template-rows 0.22s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
+      opacity 0.15s ease;
+  }
+  .op-dropdown-drawer.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .op-dropdown-inner {
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding-top: 0;
+    transform: translateY(-5px);
+    transition:
+      padding-top 0.22s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
+      transform 0.22s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+  }
+  .op-dropdown-drawer.open .op-dropdown-inner {
+    padding-top: 6px;
+    transform: translateY(0);
+  }
+}
+
+@media (max-height: 600px) {
+  .op-filter-bar {
+    padding-top: 3px;
+  }
+  @container quickref-view (max-width: 680px) {
+    .op-dropdown-inner {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .op-more-filters-btn,
+  .op-dropdown-drawer,
+  .op-dropdown-inner {
+    transition: none !important;
+  }
+}
+:global(:root[data-motion='reduce'] .op-more-filters-btn),
+:global(:root[data-motion='reduce'] .op-dropdown-drawer),
+:global(:root[data-motion='reduce'] .op-dropdown-inner) {
+  transition: none !important;
+}
+</style>

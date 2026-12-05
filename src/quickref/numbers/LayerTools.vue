@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import {computed, nextTick, ref, toRefs, watch} from 'vue';
+import {
+  computed,
+  nextTick,
+  onActivated,
+  onDeactivated,
+  onMounted,
+  ref,
+  toRefs,
+  watch,
+} from 'vue';
 import {
   ADDON_COVENANTS,
   ALL_COVENANTS,
@@ -21,6 +30,7 @@ import {
 } from '../../../data/index.ts';
 import {refreshBudget, synthesisTier} from '../../lib/numbers/numberTools.ts';
 import {prefersReducedMotion} from '../../lib/ui/dom.ts';
+import {visibleChromeHeight} from '../components/useScrollDock.ts';
 import {color} from '../format.ts';
 import {run, runStageKey, runFormation, runStats} from '../planStore.ts';
 import CovenantIcon from '../components/CovenantIcon.vue';
@@ -61,6 +71,17 @@ const layerCount = computed({
 const {level, shopMode} = toRefs(numberState.economy);
 const {funds, reserve, upgradeCost} = toRefs(numberState.refreshBudget);
 const sectionDir = ref<SubTabDirection>('');
+const canTeleportBar = ref(false);
+function syncTeleportTarget(): void {
+  canTeleportBar.value =
+    typeof document !== 'undefined' &&
+    !!document.getElementById('tool-inline-bar-slot');
+}
+onMounted(syncTeleportTarget);
+onActivated(syncTeleportTarget);
+onDeactivated(() => {
+  canTeleportBar.value = false;
+});
 
 const sectionTabs: readonly SubTabItem<MatchOverviewSection>[] = [
   {id: 'all', label: '全部'},
@@ -147,8 +168,7 @@ async function select(
   if (!result) return;
   if (getComputedStyle(result).position === 'sticky') return;
   const top = result.getBoundingClientRect().top;
-  const visibleTop =
-    (document.getElementById('qbar')?.getBoundingClientRect().height ?? 0) + 12;
+  const visibleTop = visibleChromeHeight.value + 12;
   if (top < visibleTop || top + 120 > window.innerHeight) {
     window.scrollBy({
       top: top - visibleTop,
@@ -210,23 +230,28 @@ const decisions = computed(
 
 <template>
   <div ref="root" class="nt-layers">
-    <div class="bar nt-toolbar">
-      <SubTabs
-        v-model="viewSection"
-        :items="sectionTabs"
-        :level="3"
-        inline
-        aria-label="对局速查分区"
-        panel-id="match-section-panel"
-        attr="match-section"
-        @change="(_, dir) => (sectionDir = dir)" />
-      <SelectInput
-        v-if="viewSection !== 'dispatch'"
-        :model-value="selected"
-        :options="groups"
-        aria-label="选择盟约计算"
-        @update:model-value="select" />
-    </div>
+    <Teleport to="#tool-inline-bar-slot" :disabled="!canTeleportBar" defer>
+      <div :class="['nt-inline-controls', {'bar nt-toolbar': !canTeleportBar}]">
+        <span v-if="canTeleportBar" class="nt-bar-sep" aria-hidden="true" />
+        <SubTabs
+          v-model="viewSection"
+          :items="sectionTabs"
+          :level="3"
+          inline
+          overflow="scroll"
+          aria-label="对局速查分区"
+          panel-id="match-section-panel"
+          attr="match-section"
+          @change="(_, dir) => (sectionDir = dir)" />
+        <SelectInput
+          v-if="viewSection !== 'dispatch'"
+          :model-value="selected"
+          :options="groups"
+          compact
+          aria-label="选择盟约计算"
+          @update:model-value="select" />
+      </div>
+    </Teleport>
 
     <div
       :key="viewSection"

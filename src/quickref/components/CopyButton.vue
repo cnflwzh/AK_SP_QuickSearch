@@ -81,7 +81,7 @@ defineExpose({reset});
   min-height: 36px;
   padding: 5px 12px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--surface2);
   color: var(--ink);
   font: inherit;
@@ -93,7 +93,12 @@ defineExpose({reset});
   transition:
     border-color 0.16s ease,
     background-color 0.16s ease,
-    color 0.16s ease;
+    color 0.16s ease,
+    transform 0.16s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.copy-btn:active:not(:disabled) {
+  transform: scale(0.965);
+  transition-duration: 0.06s;
 }
 .copy-btn:not(:disabled):hover {
   border-color: var(--accent);

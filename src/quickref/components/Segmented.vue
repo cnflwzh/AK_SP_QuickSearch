@@ -31,7 +31,10 @@ const {pill, animated, pillStyle} = useSlidingPill({
       v-for="(label, index) in labels"
       :key="label"
       type="button"
-      :class="{on: index === active, 'is-fallback': index === active && !pill.visible}"
+      :class="{
+        on: index === active,
+        'is-fallback': index === active && !pill.visible,
+      }"
       :aria-pressed="index === active"
       v-bind="{['data-' + attr]: index}"
       @click="$emit('change', index)">
@@ -44,7 +47,7 @@ const {pill, animated, pillStyle} = useSlidingPill({
 .seg {
   position: relative;
   border-color: color-mix(in srgb, var(--line2) 65%, var(--line));
-  border-radius: 7px;
+  border-radius: var(--r-sm);
 }
 .seg-pill {
   position: absolute;
@@ -52,7 +55,7 @@ const {pill, animated, pillStyle} = useSlidingPill({
   left: 0;
   z-index: 0;
   pointer-events: none;
-  border-radius: 5px;
+  border-radius: var(--r-inner);
 }
 .seg-pill,
 .seg button.on.is-fallback {
@@ -63,17 +66,22 @@ const {pill, animated, pillStyle} = useSlidingPill({
 }
 .seg-pill.animated {
   transition:
-    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    transform 0.24s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
+    width 0.18s var(--ease-snappy, cubic-bezier(0.25, 1, 0.5, 1)),
+    height 0.18s var(--ease-snappy, cubic-bezier(0.25, 1, 0.5, 1));
 }
 .seg button {
   position: relative;
   z-index: 1;
-  border-radius: 5px;
+  border-radius: var(--r-inner);
   transition:
     color 0.16s ease,
-    background-color 0.14s ease;
+    background-color 0.14s ease,
+    transform 0.18s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.seg button:active:not(:disabled) {
+  transform: scale(0.955);
+  transition-duration: 0.06s;
 }
 .seg button:not(.on):hover {
   color: var(--ink);

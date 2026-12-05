@@ -28,6 +28,7 @@
 
 | 场景 | 公用组件 / Composable | 说明 |
 |---|---|---|
+| 页内吸顶子导航与筛选工具栏 | `StickyToolbar.vue`、`useScrollDock.ts` | 统一哨兵感知吸顶态、无断层顶栏色衔接、与一级顶栏同步的 GPU `transform` 让位位移及小屏高密度排布 |
 | 二级 / 三级视图或分类 Tab 栏 | `SubTabs.vue` | 带平滑滑动高亮块、数量角标、防孤项换行、矮窗单行横滚与方向键无障碍导航 |
 | 行内轻量选项 / 状态切换 | `Segmented.vue` | 用于表单/设置/工具栏内的二三选一（如「初始 / 精锐」、主题模式、标注画笔），自带滑动滑块 |
 | 页内可清空搜索框 | `SearchInput.vue` | 统一搜索图标、渐显 `✕` 清空按钮、iOS 防放大字号与矮窗高度 |
@@ -48,9 +49,13 @@
 3. **三级切换栏**（`<SubTabs :level="3" />`）：嵌套在二级页面或卡片内的子视图切换（如 `干员 → 固定干员` 下的等阶栏、`敌人 → Boss` 的难度与特性筛选、`敌人 → 悬赏敌人` 的发放时机、`Boss 详情` 站位图视图、`流派` 终盘阵容/按等阶抓牌、`对局速查` 分区、`局内抓取` 整备区/装备、`痛扁发牌` 模式等）。采用更紧凑尺寸与**浅底描边浮卡滑块**，视觉重量明确弱于二级，避免与上方二级栏抢焦点。
 4. **行内表单切换**（`<Segmented />`）：卡片或设置行内的参数开关（如「初始 / 精锐」、设置项、画笔选择），保持最小视觉占比。
 
+**顶栏常驻与滚动吸顶协同：**
+- **「本局」状态条常驻最顶**（`RunBanner.vue` `#run-dock`，`position: sticky; top: 0; z-index: 40`）：一旦触发显示，始终锁定在视口最顶端，不随页面向下滚动隐藏。
+- **一级主导航与 `StickyToolbar` 同步位移**：下滑浏览时一级 `#qbar` 向上收起让出视野，页内 `StickyToolbar.vue` 同步上移贴合 `#run-dock` 底边；两者必须统一通过 GPU 合成层 `transform: translate3d(0, var(--dock-shift, 0px), 0)` 与共享时长曲线（`--dock-dur` / `--dock-ease`）联动，严禁给吸顶栏手写 `transition: top` 导致主线程与合成线程速率不一致而漏白。
+
 **换行与溢出原则：**
 - 多项 Tab 在正常高度窄屏下按均衡列数拆行（如 7–8 项拆成 `4+3` / `4+4`），避免 `N-1 + 1` 的孤立尾项；少项独立栏（2–4 项）在竖屏手机单行铺满。
-- 矮窗口（`max-height: 600px`）下**禁止折成多行**，保持紧凑单行并在溢出时横向滚动 + 左右渐变箭头提示。
+- 矮窗口（`max-height: 600px`）与小屏吸顶筛选栏（`max-width: 680px`）下压缩顶栏行数（控制在 `1–2` 行紧凑排布），溢出时横向滚动 + 左右渐变提示。
 
 ## 4. 动效克制与减弱动画规范
 
@@ -63,6 +68,7 @@
 
 ## 5. Vue / CSS / TypeScript 易踩坑点
 
+- **同心圆角语义变量复用：** 全站卡片、弹层、按钮、底槽与小徽章必须复用 `public/assets/css/base.css` 中的 `--r-2xl` / `--r-xl` / `--r-lg` / `--r-md` / `--r-sm` / `--r-inner` / `--r-xs` / `--r-2xs` / `--r-pill` 令牌，以响应设置页 `cornerRadius`（圆润 / 适中 / 利落）切换，避免硬编码零散圆角像素值。
 - **Scoped CSS 严禁写 `:global(:root[...]) .cls`！** Vue 的 scoped CSS 编译器会把 `:global(...)` 之后的选择器截断，导致规则错误作用到 `:root` 本身（例如误涂整页背景或深色变量不生效）。正确写法是把**整条选择器**包进 `:global(...)`：
   ```css
   :global(:root[data-theme='dark'] .my-block) { ... }
@@ -81,5 +87,5 @@
   ```bash
   npm run check
   ```
-  等同于依次运行 `npm run lint`（ESLint `--max-warnings 0`）→ `npm test`（`tests/*.test.mjs` 全量单测）→ `npm run build`（`vue-tsc --noEmit` + `vite build` + `sw.js` 生成）。
+  等同于依次运行 `npm run lint`（ESLint `--max-warnings 0`）→ `npm run check:data`（更新清单、拼音与图片完整性核对）→ `npm test`（`tests/*.test.mjs` 全量单测）→ `npm run build`（`vue-tsc` + `vite build` + `sw.js` 生成）。
 - 涉及核心逻辑或数据结构改动时，需在 `tests/` 补充或更新对应 `.test.mjs` 单元测试。提交前可安装本地钩子（`npm run hooks:install`），`scripts/check-staged.mjs` 会自动校验暂存区的 Prettier 格式与 ESLint。

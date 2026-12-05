@@ -66,7 +66,8 @@ export function exportMirrorBackup(migrating = false): string {
     settingsStorageWriteFailed ? settings : state.settings,
     plans,
     boxStorageWriteFailed.value ? exportOperatorBox() : state.box,
-    migrating ? readMigrationSnapshot().tools : undefined,
+    // 用原始历史打包，交给接收站按它的版本判断可恢复的实体。
+    migrating ? readMigrationSnapshot().source : undefined,
     migrating && isLegacyOrigin(origin) ? origin : undefined,
   );
 }
@@ -79,7 +80,7 @@ export function previewMirrorBackup(backup: SettingsBackup) {
     backup.tools && !backup.archive ? readMigrationSnapshot() : undefined;
   const tools =
     backup.tools && toolSnapshot
-      ? compareMigrationTools(backup.tools, toolSnapshot.tools)
+      ? compareMigrationTools(backup.tools, toolSnapshot)
       : [];
   if (tools.some((group) => group.existing)) changes.empty = false;
   if (boxStorageWriteFailed.value || settingsStorageWriteFailed)

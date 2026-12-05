@@ -26,6 +26,7 @@ import {
 } from '../../lib/box/store.ts';
 import {isFloatingWindow} from '../../lib/ui/windowMode.ts';
 import {prefersReducedMotion} from '../../lib/ui/dom.ts';
+import {visibleChromeHeight} from '../components/useScrollDock.ts';
 import {avatarSrc, leaderSrc} from '../../lib/ui/assets.ts';
 import {
   covenantStats,
@@ -93,6 +94,7 @@ import SubTabs, {
   type SubTabDirection,
   type SubTabItem,
 } from '../components/SubTabs.vue';
+import {useToolbarRegistration} from '../components/useScrollDock.ts';
 import ConfirmButton from '../components/ConfirmButton.vue';
 import EmptyState from '../components/EmptyState.vue';
 import SectionHeading from '../components/SectionHeading.vue';
@@ -100,6 +102,7 @@ import StatusNotice from '../components/StatusNotice.vue';
 import RosterChangeNotice from '../components/RosterChangeNotice.vue';
 import {activePlanOps} from '../../lib/plans/activeRoster.ts';
 
+useToolbarRegistration();
 const lineupDir = ref<SubTabDirection>('');
 /**
  * 流派：内置流派和我的流派都是预设。默认只读查看，局内扫一眼；点「编辑」进入规划器。
@@ -190,8 +193,7 @@ const actions = useQuickrefActions();
 function revealDestination(target: HTMLElement | null): void {
   if (!target) return;
   target.focus({preventScroll: true});
-  const stickyBottom =
-    document.getElementById('qbar')?.getBoundingClientRect().bottom ?? 0;
+  const stickyBottom = visibleChromeHeight.value;
   const top = target.getBoundingClientRect().top;
   if (top >= stickyBottom && top < window.innerHeight - 40) return;
   target.scrollIntoView({
@@ -355,8 +357,8 @@ watch(
       closeBuildMenu();
       pickerOpen.value = false;
     }
-    // 直接打开分享地址或浏览器前进时，也让「收起分享」留在可见的操作区。
-    if (panel === 'share') actionsOpen.value = true;
+    // 小窗紧凑模式下「分享」收进更多抽屉；桌面端顶栏已外置分享按钮，无需展开更多。
+    if (panel === 'share' && compact.value) actionsOpen.value = true;
   },
   {immediate: true},
 );
@@ -434,6 +436,14 @@ const base = computed(() =>
 const coreBase = computed(() =>
   p.value.plan.base ? CORE_BUILDS[p.value.plan.base] : undefined,
 );
+const mineCount = computed(
+  () => presets.value.filter((item) => !item.builtin).length,
+);
+const buildOriginLabel = computed(() => {
+  if (p.value.plan.skland) return '森空岛导入';
+  if (!p.value.builtin) return '我的流派';
+  return coreBase.value ? '核心预设' : '补充预设';
+});
 const accent = computed(() => presetColor(p.value));
 const slotEntries = computed(() =>
   formation.value.ops
@@ -507,18 +517,16 @@ const bannable = computed(() =>
 );
 /** 这套要用的盟约：终盘阵容里激活的 */
 const needs = computed(() => stats.value.filter((s) => s.active));
-const headerSummary = computed(
+const heroTagline = computed(
   () =>
     base.value?.tagline ||
-    needs.value
-      .slice(0, 3)
-      .map((s) => `${s.count} ${s.name}`)
-      .join(' · ') ||
-    (retiredCount.value
-      ? `${activeSlots.value.length} 人可用 · ${retiredCount.value} 人已离池`
-      : formation.value.ops.length
-        ? `${formation.value.ops.length} 名干员`
-        : ''),
+    (!needs.value.length
+      ? retiredCount.value
+        ? `${activeSlots.value.length} 人可用 · ${retiredCount.value} 人已离池`
+        : formation.value.ops.length
+          ? `${formation.value.ops.length} 名干员`
+          : ''
+      : ''),
 );
 /** 已成型盟约的效果；方案里填过层数的按层数代入 */
 const effects = computed(() =>
@@ -558,6 +566,9 @@ const strategies = computed(() =>
   ].filter((s) => Object.hasOwn(STRATEGY, s)),
 );
 const primaryStrategy = computed(() => STRATEGY[p.value.plan.strategy]);
+const alternateStrategies = computed(() =>
+  strategies.value.filter((name) => name !== p.value.plan.strategy),
+);
 const planEquipNotes = computed(() => equipNotes(formation.value.ops));
 const cost = computed(() => planCost(formation.value.ops));
 const coreNames = computed(() =>
@@ -575,6 +586,11 @@ const equipment = computed(() => {
       guide?.equipment,
     ),
   ];
+});
+const extraEquipment = computed(() => {
+  if (!assignedEquips.value.length) return equipment.value;
+  const assigned = new Set(assignedEquips.value.flatMap(({slot}) => slot.eq));
+  return equipment.value.filter((name) => !assigned.has(name));
 });
 function remove(): void {
   removePreset(p.value.key);
@@ -633,9 +649,9 @@ const hasBoxDetails = computed(() => {
       boxActionError.value),
   );
 });
-const hasBuildNotes = computed(
+const hasReadinessStrip = computed(
   () =>
-    (!compact.value && tips.value.length > 0) ||
+    Boolean(runLeader.value && bossCheck.value) ||
     Boolean(currentBoxAssessment.value && slotEntries.value.length),
 );
 const hasEquipment = computed(
@@ -647,6 +663,7 @@ const hasEquipment = computed(
 const hasLoadout = computed(
   () => strategies.value.length > 0 || hasEquipment.value,
 );
+const hasPlaybook = computed(() => tips.value.length > 0 || hasLoadout.value);
 const boxActionNotice = ref('');
 const boxActionError = ref('');
 watch(
@@ -701,6 +718,10 @@ async function closeLibraryPanel(): Promise<void> {
   document
     .querySelector<HTMLButtonElement>('[aria-controls="build-picker"]')
     ?.focus({preventScroll: true});
+}
+async function toggleImportPanel(): Promise<void> {
+  if (importOpen.value) await closeLibraryPanel();
+  else await openLibraryPanel('import');
 }
 function toggleShare(): void {
   pickerOpen.value = false;
@@ -768,7 +789,7 @@ watch(
 );
 </script>
 <template>
-  <div ref="buildWidth">
+  <div ref="buildWidth" class="builds-shell">
     <BuildPicker
       :collapse-presets="settings.collapsePresetBuilds"
       :open="pickerOpen"
@@ -785,6 +806,61 @@ watch(
       @toggle-presets="togglePresetFold"
       @sort="sortByBox = !sortByBox" />
 
+    <!-- 一级流派库工作台栏：外置「切换流派 / 导入攻略或分享码 / 新建流派」，与下方单套流派详情解耦 -->
+    <div v-if="!editing" class="build-hub-bar">
+      <div class="build-hub-left">
+        <BuildSwitchButton
+          :open="pickerOpen"
+          :name="p.plan.name"
+          :count="presets.length"
+          @click="pickerOpen = true" />
+        <span
+          v-if="!compact"
+          :class="['build-origin-badge', {mine: !p.builtin}]">
+          {{ buildOriginLabel }}
+        </span>
+        <span v-if="!compact && mineCount" class="build-mine-stat">
+          自建 {{ mineCount }} 套
+        </span>
+      </div>
+
+      <div class="build-hub-right">
+        <button
+          type="button"
+          :class="['build-hub-btn', {on: importOpen}]"
+          :aria-expanded="importOpen"
+          aria-controls="build-library-panel"
+          @click="toggleImportPanel">
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true">
+            <path d="M10 3.5v8.5m-3-3 3 3 3-3M4 12.5v3.5h12v-3.5" />
+          </svg>
+          <span>{{ compact ? '导入' : '导入攻略 / 分享码' }}</span>
+        </button>
+        <button
+          type="button"
+          class="build-hub-btn build-hub-create"
+          @click="createFromPicker">
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            aria-hidden="true">
+            <path d="M10 4.2v11.6M4.2 10h11.6" />
+          </svg>
+          <span>{{ compact ? '新建' : '新建流派' }}</span>
+        </button>
+      </div>
+    </div>
+
     <StatusNotice
       v-if="saveErrorMessage"
       tone="warning"
@@ -793,14 +869,20 @@ watch(
     <Transition name="build-tool">
       <section
         v-if="libraryPanel"
+        id="build-library-panel"
         class="build-tool"
         aria-labelledby="build-library-heading">
         <div class="build-tool-clip">
-          <div :key="activePanel" class="build-tool-content">
+          <div :key="activePanel" class="build-tool-content build-library-card">
             <div class="build-panel-heading">
-              <h2 id="build-library-heading" tabindex="-1">
-                {{ importOpen ? '导入流派' : '备份与恢复' }}
-              </h2>
+              <div class="build-panel-title-wrap">
+                <h2 id="build-library-heading" tabindex="-1">
+                  {{ importOpen ? '导入流派与森空岛攻略' : '流派备份与恢复' }}
+                </h2>
+                <small v-if="importOpen && !compact">
+                  粘贴森空岛链接、分享短链 / 口令或选择单套流派 JSON 文件
+                </small>
+              </div>
               <button
                 type="button"
                 class="build-control"
@@ -818,6 +900,7 @@ watch(
       </section>
     </Transition>
   </div>
+
   <PlannerView
     v-if="editing"
     :key="p.key"
@@ -839,6 +922,7 @@ watch(
     :key="p.key"
     :class="['build-frame', 'build-page-in', {'build-compact': compact}]"
     :style="{'--c': accent}">
+    <!-- 第一视觉焦点：流派身份、核心成型盟约、招募造价与本套主操作 -->
     <header class="build-toolbar" @keydown.esc="closeBuildMenu">
       <div class="build-masthead">
         <div class="build-identity">
@@ -847,17 +931,15 @@ watch(
             <h2 id="build-heading" class="build-name" tabindex="-1">
               {{ p.plan.name }}
             </h2>
+            <span v-if="isRun" class="build-badge run">本局使用中</span>
+            <span v-if="p.modified" class="build-badge mod">已修改</span>
           </div>
-          <div v-if="headerSummary || p.modified" class="build-caption">
-            <span v-if="headerSummary">{{ headerSummary }}</span>
-            <span v-if="p.modified" class="build-status">已修改</span>
-          </div>
+          <p v-if="heroTagline" class="build-caption">
+            {{ heroTagline }}
+          </p>
         </div>
+
         <div class="build-primary-actions">
-          <BuildSwitchButton
-            :open="pickerOpen"
-            :name="p.plan.name"
-            @click="pickerOpen = true" />
           <button
             v-if="isRun && needs.length"
             type="button"
@@ -884,14 +966,15 @@ watch(
           </button>
           <button
             v-if="
-              !p.builtin &&
-              !isRun &&
-              (!compact || !hasPlanOperators(p.plan) || retiredCount > 0)
+              !compact ||
+              (!p.builtin &&
+                !isRun &&
+                (!hasPlanOperators(p.plan) || retiredCount > 0))
             "
             type="button"
             :class="[
               'build-control build-icon-label',
-              {'build-run': !hasPlanOperators(p.plan)},
+              {'build-run': !isRun && !hasPlanOperators(p.plan)},
             ]"
             @click="editBuild(p.key)">
             <svg
@@ -907,6 +990,30 @@ watch(
                 d="m4 13.4 8.9-8.9a1.5 1.5 0 0 1 2.1 0l.5.5a1.5 1.5 0 0 1 0 2.1l-8.9 8.9L4 16zM11.9 5.5l2.6 2.6" />
             </svg>
             编辑
+          </button>
+          <button
+            v-if="!compact"
+            type="button"
+            class="build-control build-icon-label"
+            :class="{on: activePanel === 'share'}"
+            :aria-expanded="activePanel === 'share'"
+            :aria-controls="activePanel === 'share' ? 'build-share' : undefined"
+            @click="toggleShare">
+            <svg
+              class="build-action-icon"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.65"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true">
+              <circle cx="5" cy="10" r="1.7" />
+              <circle cx="14.5" cy="5" r="1.7" />
+              <circle cx="14.5" cy="15" r="1.7" />
+              <path d="m6.6 9.2 6.3-3.4m-6.3 5 6.3 3.4" />
+            </svg>
+            {{ activePanel === 'share' ? '收起分享' : '分享' }}
           </button>
           <button
             id="build-actions-toggle"
@@ -943,152 +1050,203 @@ watch(
           </button>
         </div>
       </div>
-    </header>
 
-    <div
-      id="build-actions"
-      :class="['build-drawer', 'build-actions-drawer', {open: actionsOpen}]"
-      :inert="!actionsOpen"
-      :aria-hidden="!actionsOpen ? 'true' : undefined"
-      @keydown.esc="closeBuildMenu">
-      <div class="build-drawer-inner">
-        <div class="build-fold build-actions build-actions-fold">
+      <!-- 成型盟约目标与阵容造价直接前置到主卡头部，一眼看懂核心羁绊与费用 -->
+      <div v-if="activeSlots.length" class="build-hero-meta">
+        <div class="bneed">
+          <span v-if="needs.length" class="k">成型盟约</span>
           <button
-            v-if="isRun && compact"
+            v-for="s in needs"
+            :key="s.name"
             type="button"
-            class="build-control"
-            @click="toggleCurrentRun">
-            结束本局
+            :class="[
+              'c',
+              {on: s.active, max: s.bonusActive, ban: runBans.includes(s.name)},
+            ]"
+            :style="{'--c': color(s.name)}"
+            :data-cv="s.name"
+            data-peek="off"
+            @click="actions.openCovenant(s.name)">
+            <CovenantIcon :name="s.name" />
+            {{ s.name }}
+            <small>{{ s.count }}/{{ s.need }}</small>
           </button>
           <button
-            v-if="p.plan.skland"
+            v-if="hasRelevantBan || banOpen"
             type="button"
-            class="build-control"
-            :disabled="pulling"
-            @click="pullGuide">
-            {{ pulling ? '正在拉取…' : '拉取更新' }}
-          </button>
-          <button
-            type="button"
-            class="build-control build-icon-label"
-            :class="{on: activePanel === 'share'}"
-            :aria-expanded="activePanel === 'share'"
-            :aria-controls="activePanel === 'share' ? 'build-share' : undefined"
-            @click="toggleShare">
-            <svg
-              class="build-action-icon"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.65"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true">
-              <circle cx="5" cy="10" r="1.7" />
-              <circle cx="14.5" cy="5" r="1.7" />
-              <circle cx="14.5" cy="15" r="1.7" />
-              <path d="m6.6 9.2 6.3-3.4m-6.3 5 6.3 3.4" />
-            </svg>
-            {{ activePanel === 'share' ? '收起分享' : '分享' }}
-          </button>
-          <button
-            v-if="
-              p.builtin ||
-              isRun ||
-              (compact && hasPlanOperators(p.plan) && !retiredCount)
-            "
-            type="button"
-            class="build-control build-icon-label"
-            @click="editBuild(p.key)">
-            <svg
-              class="build-action-icon"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.65"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true">
-              <path
-                d="m4 13.4 8.9-8.9a1.5 1.5 0 0 1 2.1 0l.5.5a1.5 1.5 0 0 1 0 2.1l-8.9 8.9L4 16zM11.9 5.5l2.6 2.6" />
-            </svg>
-            编辑
-          </button>
-          <button
-            type="button"
-            class="build-control build-icon-label"
-            @click="duplicateBuild(p.key)">
-            <svg
-              class="build-action-icon"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.65"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true">
-              <rect x="7" y="7" width="9" height="9" rx="1.5" />
-              <path
-                d="M12.5 7V5A1.5 1.5 0 0 0 11 3.5H5A1.5 1.5 0 0 0 3.5 5v6A1.5 1.5 0 0 0 5 12.5h2" />
-            </svg>
-            复制
-          </button>
-          <button
-            v-if="activeSlots.length"
-            type="button"
-            class="build-control build-icon-label"
-            :class="{on: banOpen}"
+            :class="['bbtn', {on: banOpen}]"
             :aria-expanded="banOpen"
             :aria-controls="banOpen ? 'build-bans' : undefined"
-            @click="
-              manualBanOpen = !banOpen;
-              closeBuildMenu();
-            ">
-            <svg
-              class="build-action-icon"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.65"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true">
-              <circle cx="10" cy="10" r="6.2" />
-              <path d="m5.6 14.4 8.8-8.8" />
-            </svg>
-            盟约禁选
+            @click="manualBanOpen = !banOpen">
+            禁池替补
           </button>
-          <template
-            v-if="coreNames.length && coreNames.length < activeSlots.length">
-            <OperatorRequestButton
-              :names="coreNames"
-              :build-name="p.plan.name"
-              label="求核心" />
-            <OperatorRequestButton
-              :names="activeSlots.map((slot) => slot.name)"
-              :build-name="p.plan.name"
-              label="求整队" />
-          </template>
-          <OperatorRequestButton
-            v-else-if="activeSlots.length"
-            :names="activeSlots.map((slot) => slot.name)"
-            :build-name="p.plan.name" />
-          <ConfirmButton
-            v-if="p.modified"
-            label="恢复默认"
-            confirm-label="确认恢复"
-            tone="neutral"
-            :reset-key="`${p.key}:${actionsOpen}`"
-            @confirm="restore" />
-          <ConfirmButton
-            v-if="!p.builtin"
-            label="删除"
-            confirm-label="确认删除"
-            :reset-key="`${p.key}:${actionsOpen}`"
-            @confirm="remove" />
+        </div>
+
+        <div class="build-cost-pills">
+          <span class="build-stat-pill">
+            <b>{{ activeSlots.length }}</b>
+            {{ retiredCount ? '人可用' : '人' }}
+            <template v-if="retiredCount">· {{ retiredCount }} 离池</template>
+          </span>
+          <span class="build-stat-pill">
+            招募
+            <b>{{ cost.recruit }}</b>
+          </span>
+          <span v-if="cost.elites" class="build-stat-pill elite">
+            精锐
+            <b>{{ cost.elites }}</b>
+          </span>
         </div>
       </div>
-    </div>
+
+      <div
+        id="build-actions"
+        :class="['build-drawer', 'build-actions-drawer', {open: actionsOpen}]"
+        :inert="!actionsOpen"
+        :aria-hidden="!actionsOpen ? 'true' : undefined">
+        <div class="build-drawer-inner">
+          <div class="build-fold build-actions build-actions-fold">
+            <button
+              v-if="isRun && compact"
+              type="button"
+              class="build-control"
+              @click="toggleCurrentRun">
+              结束本局
+            </button>
+            <button
+              v-if="p.plan.skland"
+              type="button"
+              class="build-control"
+              :disabled="pulling"
+              @click="pullGuide">
+              {{ pulling ? '正在拉取…' : '拉取更新' }}
+            </button>
+            <button
+              v-if="compact"
+              type="button"
+              class="build-control build-icon-label"
+              :class="{on: activePanel === 'share'}"
+              :aria-expanded="activePanel === 'share'"
+              :aria-controls="
+                activePanel === 'share' ? 'build-share' : undefined
+              "
+              @click="toggleShare">
+              <svg
+                class="build-action-icon"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.65"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <circle cx="5" cy="10" r="1.7" />
+                <circle cx="14.5" cy="5" r="1.7" />
+                <circle cx="14.5" cy="15" r="1.7" />
+                <path d="m6.6 9.2 6.3-3.4m-6.3 5 6.3 3.4" />
+              </svg>
+              {{ activePanel === 'share' ? '收起分享' : '分享' }}
+            </button>
+            <button
+              v-if="
+                compact &&
+                (p.builtin ||
+                  isRun ||
+                  (hasPlanOperators(p.plan) && !retiredCount))
+              "
+              type="button"
+              class="build-control build-icon-label"
+              @click="editBuild(p.key)">
+              <svg
+                class="build-action-icon"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.65"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <path
+                  d="m4 13.4 8.9-8.9a1.5 1.5 0 0 1 2.1 0l.5.5a1.5 1.5 0 0 1 0 2.1l-8.9 8.9L4 16zM11.9 5.5l2.6 2.6" />
+              </svg>
+              编辑
+            </button>
+            <button
+              type="button"
+              class="build-control build-icon-label"
+              @click="duplicateBuild(p.key)">
+              <svg
+                class="build-action-icon"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.65"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <rect x="7" y="7" width="9" height="9" rx="1.5" />
+                <path
+                  d="M12.5 7V5A1.5 1.5 0 0 0 11 3.5H5A1.5 1.5 0 0 0 3.5 5v6A1.5 1.5 0 0 0 5 12.5h2" />
+              </svg>
+              复制副本
+            </button>
+            <button
+              v-if="activeSlots.length"
+              type="button"
+              class="build-control build-icon-label"
+              :class="{on: banOpen}"
+              :aria-expanded="banOpen"
+              :aria-controls="banOpen ? 'build-bans' : undefined"
+              @click="
+                manualBanOpen = !banOpen;
+                closeBuildMenu();
+              ">
+              <svg
+                class="build-action-icon"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.65"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true">
+                <circle cx="10" cy="10" r="6.2" />
+                <path d="m5.6 14.4 8.8-8.8" />
+              </svg>
+              盟约禁选
+            </button>
+            <template
+              v-if="coreNames.length && coreNames.length < activeSlots.length">
+              <OperatorRequestButton
+                :names="coreNames"
+                :build-name="p.plan.name"
+                label="求核心" />
+              <OperatorRequestButton
+                :names="activeSlots.map((slot) => slot.name)"
+                :build-name="p.plan.name"
+                label="求整队" />
+            </template>
+            <OperatorRequestButton
+              v-else-if="activeSlots.length"
+              :names="activeSlots.map((slot) => slot.name)"
+              :build-name="p.plan.name" />
+            <ConfirmButton
+              v-if="p.modified"
+              label="恢复默认"
+              confirm-label="确认恢复"
+              tone="neutral"
+              :reset-key="`${p.key}:${actionsOpen}`"
+              @confirm="restore" />
+            <ConfirmButton
+              v-if="!p.builtin"
+              label="删除"
+              confirm-label="确认删除"
+              :reset-key="`${p.key}:${actionsOpen}`"
+              @confirm="remove" />
+          </div>
+        </div>
+      </div>
+    </header>
 
     <div class="build-detail" @keydown.esc="closeBuildMenu">
       <StatusNotice
@@ -1101,12 +1259,224 @@ watch(
         class="b-panel-in"
         :plan="p.plan" />
 
-      <section class="build-roster" aria-label="当前阵容">
-        <StatusNotice
-          v-if="presetUnderReview(p)"
-          tone="warning"
-          message="上一版攻略 · 待校订。当前推荐已暂停，可复制后调整阵容。" />
-        <RosterChangeNotice :ops="p.plan.ops" :stages="p.plan.stages" />
+      <StatusNotice
+        v-if="presetUnderReview(p)"
+        tone="warning"
+        message="上一版攻略 · 待校订。当前推荐已暂停，可复制后调整阵容。" />
+      <RosterChangeNotice :ops="p.plan.ops" :stages="p.plan.stages" />
+
+      <BuildBanPanel
+        v-if="activeSlots.length && banOpen"
+        v-model:show-all="showAllBans"
+        v-model:forced="forced"
+        :plan="p.plan"
+        :formation="formation"
+        :bannable="bannable"
+        :has-relevant-ban="hasRelevantBan"
+        @saved="selectBuild" />
+
+      <!-- 战前准备核对带：集中展示账号 Box 缺口助战与本局 Boss 对策覆盖 -->
+      <div
+        v-if="hasReadinessStrip"
+        :class="[
+          'build-readiness-row',
+          {'is-expanded': boxCheckOpen && hasBoxDetails},
+        ]">
+        <div
+          v-if="currentBoxAssessment && slotEntries.length"
+          :class="[
+            'b-box-strip',
+            {
+              warn: currentBoxAssessment.substitutes.length > 0,
+              open: boxCheckOpen && hasBoxDetails,
+            },
+          ]"
+          role="group"
+          aria-label="当前流派账号 Box 体检">
+          <button
+            v-if="hasBoxDetails"
+            type="button"
+            class="b-box-head"
+            :aria-expanded="boxCheckOpen"
+            aria-controls="build-box-details"
+            @click="boxCheckOpen = !boxCheckOpen">
+            <span class="b-box-main">
+              <span class="b-box-k">Box 体检</span>
+              <span class="b-box-stat">
+                自持激活
+                <b>
+                  {{ currentBoxAssessment.coverage.activated }}/{{
+                    currentBoxAssessment.coverage.total
+                  }}
+                </b>
+                <template v-if="currentBoxAssessment.coverage.maxed">
+                  （满练 {{ currentBoxAssessment.coverage.maxed }}）
+                </template>
+                <template v-if="currentBoxAssessment.coverage.borrowed">
+                  · 已借 {{ currentBoxAssessment.coverage.borrowed }}
+                </template>
+              </span>
+              <span
+                v-if="currentBoxAssessment.substitutes.length"
+                class="b-box-warn-tag">
+                缺 {{ currentBoxAssessment.substitutes.length }} 名未借 6★
+              </span>
+              <span v-else class="b-box-ready">✓ 全员本体出战</span>
+              <span
+                v-if="currentBoxAssessment.untrained.length"
+                class="b-box-e0-tag">
+                精 0 待练 {{ currentBoxAssessment.untrained.length }}
+              </span>
+            </span>
+            <span class="b-box-toggle">
+              {{
+                boxCheckOpen
+                  ? '收起'
+                  : currentBoxAssessment.substitutes.length
+                    ? '查看 / 借用'
+                    : '详情'
+              }}
+              <i
+                :class="['b-box-arrow', {open: boxCheckOpen}]"
+                aria-hidden="true">
+                ▾
+              </i>
+            </span>
+          </button>
+          <div v-else class="b-box-head static">
+            <span class="b-box-main">
+              <span class="b-box-k">Box 体检</span>
+              <span class="b-box-stat">
+                自持激活
+                <b>
+                  {{ currentBoxAssessment.coverage.activated }}/{{
+                    currentBoxAssessment.coverage.total
+                  }}
+                </b>
+                <template v-if="currentBoxAssessment.coverage.maxed">
+                  （满练 {{ currentBoxAssessment.coverage.maxed }}）
+                </template>
+                <template v-if="currentBoxAssessment.coverage.borrowed">
+                  · 已借 {{ currentBoxAssessment.coverage.borrowed }}
+                </template>
+              </span>
+              <span class="b-box-ready">✓ 全员本体出战</span>
+            </span>
+          </div>
+          <div
+            v-if="hasBoxDetails"
+            id="build-box-details"
+            :class="['build-drawer', 'b-box-drawer', {open: boxCheckOpen}]"
+            :inert="!boxCheckOpen"
+            :aria-hidden="!boxCheckOpen ? 'true' : undefined">
+            <div class="build-drawer-inner">
+              <div class="b-box-body">
+                <div
+                  v-if="currentBoxAssessment.substitutes.length"
+                  class="b-box-gaps">
+                  <span class="b-box-gap-label">未借 6★（不借将变替补）：</span>
+                  <button
+                    v-for="item in currentBoxAssessment.substitutes"
+                    :key="item.op.name"
+                    type="button"
+                    :class="['b-box-gap-chip', {core: item.core}]"
+                    :title="`${item.op.name} 未持有且未借用${item.backupOperator ? `，将替补为「${item.backupOperator}」` : ''}，点此查看详情`"
+                    @click="actions.openDetail('op', item.op.name)">
+                    <b>{{ item.core ? '★ ' : '' }}{{ item.op.name }}</b>
+                    <small v-if="item.backupOperator">
+                      → {{ item.backupOperator }}
+                    </small>
+                  </button>
+                  <button
+                    type="button"
+                    class="b-box-borrow-btn"
+                    @click="borrowMissingFromBuild">
+                    {{
+                      currentBoxAssessment.substitutes.length > 1
+                        ? `全部加入助战 (+${currentBoxAssessment.substitutes.length} · ${boxSeasonBorrowedCount}/${BORROW_LIMIT})`
+                        : `加入助战 (${boxSeasonBorrowedCount}/${BORROW_LIMIT})`
+                    }}
+                  </button>
+                </div>
+                <p
+                  v-if="currentBoxAssessment.untrained.length"
+                  class="b-box-untrained">
+                  已持有但精 0 未激活：
+                  <button
+                    v-for="item in currentBoxAssessment.untrained"
+                    :key="item.op.name"
+                    type="button"
+                    class="b-box-e0-link"
+                    @click="actions.openDetail('op', item.op.name)">
+                    {{ item.op.name }}
+                  </button>
+                  <small>（拉至精一即享攻防 +5%）</small>
+                </p>
+                <StatusNotice
+                  v-if="boxActionNotice"
+                  tone="success"
+                  :message="boxActionNotice"
+                  dismissible
+                  @dismiss="boxActionNotice = ''" />
+                <StatusNotice
+                  v-if="boxActionError"
+                  tone="danger"
+                  :message="boxActionError"
+                  dismissible
+                  @dismiss="boxActionError = ''" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          v-if="runLeader && bossCheck"
+          class="b-box-strip"
+          :class="{warn: bossCheck.missing.length > 0}"
+          role="group"
+          aria-label="当前阵容的本局 Boss 对策">
+          <div class="b-box-head static b-boss-head">
+            <div class="b-boss-info">
+              <span class="b-boss-name">
+                <span class="b-box-k">Boss 对策</span>
+                <img
+                  :src="leaderSrc(runLeader.name)"
+                  alt=""
+                  width="20"
+                  height="20" />
+                <b>{{ runLeader.name }}</b>
+              </span>
+              <span class="b-box-stat" title="按当前阶段阵容的可核对职能计数">
+                <template v-if="bossCheck.total">
+                  覆盖
+                  <b>{{ bossCheck.covered }}/{{ bossCheck.total }}</b>
+                </template>
+                <template v-else>暂无可核对职能</template>
+              </span>
+              <RouterLink
+                v-for="role in bossCheck.missing"
+                :key="role"
+                :to="{
+                  path: PAGE_PATHS.op,
+                  query: {role: idForLabel(ROLE_IDS, role)},
+                }"
+                :title="`筛选具备${role}职能的干员`"
+                class="b-box-warn-tag b-boss-gap">
+                缺 {{ role }}
+              </RouterLink>
+            </div>
+            <button
+              type="button"
+              class="b-box-toggle b-boss-open"
+              @click="actions.openLeader(runLeader.name)">
+              查看 Boss ▸
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 第二视觉焦点：核心阵容展示台（终盘站位 / 前中后期抓牌路线 + 下位过渡对照） -->
+      <section class="build-stage-box" aria-label="当前阵容">
         <div
           v-if="p.plan.stages?.length || slotEntries.length"
           class="formation-tools">
@@ -1115,7 +1485,15 @@ watch(
             v-model="selectedStage"
             :items="stageOptions"
             label="查看阵容阶段" />
-          <strong v-else class="formation-title">成型阵容</strong>
+          <div v-else class="formation-heading">
+            <strong class="formation-title">核心成型阵容</strong>
+            <span
+              v-if="lineupMode === 0 && coreNames.length"
+              class="build-legend">
+              <i>★</i>
+              核心主 C
+            </span>
+          </div>
           <SubTabs
             v-if="slotEntries.length"
             v-model="lineupMode"
@@ -1127,6 +1505,7 @@ watch(
             attr="bdl"
             @change="(_, dir) => (lineupDir = dir)" />
         </div>
+
         <div
           v-if="slotEntries.length"
           :key="`${p.key}/${selectedStage}/${lineupMode}`"
@@ -1145,6 +1524,7 @@ watch(
                 show-tier
                 @edit-retired="editBuild(p.key, entry.slot.name)" />
             </div>
+
             <div v-if="withAlts.length" class="balt">
               <span class="k">过渡 / 备选</span>
               <div class="balt-list">
@@ -1171,8 +1551,8 @@ watch(
                       v-if="avatarSrc(altName)"
                       :src="avatarSrc(altName)"
                       alt=""
-                      width="22"
-                      height="22"
+                      width="20"
+                      height="20"
                       loading="lazy" />
                     <i class="tn">
                       {{ TIER_LABELS[PLAN_OPERATOR[altName]?.tier ?? 0] }}
@@ -1195,6 +1575,7 @@ watch(
               </div>
             </div>
           </template>
+
           <div v-else class="bgrab-stages">
             <EmptyState
               v-if="!grabStages.length"
@@ -1256,329 +1637,90 @@ watch(
             </section>
           </div>
         </div>
-        <EmptyState v-else message="还没有干员，点「编辑」排阵容" />
-        <div v-if="slotEntries.length" class="build-summary cnt">
-          <span v-if="lineupMode === 0 && coreBase" class="build-core">
-            核心
-          </span>
-          <span>
-            <b>{{ activeSlots.length }}</b>
-            {{ retiredCount ? ' 人可用' : ' 人' }}
-            <template v-if="retiredCount">
-              · {{ retiredCount }} 人已离池
-            </template>
-          </span>
-          <span>
-            招募
-            <b>{{ cost.recruit }}</b>
-          </span>
-          <span v-if="cost.elites">
-            精锐
-            <b>{{ cost.elites }}</b>
-          </span>
-          <span
-            v-if="lineupMode === 0 && coreNames.length"
-            class="build-legend">
-            <i>★</i>
-            核心位
-          </span>
-        </div>
+        <EmptyState v-else message="还没有干员，点右上角「编辑」排阵容" />
       </section>
-      <section
-        v-if="compact && tips.length"
-        class="formation-notes"
-        aria-label="当前阶段打法要点">
-        <div class="formation-note-heading">
-          <h3>打法要点</h3>
-          <button
-            v-if="longNotes"
-            type="button"
-            :aria-expanded="notesExpanded"
-            aria-controls="formation-notes-body"
-            @click="notesExpanded = !notesExpanded">
-            {{ notesExpanded ? '收起' : '展开全文' }}
-          </button>
-        </div>
-        <div
-          id="formation-notes-body"
-          :class="{'notes-preview': longNotes && !notesExpanded}">
-          <p v-for="(tip, index) in tips" :key="index">
-            <GlossaryText
-              :text="tip"
-              :focusable="!longNotes || notesExpanded" />
-          </p>
-        </div>
-      </section>
-      <div v-if="activeSlots.length" class="bneed">
-        <span v-if="needs.length" class="k">需要盟约</span>
-        <button
-          v-for="s in needs"
-          :key="s.name"
-          type="button"
-          :class="[
-            'c',
-            {on: s.active, max: s.bonusActive, ban: runBans.includes(s.name)},
-          ]"
-          :style="{'--c': color(s.name)}"
-          :data-cv="s.name"
-          data-peek="off"
-          @click="actions.openCovenant(s.name)">
-          <CovenantIcon :name="s.name" />
-          {{ s.name }}
-          <small>{{ s.count }}/{{ s.need }}</small>
-        </button>
-        <button
-          v-if="hasRelevantBan || banOpen"
-          type="button"
-          :class="['bbtn', {on: banOpen}]"
-          :aria-expanded="banOpen"
-          :aria-controls="banOpen ? 'build-bans' : undefined"
-          @click="manualBanOpen = !banOpen">
-          盟约禁选
-        </button>
-      </div>
 
-      <BuildBanPanel
-        v-if="activeSlots.length && banOpen"
-        v-model:show-all="showAllBans"
-        v-model:forced="forced"
-        :plan="p.plan"
-        :formation="formation"
-        :bannable="bannable"
-        :has-relevant-ban="hasRelevantBan"
-        @saved="selectBuild" />
-
+      <!-- 第三视觉焦点：双栏战术看板（左：运营与站位要点 · 右：开局策略与指定配装） -->
       <div
-        v-if="runLeader && bossCheck"
-        class="b-box-strip"
-        :class="{warn: bossCheck.missing.length > 0}"
-        role="group"
-        aria-label="当前阵容的本局 Boss 对策">
-        <div class="b-box-head static b-boss-head">
-          <div class="b-boss-info">
-            <span class="b-boss-name">
-              本局 Boss：
-              <img
-                :src="leaderSrc(runLeader.name)"
-                alt=""
-                width="22"
-                height="22" />
-              <b>{{ runLeader.name }}</b>
-            </span>
-            <span class="b-box-stat" title="按当前阶段阵容的可核对职能计数">
-              ·
-              <template v-if="bossCheck.total">
-                对策覆盖
-                <b>{{ bossCheck.covered }}/{{ bossCheck.total }}</b>
-              </template>
-              <template v-else>暂无可核对职能</template>
-            </span>
-            <RouterLink
-              v-for="role in bossCheck.missing"
-              :key="role"
-              :to="{
-                path: PAGE_PATHS.op,
-                query: {role: idForLabel(ROLE_IDS, role)},
-              }"
-              :title="`筛选具备${role}职能的干员`"
-              class="b-box-warn-tag b-boss-gap">
-              缺 {{ role }}
-            </RouterLink>
-          </div>
-          <button
-            type="button"
-            class="b-box-toggle b-boss-open"
-            @click="actions.openLeader(runLeader.name)">
-            查看 Boss ▸
-          </button>
-        </div>
-      </div>
-
-      <div v-if="hasBuildNotes || hasLoadout" class="bgrid">
-        <div v-if="hasBuildNotes" class="bgrid-main">
-          <div v-if="!compact && tips.length" class="bgrid-sec">
-            <SectionHeading title="打法要点" :level="5" :accent="accent" />
-            <ol :key="selectedStage" class="qsteps b-panel-in">
-              <li v-for="(tip, index) in tips" :key="index">
-                <GlossaryText :text="tip" />
-              </li>
-            </ol>
-          </div>
-          <div
-            v-if="currentBoxAssessment && slotEntries.length"
+        v-if="hasPlaybook"
+        :class="[
+          'build-playbook',
+          {'single-col': !tips.length || !hasLoadout},
+        ]">
+        <section
+          v-if="tips.length"
+          class="build-sec-card build-notes-card"
+          aria-label="运营与打法要点">
+          <SectionHeading title="运营与站位要点" :level="5" :accent="accent">
+            <template v-if="compact && longNotes" #extra>
+              <button
+                type="button"
+                class="build-note-expand"
+                :aria-expanded="notesExpanded"
+                aria-controls="formation-notes-body"
+                @click="notesExpanded = !notesExpanded">
+                {{ notesExpanded ? '收起' : '展开全文' }}
+              </button>
+            </template>
+          </SectionHeading>
+          <ol
+            id="formation-notes-body"
+            :key="selectedStage"
             :class="[
-              'b-box-strip',
-              {
-                warn: currentBoxAssessment.substitutes.length > 0,
-                open: boxCheckOpen && hasBoxDetails,
-              },
-            ]"
-            role="group"
-            aria-label="当前流派账号 Box 体检">
-            <button
-              v-if="hasBoxDetails"
-              type="button"
-              class="b-box-head"
-              :aria-expanded="boxCheckOpen"
-              aria-controls="build-box-details"
-              @click="boxCheckOpen = !boxCheckOpen">
-              <span class="b-box-main">
-                <span class="b-box-k">Box 体检</span>
-                <span class="b-box-stat">
-                  自持激活
-                  <b>
-                    {{ currentBoxAssessment.coverage.activated }}/{{
-                      currentBoxAssessment.coverage.total
-                    }}
-                  </b>
-                  <template v-if="currentBoxAssessment.coverage.maxed">
-                    （满练 {{ currentBoxAssessment.coverage.maxed }}）
-                  </template>
-                  <template v-if="currentBoxAssessment.coverage.borrowed">
-                    · 已借 {{ currentBoxAssessment.coverage.borrowed }}
-                  </template>
-                </span>
-                <span
-                  v-if="currentBoxAssessment.substitutes.length"
-                  class="b-box-warn-tag">
-                  缺 {{ currentBoxAssessment.substitutes.length }} 名未借 6★
-                </span>
-                <span v-else class="b-box-ready">✓ 全员本体出战</span>
-                <span
-                  v-if="currentBoxAssessment.untrained.length"
-                  class="b-box-e0-tag">
-                  精 0 待练 {{ currentBoxAssessment.untrained.length }}
-                </span>
-              </span>
-              <span class="b-box-toggle">
-                {{
-                  boxCheckOpen
-                    ? '收起'
-                    : currentBoxAssessment.substitutes.length
-                      ? '查看 / 借用'
-                      : '详情'
-                }}
-                <i
-                  :class="['b-box-arrow', {open: boxCheckOpen}]"
-                  aria-hidden="true">
-                  ▾
-                </i>
-              </span>
-            </button>
-            <div v-else class="b-box-head static">
-              <span class="b-box-main">
-                <span class="b-box-k">Box 体检</span>
-                <span class="b-box-stat">
-                  自持激活
-                  <b>
-                    {{ currentBoxAssessment.coverage.activated }}/{{
-                      currentBoxAssessment.coverage.total
-                    }}
-                  </b>
-                  <template v-if="currentBoxAssessment.coverage.maxed">
-                    （满练 {{ currentBoxAssessment.coverage.maxed }}）
-                  </template>
-                  <template v-if="currentBoxAssessment.coverage.borrowed">
-                    · 已借 {{ currentBoxAssessment.coverage.borrowed }}
-                  </template>
-                </span>
-                <span class="b-box-ready">✓ 全员本体出战</span>
-              </span>
-            </div>
-            <div
-              v-if="hasBoxDetails"
-              id="build-box-details"
-              :class="['build-drawer', 'b-box-drawer', {open: boxCheckOpen}]"
-              :inert="!boxCheckOpen"
-              :aria-hidden="!boxCheckOpen ? 'true' : undefined">
-              <div class="build-drawer-inner">
-                <div class="b-box-body">
-                  <div
-                    v-if="currentBoxAssessment.substitutes.length"
-                    class="b-box-gaps">
-                    <span class="b-box-gap-label">
-                      未借 6★（不借将变替补）：
-                    </span>
-                    <button
-                      v-for="item in currentBoxAssessment.substitutes"
-                      :key="item.op.name"
-                      type="button"
-                      :class="['b-box-gap-chip', {core: item.core}]"
-                      :title="`${item.op.name} 未持有且未借用${item.backupOperator ? `，将替补为「${item.backupOperator}」` : ''}，点此查看详情`"
-                      @click="actions.openDetail('op', item.op.name)">
-                      <b>{{ item.core ? '★ ' : '' }}{{ item.op.name }}</b>
-                      <small v-if="item.backupOperator">
-                        → {{ item.backupOperator }}
-                      </small>
-                    </button>
-                    <button
-                      type="button"
-                      class="b-box-borrow-btn"
-                      @click="borrowMissingFromBuild">
-                      {{
-                        currentBoxAssessment.substitutes.length > 1
-                          ? `全部加入助战 (+${currentBoxAssessment.substitutes.length} · ${boxSeasonBorrowedCount}/${BORROW_LIMIT})`
-                          : `加入助战 (${boxSeasonBorrowedCount}/${BORROW_LIMIT})`
-                      }}
-                    </button>
-                  </div>
-                  <p
-                    v-if="currentBoxAssessment.untrained.length"
-                    class="b-box-untrained">
-                    已持有但精 0 未激活：
-                    <button
-                      v-for="item in currentBoxAssessment.untrained"
-                      :key="item.op.name"
-                      type="button"
-                      class="b-box-e0-link"
-                      @click="actions.openDetail('op', item.op.name)">
-                      {{ item.op.name }}
-                    </button>
-                    <small>（拉至精一即享攻防 +5%）</small>
-                  </p>
-                  <StatusNotice
-                    v-if="boxActionNotice"
-                    tone="success"
-                    :message="boxActionNotice"
-                    dismissible
-                    @dismiss="boxActionNotice = ''" />
-                  <StatusNotice
-                    v-if="boxActionError"
-                    tone="danger"
-                    :message="boxActionError"
-                    dismissible
-                    @dismiss="boxActionError = ''" />
-                </div>
+              'qsteps',
+              'b-panel-in',
+              {'notes-clamped': compact && longNotes && !notesExpanded},
+            ]">
+            <li v-for="(tip, index) in tips" :key="index">
+              <GlossaryText
+                :text="tip"
+                :focusable="!(compact && longNotes && !notesExpanded)" />
+            </li>
+          </ol>
+        </section>
+
+        <div v-if="hasLoadout" class="build-loadout-col">
+          <section
+            v-if="strategies.length"
+            class="build-sec-card"
+            data-key="strategies">
+            <SectionHeading title="推荐策略" :level="5" :accent="accent" />
+            <div v-if="primaryStrategy" class="build-primary-st">
+              <div class="build-st-head">
+                <Chip kind="st" :name="p.plan.strategy" />
+                <span class="tag t">{{ primaryStrategy.skill }}</span>
               </div>
+              <p class="b-st-fx" v-html="fx(primaryStrategy.effect)"></p>
             </div>
-          </div>
-        </div>
-        <div v-if="hasLoadout" class="bgrid-side">
-          <div v-if="strategies.length" class="bgrid-sec" data-key="strategies">
-            <SectionHeading title="策略" :level="5" :accent="accent" />
-            <div class="row">
+            <div v-else class="row">
               <Chip
                 v-for="name in strategies"
                 :key="name"
                 kind="st"
                 :name="name" />
             </div>
-            <p v-if="primaryStrategy" class="b-st-fx">
-              <span class="tag t">{{ primaryStrategy.skill }}</span>
-              <span v-html="fx(primaryStrategy.effect)"></span>
-            </p>
-          </div>
-          <div v-if="hasEquipment" class="bgrid-sec" data-key="equipment">
-            <SectionHeading title="装备与配装" :level="5" :accent="accent" />
-            <div v-if="equipment.length" class="row">
-              <Chip
-                v-for="name in equipment"
-                :key="name"
-                kind="eq"
-                :name="name" />
+            <div
+              v-if="primaryStrategy && alternateStrategies.length"
+              class="build-alt-st">
+              <span class="k">备选</span>
+              <div class="row">
+                <Chip
+                  v-for="name in alternateStrategies"
+                  :key="name"
+                  kind="st"
+                  :name="name" />
+              </div>
             </div>
+          </section>
+
+          <section
+            v-if="hasEquipment"
+            class="build-sec-card"
+            data-key="equipment">
+            <SectionHeading title="核心配装分配" :level="5" :accent="accent" />
+            <!-- 优先展示「谁带什么装备」，对局中一眼定位主 C 配装 -->
             <div v-if="assignedEquips.length" class="b-eq-assign">
-              <span
+              <div
                 v-for="{slot} in assignedEquips"
                 :key="slot.name"
                 class="b-eq-slot">
@@ -1590,16 +1732,37 @@ watch(
                       ? actions.openDetail('op', slot.name)
                       : editBuild(p.key, slot.name)
                   ">
-                  {{ slot.name }}
+                  <img
+                    v-if="avatarSrc(slot.name)"
+                    :src="avatarSrc(slot.name)"
+                    alt=""
+                    width="20"
+                    height="20"
+                    loading="lazy" />
+                  <span>{{ slot.name }}</span>
                 </button>
-                <i aria-hidden="true">→</i>
-                <Chip
-                  v-for="(eqName, index) in slot.eq"
-                  :key="index"
-                  kind="eq"
-                  :name="eqName" />
-              </span>
+                <i class="b-eq-arrow" aria-hidden="true">→</i>
+                <div class="b-eq-chips">
+                  <Chip
+                    v-for="(eqName, index) in slot.eq"
+                    :key="index"
+                    kind="eq"
+                    :name="eqName" />
+                </div>
+              </div>
             </div>
+
+            <div v-if="extraEquipment.length" class="build-extra-eq">
+              <span v-if="assignedEquips.length" class="k">通用可选装备</span>
+              <div class="row">
+                <Chip
+                  v-for="name in extraEquipment"
+                  :key="name"
+                  kind="eq"
+                  :name="name" />
+              </div>
+            </div>
+
             <ul v-if="planEquipNotes.length" class="b-eq-notes">
               <li
                 v-for="(note, index) in planEquipNotes"
@@ -1609,9 +1772,11 @@ watch(
                 <GlossaryText :text="note.text" />
               </li>
             </ul>
-          </div>
+          </section>
         </div>
       </div>
+
+      <!-- 第四层：按需深读（森空岛快照与已激活盟约具体词条） -->
       <SklandGuideDetails
         v-if="p.plan.skland"
         :key="p.key"
@@ -1662,6 +1827,130 @@ watch(
 </template>
 
 <style scoped>
+/* ---------- 一级流派库工作台栏（切换 / 导入 / 新建） ---------- */
+.builds-shell {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 10px;
+}
+.builds-shell:empty {
+  display: none;
+}
+.build-hub-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.build-hub-left,
+.build-hub-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.build-hub-right {
+  margin-inline-start: auto;
+}
+.build-origin-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink2);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.build-origin-badge.mine {
+  border-color: color-mix(in srgb, var(--teal) 40%, var(--line));
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.build-mine-stat {
+  font-size: 12px;
+  color: var(--ink3);
+  white-space: nowrap;
+}
+.build-hub-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 13px / 1.2 var(--fb);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.build-hub-btn svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.build-hub-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.build-hub-btn.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.build-hub-create {
+  border-color: color-mix(in srgb, var(--teal) 45%, var(--line2));
+  background: color-mix(in srgb, var(--teal) 8%, var(--surface));
+  color: var(--teal);
+}
+.build-hub-create:hover {
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 14%, var(--surface));
+  color: var(--teal);
+}
+.build-hub-btn:active {
+  transform: scale(0.965);
+  transition-duration: 60ms;
+}
+.build-hub-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.build-library-card {
+  padding: 10px 12px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--qr-card-shadow);
+}
+.build-library-card :deep(.pl-panel.bimp) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.build-panel-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.build-panel-title-wrap small {
+  font-size: 12px;
+  color: var(--ink3);
+}
+
 .build-drawer-chevron {
   flex: none;
   margin-left: 1px;
@@ -1702,10 +1991,10 @@ watch(
   transform: translateY(0);
 }
 .build-actions-drawer {
-  padding-inline: var(--build-inset);
+  padding-inline: 0;
 }
 .build-actions-fold {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 @keyframes build-panel-in {
   from {
@@ -1717,68 +2006,131 @@ watch(
   animation: build-panel-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* 流派详情的入口、主操作和阵容共享同一个视觉容器。 */
+/* ---------- 流派主容器与第一视觉焦点（Hero Header） ---------- */
 .build-frame {
   --build-inset: 16px;
   min-width: 0;
   border: 1px solid var(--line);
   border-top: 3px solid var(--c);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   background: var(--surface);
-  box-shadow: 0 2px 7px color-mix(in srgb, var(--ink) 6%, transparent);
+  box-shadow: var(--qr-card-shadow);
 }
 .build-toolbar {
   display: grid;
-  gap: 9px;
+  gap: 0;
   min-width: 0;
-  padding: 12px var(--build-inset) 10px;
-  border-radius: 8px 8px 0 0;
+  padding: 12px var(--build-inset) 11px;
+  border-radius: calc(var(--r-lg) - 2px) calc(var(--r-lg) - 2px) 0 0;
   border-bottom: 1px solid var(--line);
   background: linear-gradient(
-    110deg,
-    color-mix(in srgb, var(--c) 9%, var(--surface)),
-    var(--surface) 82%
+    112deg,
+    color-mix(in srgb, var(--c) 10%, var(--surface)),
+    var(--surface) 78%
   );
 }
 .build-masthead {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 8px 12px;
   min-width: 0;
 }
 .build-identity {
-  flex: 1 1 132px;
+  flex: 1 1 200px;
   min-width: 0;
   max-width: 100%;
 }
 .build-title {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 6px 8px;
   max-width: 100%;
-  vertical-align: top;
 }
 .build-name {
   margin: 0;
   min-width: 0;
   color: var(--ink);
-  font: 400 28px / 1.18 var(--fd);
+  font: 400 28px / 1.16 var(--fd);
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.build-caption {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 7px;
-  margin: 2px 0 0 41px;
-  color: var(--ink2);
-  font-size: 12px;
-  line-height: 1.3;
+.build-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
 }
-.build-status {
+.build-badge.run {
+  background: var(--teal);
+  color: #fff;
+}
+.build-badge.mod {
+  background: color-mix(in srgb, var(--c) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--c) 40%, var(--line));
   color: var(--c);
 }
+.build-caption {
+  margin: 4px 0 0 42px;
+  color: var(--ink2);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.build-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed color-mix(in srgb, var(--c) 22%, var(--line));
+}
+.build-hero-meta .bneed {
+  margin: 0;
+  gap: 5px 6px;
+}
+.build-hero-meta .bneed > .k {
+  font-weight: 600;
+}
+.build-hero-meta .bneed .c {
+  min-height: 32px;
+}
+.build-cost-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: auto;
+}
+.build-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 82%, var(--surface2));
+  color: var(--ink2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.build-stat-pill b {
+  font: 700 13px var(--fn);
+  color: var(--ink);
+}
+.build-stat-pill.elite {
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.build-stat-pill.elite b {
+  color: var(--accent);
+}
+
 .build-primary-actions,
 .build-actions {
   display: flex;
@@ -1807,7 +2159,7 @@ watch(
   min-height: 34px;
   padding: 4px 10px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -1817,7 +2169,12 @@ watch(
   transition:
     border-color 150ms ease,
     color 150ms ease,
-    background-color 150ms ease;
+    background-color 150ms ease,
+    transform 160ms var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.build-control:active:not(:disabled) {
+  transform: scale(0.965);
+  transition-duration: 60ms;
 }
 .build-control:hover,
 .build-control.on,
@@ -1833,7 +2190,8 @@ watch(
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
+  padding-inline: 12px;
   border-color: transparent;
   background: var(--accent);
   color: var(--accent-ink);
@@ -1862,21 +2220,40 @@ watch(
 .build-fold {
   padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--surface2);
 }
+
+/* ---------- 正文动线容器 ---------- */
 .build-detail {
   display: grid;
   gap: 12px;
   min-width: 0;
-  padding: 10px var(--build-inset) 16px;
+  padding: 12px var(--build-inset) 16px;
 }
-.build-roster {
+
+/* 战前准备核对带：宽屏并排展示 Box 与 Boss，展开详情时自动通栏 */
+.build-readiness-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+@container quickref-view (min-width: 780px) {
+  .build-readiness-row:not(.is-expanded):has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- 第二视觉焦点：核心阵容舞台 ---------- */
+.build-stage-box {
   min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--surface2) 55%, var(--surface));
 }
 .formation-tools,
-.build-panel-heading,
-.formation-note-heading {
+.build-panel-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1885,21 +2262,31 @@ watch(
 .formation-tools {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  margin-bottom: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.formation-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
 }
 .formation-title {
   font-size: 14px;
+  color: var(--ink);
 }
-.build-roster > .build-summary {
-  margin-top: 7px;
-  font-size: 12px;
+.build-stage-box .balt {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line);
 }
 .build-panel-heading {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
 }
 .build-panel-heading h2 {
   margin: 0;
-  font-size: 14px;
+  font-size: 14.5px;
 }
 .build-tool {
   display: grid;
@@ -1912,9 +2299,6 @@ watch(
 .build-tool-leave-active .build-tool-clip {
   overflow: clip;
 }
-.build-tool-content {
-  padding-bottom: 8px;
-}
 .build-tool-content :deep(.bimp) {
   margin-bottom: 0;
   animation: none;
@@ -1924,6 +2308,19 @@ watch(
 .build-page-in :deep(.pl-bar) {
   scroll-margin-top: 6px;
 }
+
+/* 按等阶抓牌：宽屏左→中→右三阶递进动线 */
+@container quickref-view (min-width: 780px) {
+  .bgrab-stages:has(> :nth-child(2)) {
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    align-items: stretch;
+  }
+  .bgrab-stage {
+    align-content: start;
+    background: var(--surface);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   :global(:root:not([data-motion='reduce']) .build-tool-enter-active),
   :global(:root:not([data-motion='reduce']) .build-tool-leave-active) {
@@ -1955,15 +2352,16 @@ watch(
   grid-template-rows: 1fr;
   opacity: 1;
 }
+
 .build-compact .build-masthead {
-  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 .build-compact .build-toolbar {
-  padding: 5px var(--build-inset);
+  padding: 7px var(--build-inset);
 }
 .build-compact .build-identity {
-  flex: 1 1 185px;
+  flex: 1 1 165px;
 }
 .build-compact .build-primary-actions {
   flex-wrap: nowrap;
@@ -1973,11 +2371,16 @@ watch(
   --emblem-size: 27px;
 }
 .build-compact .build-caption {
-  margin-inline-start: 34px;
-  font-size: 11px;
+  margin-inline-start: 35px;
+  font-size: 11.5px;
 }
 .build-compact .build-name {
   font-size: clamp(18px, 4.5vw, 22px);
+}
+.build-compact .build-hero-meta {
+  margin-top: 6px;
+  padding-top: 6px;
+  gap: 5px 8px;
 }
 .build-compact .build-more {
   width: 36px;
@@ -1986,92 +2389,12 @@ watch(
 }
 .build-compact .build-detail {
   gap: 10px;
-  padding-top: 7px;
+  padding-top: 9px;
 }
-.formation-note-heading button:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
+.build-compact .build-stage-box {
+  padding: 8px 9px;
 }
-.formation-notes {
-  min-width: 0;
-  padding: 8px 10px;
-  border-inline-start: 3px solid var(--c);
-  border-radius: 0 6px 6px 0;
-  background: color-mix(in srgb, var(--c) 5%, var(--surface));
-}
-.formation-note-heading h3 {
-  margin: 0;
-  font-size: 13px;
-  color: var(--ink);
-}
-.formation-note-heading button {
-  min-height: 34px;
-  padding: 0 7px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  font: inherit;
-  font-size: 12px;
-  color: var(--teal);
-  cursor: pointer;
-}
-.formation-notes p {
-  margin: 3px 0 0;
-  font-size: 13px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.notes-preview {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-@media (hover: hover) {
-  .formation-note-heading button:hover {
-    background: color-mix(in srgb, var(--teal) 8%, var(--surface));
-  }
-}
-.build-control:active:not(:disabled),
-.formation-note-heading button:active {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 25%, transparent);
-}
-@media (prefers-reduced-motion: no-preference) {
-  :global(:root:not([data-motion='reduce']) .formation-note-heading button) {
-    transition:
-      background-color 150ms ease,
-      box-shadow 150ms ease;
-  }
-}
-.build-detail .bneed {
-  gap: 5px 6px;
-  margin: 0;
-}
-.build-detail .bneed > .k {
-  font-weight: 600;
-}
-.build-detail .bneed .c {
-  min-height: 34px;
-}
-.build-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 9px;
-  min-width: 0;
-  color: var(--ink2);
-}
-.build-summary b {
-  color: var(--ink);
-  font: 650 14px var(--fn);
-}
-.build-core {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-}
+
 .build-legend {
   display: inline-flex;
   align-items: center;
@@ -2102,6 +2425,7 @@ watch(
   max-width: 108px;
   padding: 5px 4px 4px;
   gap: 4px;
+  background: var(--surface);
 }
 .build-lineup :deep(.tile-avatar > img) {
   width: 49px;
@@ -2139,49 +2463,145 @@ watch(
   gap: 3px;
 }
 
-/* 阵容区与打法/策略/配装区的层级分隔与易读性增强 */
-.build-detail .bgrid {
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+/* ---------- 第三视觉焦点：双栏战术看板（独立卡片分区，重点分明） ---------- */
+.build-playbook {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
 }
-.build-detail .bgrid > :only-child {
-  grid-column: 1 / -1;
+.build-playbook.single-col {
+  grid-template-columns: minmax(0, 1fr);
 }
-.bgrid-main {
+.build-loadout-col {
   display: grid;
   gap: 12px;
   align-content: start;
+  min-width: 0;
 }
-.bgrid-side {
+.build-sec-card {
   display: grid;
-  gap: 14px;
+  gap: 9px;
   align-content: start;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
 }
-.bgrid-sec {
-  display: grid;
-  gap: 8px;
-  align-content: start;
+.build-notes-card {
+  border-inline-start: 3px solid var(--c);
+}
+.build-note-expand {
+  min-height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  font: 600 12px var(--fb);
+  color: var(--teal);
+  cursor: pointer;
+}
+.build-note-expand:hover {
+  background: var(--teal-soft);
+}
+.build-note-expand:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
 }
 .build-detail .qsteps {
-  gap: 7px;
+  gap: 8px;
 }
 .build-detail .qsteps li {
   color: var(--ink);
   line-height: 1.65;
 }
+/* 小窗长运营说明默认保留前 3 条，点展开全文查看完整细节 */
+.qsteps.notes-clamped > li:nth-child(n + 4) {
+  display: none;
+}
+
+.build-primary-st {
+  display: grid;
+  gap: 6px;
+}
+.build-st-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
 .build-detail .b-st-fx {
-  margin: 2px 0 0;
+  margin: 0;
   padding: 7px 10px;
-  border-radius: 7px;
-  border-left: 3px solid var(--teal);
+  border-radius: var(--r-sm);
+  border-inline-start: 3px solid var(--teal);
   background: var(--surface2);
   color: var(--ink);
+  font-size: 12.5px;
   line-height: 1.6;
 }
-.build-detail .bfx-fold > summary {
-  padding: 4px 10px;
+.build-alt-st,
+.build-extra-eq {
+  display: grid;
+  gap: 5px;
+}
+.build-alt-st > .k,
+.build-extra-eq > .k {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink3);
+}
+.build-sec-card .b-eq-assign {
+  margin-top: 0;
+  gap: 6px;
+}
+.build-sec-card .b-eq-slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--r-sm);
+  background: var(--surface2);
+}
+.build-sec-card .b-eq-op {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 2px 8px 2px 4px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--r-inner);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 12.5px var(--fb);
+  cursor: pointer;
+}
+.build-sec-card .b-eq-op img {
+  flex: none;
+  border-radius: var(--r-2xs);
+  background: var(--tc, var(--surface2));
+}
+.build-sec-card .b-eq-arrow {
+  color: var(--ink3);
+  font-style: normal;
+}
+.build-sec-card .b-eq-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.build-extra-eq:not(:first-child) {
+  padding-top: 7px;
+  border-top: 1px dashed var(--line);
+}
+
+.build-detail .bfx-fold > summary {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
   background: var(--surface2);
   color: var(--ink2);
   transition:
@@ -2198,13 +2618,26 @@ watch(
     --build-tile-min: 62px;
   }
 }
-@container quickref-view (max-width: 720px) {
-  .build-detail .bgrid {
-    grid-template-columns: 1fr;
-    gap: 12px;
+@container quickref-view (max-width: 740px) {
+  .build-playbook {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .build-loadout-col {
+    gap: 10px;
   }
 }
 @media (max-height: 600px), (max-width: 600px) {
+  .builds-shell {
+    margin-bottom: 7px;
+    gap: 6px;
+  }
+  .build-hub-btn {
+    min-height: 34px;
+    padding-inline: 9px;
+    font-size: 12.5px;
+    gap: 4px;
+  }
   .build-frame {
     --build-inset: 10px;
   }
@@ -2213,20 +2646,24 @@ watch(
   }
   .build-detail {
     gap: 8px;
-    padding-top: 7px;
+    padding-top: 8px;
+  }
+  .build-sec-card {
+    padding: 9px 10px;
+    gap: 7px;
   }
   .build-lineup :deep(.tile-avatar > img) {
     width: 46px;
     height: 46px;
-  }
-  .build-detail .bgrid {
-    padding-top: 9px;
   }
 }
 @container quickref-view (max-width: 520px) {
   .build-control {
     padding-inline: 8px;
     font-size: 12.5px;
+  }
+  .build-cost-pills {
+    margin-inline-start: 0;
   }
 }
 @container quickref-view (max-width: 390px) {
@@ -2242,7 +2679,7 @@ watch(
   display: grid;
   margin: 0;
   border: 1px solid color-mix(in srgb, var(--teal) 28%, var(--line));
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--teal) 5%, var(--surface2));
   font-size: 12px;
   overflow: hidden;
@@ -2301,7 +2738,7 @@ watch(
 }
 .b-boss-name img {
   flex: none;
-  border-radius: 4px;
+  border-radius: var(--r-2xs);
   object-fit: cover;
 }
 .b-boss-gap,
@@ -2357,7 +2794,7 @@ watch(
   font-size: 11px;
   font-weight: 700;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--r-2xs);
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--ink2);
@@ -2428,7 +2865,7 @@ watch(
   min-height: 34px;
   padding: 2px 8px;
   border: 1px dashed color-mix(in srgb, var(--accent) 55%, var(--line2));
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -2448,7 +2885,7 @@ watch(
   min-height: 34px;
   padding: 0 11px;
   border: 1px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--accent);
   color: var(--accent-ink);
   font: inherit;
@@ -2476,7 +2913,7 @@ watch(
   min-height: 34px;
   padding: 1px 6px;
   border: 1px solid var(--line2);
-  border-radius: 5px;
+  border-radius: var(--r-xs);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -2513,7 +2950,8 @@ watch(
   .build-drawer,
   .build-drawer .build-fold,
   .build-drawer .b-box-body,
-  .build-control {
+  .build-control,
+  .build-hub-btn {
     transition: none;
   }
   .b-panel-in {
@@ -2525,7 +2963,8 @@ watch(
 :global(:root[data-motion='reduce'] .build-drawer),
 :global(:root[data-motion='reduce'] .build-drawer .build-fold),
 :global(:root[data-motion='reduce'] .build-drawer .b-box-body),
-:global(:root[data-motion='reduce'] .build-control) {
+:global(:root[data-motion='reduce'] .build-control),
+:global(:root[data-motion='reduce'] .build-hub-btn) {
   transition: none !important;
 }
 :global(:root[data-motion='reduce'] .b-panel-in) {

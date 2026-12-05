@@ -46,8 +46,12 @@ watch(
 const listedOperators = computed(() =>
   lineup.value.operators.map((op) => ({
     ...op,
-    portrait: PLAN_OPERATOR[op.name]?.avatar === op.id ? avatarSrc(op.name) : '',
-    retired: isCurrentGuideSeason(props.guide) && PLAN_OPERATOR[op.name]?.avatar === op.id && !OPERATOR[op.name],
+    portrait:
+      PLAN_OPERATOR[op.name]?.avatar === op.id ? avatarSrc(op.name) : '',
+    retired:
+      isCurrentGuideSeason(props.guide) &&
+      PLAN_OPERATOR[op.name]?.avatar === op.id &&
+      !OPERATOR[op.name],
   })),
 );
 const hasRoster = computed(
@@ -349,7 +353,7 @@ summary {
   min-height: 40px;
   padding: 5px 16px;
   border-top: 1px solid var(--source-edge);
-  border-radius: 0 0 9px 9px;
+  border-radius: 0 0 calc(var(--r-md) - 1px) calc(var(--r-md) - 1px);
   background: var(--source-tint);
   cursor: pointer;
   list-style: none;
@@ -500,7 +504,7 @@ summary:focus-visible,
   min-width: 0;
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-inner);
 }
 .portrait {
   display: grid;
@@ -510,7 +514,7 @@ summary:focus-visible,
   height: 36px;
   background: var(--surface2);
   color: var(--ink2);
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   overflow: hidden;
 }
 .portrait img {
@@ -542,7 +546,7 @@ summary:focus-visible,
 .idea {
   min-width: 0;
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--source-tint);
 }
 .idea p {

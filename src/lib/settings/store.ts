@@ -64,6 +64,8 @@ export function applySettingsToDom(current: UserSettings = settings): void {
   root.dataset.density = current.cardDensity;
   if (current.fontScale === 'large') root.dataset.font = 'large';
   else delete root.dataset.font;
+  if (current.cornerRadius === 'apple') delete root.dataset.radius;
+  else root.dataset.radius = current.cornerRadius;
   if (current.reducedMotion) root.dataset.motion = 'reduce';
   else delete root.dataset.motion;
   if (current.enableHoverPeek) delete root.dataset.peek;
@@ -88,6 +90,7 @@ function replaceSettings(next: unknown, persist = true): boolean {
     clean.theme !== settings.theme ||
     clean.cardDensity !== settings.cardDensity ||
     clean.fontScale !== settings.fontScale ||
+    clean.cornerRadius !== settings.cornerRadius ||
     clean.reducedMotion !== settings.reducedMotion ||
     (clean.developerMode && clean.debugLayoutBounds) !==
       (settings.developerMode && settings.debugLayoutBounds) ||

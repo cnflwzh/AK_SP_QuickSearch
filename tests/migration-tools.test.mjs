@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {LEGACY_MIRROR_ORIGIN, LEGACY_PRIMARY_ORIGIN} from '../src/lib/runtime/siteOrigins.ts';
+import {
+  LEGACY_MIRROR_ORIGIN,
+  LEGACY_PRIMARY_ORIGIN,
+} from '../src/lib/runtime/siteOrigins.ts';
 import {SEASON_META} from '../data/index.ts';
 import {BOX_STORAGE_KEY} from '../src/lib/box/persistence.ts';
 import {blankPlan, PLANS_STORAGE_KEY} from '../src/lib/plans/storage.ts';
@@ -26,7 +29,8 @@ test('迁移备份保留受支持的旧域来源，旧版或未经认可的来�
     const text = serializeSettingsBackup(settings, [], {}, {}, origin);
     assert.equal(parseSettingsBackup(text).legacySource, origin);
     assert.equal(
-      parseSettingsBackup(text.replace(origin, 'https://other.example')).legacySource,
+      parseSettingsBackup(text.replace(origin, 'https://other.example'))
+        .legacySource,
       undefined,
     );
   }
@@ -126,11 +130,31 @@ test('同季只迁移可复用历史，按预览选择、检测并发、失败�
   const plan = blankPlan('迁移的流派');
   disk.set(PLANS_STORAGE_KEY, JSON.stringify([plan]));
   disk.set(BOX_STORAGE_KEY, JSON.stringify({char_325_bison: 3}));
-  disk.set(toolStorageKeys.recent, JSON.stringify(recent));
+  const retiredRecent = {kind: 'op', name: '旧版已移除的干员'};
+  const originalRecent = JSON.stringify([retiredRecent, ...recent, null]);
+  disk.set(toolStorageKeys.recent, originalRecent);
   const game = (
     await import('../src/quickref/numbers/useDealerGame.ts')
   ).useDealerGame();
   game.tapCard(game.round.value.cards.findIndex((card) => !card.isImpostor));
+  const [knownMistake] = JSON.parse(disk.get(toolStorageKeys.mistakes));
+  const retiredTitle = '旧版已移除的错题卡';
+  const retiredTheme = '旧版已移除的题型';
+  const originalMistakes = JSON.stringify([
+    {
+      ...knownMistake,
+      title: retiredTitle,
+      key: `${knownMistake.roundKind}:${knownMistake.targetKey}:${retiredTitle}`,
+    },
+    knownMistake,
+    {
+      ...knownMistake,
+      targetKey: retiredTheme,
+      key: `${knownMistake.roundKind}:${retiredTheme}:${knownMistake.title}`,
+    },
+    {...knownMistake, targetKey: {toString: '旧版异常值'}},
+  ]);
+  disk.set(toolStorageKeys.mistakes, originalMistakes);
   const excluded = [
     'wsq.run',
     'wsq.runStage',
@@ -144,12 +168,21 @@ test('同季只迁移可复用历史，按预览选择、检测并发、失败�
     await import('../src/quickref/mirrorBackupStore.ts');
   const backupText = exportMirrorBackup(true);
   assert.ok(!backupText.includes('来源对局标记'));
+  assert.deepEqual(JSON.parse(backupText).tools, {
+    mistakes: JSON.parse(originalMistakes),
+    recent: JSON.parse(originalRecent),
+  });
+  assert.equal(disk.get(toolStorageKeys.mistakes), originalMistakes);
+  assert.equal(disk.get(toolStorageKeys.recent), originalRecent);
   const backup = parseSettingsBackup(backupText);
   assert.equal(backup.version, 5);
   assert.deepEqual(backup.plans, [plan]);
   assert.deepEqual(backup.box, {char_325_bison: 3});
   assert.deepEqual(backup.tools.recent, recent);
-  assert.equal(backup.tools.mistakes.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(backup.tools.mistakes)), [
+    knownMistake,
+  ]);
+  assert.deepEqual(backup.skippedTools, {mistakes: 3, recent: 2});
   assert.deepEqual(Object.keys(backup.tools).sort(), ['mistakes', 'recent']);
   assert.equal(parseSettingsBackup(exportMirrorBackup()).tools, undefined);
   for (const tools of [
@@ -157,9 +190,8 @@ test('同季只迁移可复用历史，按预览选择、检测并发、失败�
     {advisor: {}},
     {daily: {}},
     {recent: Array(9).fill(recent[0])},
-    {recent: [{kind: 'op', name: '不存在'}]},
+    {recent: {}},
     {mistakes: Array(151).fill({})},
-    {mistakes: [{...backup.tools.mistakes[0], targetKey: '其他赛季的题型'}]},
   ]) {
     assert.throws(() =>
       parseSettingsBackup(JSON.stringify({...backup, tools})),
@@ -180,7 +212,8 @@ test('同季只迁移可复用历史，按预览选择、检测并发、失败�
     assert.deepEqual(disk, before);
   }
   rejectKey = undefined;
-  disk.set(toolStorageKeys.recent, '[{"kind":"cv","name":"炎"}]');
+  const existingRecent = JSON.stringify([retiredRecent]);
+  disk.set(toolStorageKeys.recent, existingRecent);
   const concurrent = new Map(disk);
   assert.throws(
     () => commitMirrorBackup(preview, backup, options),
@@ -193,8 +226,33 @@ test('同季只迁移可复用历史，按预览选择、检测并发、失败�
     conflict.changes.tools.find((row) => row.id === 'recent').existing,
     1,
   );
-  commitMirrorBackup(conflict, backup, {...options, tools: ['mistakes']});
-  assert.equal(JSON.parse(disk.get(toolStorageKeys.recent))[0].kind, 'cv');
+  const merged = commitMirrorBackup(conflict, backup, {
+    ...options,
+    tools: ['mistakes'],
+  });
+  assert.deepEqual(
+    merged.additions.map((added) => added.name),
+    [plan.name],
+  );
+  assert.deepEqual(JSON.parse(disk.get(BOX_STORAGE_KEY)), {char_325_bison: 3});
+  assert.equal(disk.get(toolStorageKeys.recent), existingRecent);
+  const expiredOnly = parseMigrationBackup(
+    JSON.stringify({...backup, tools: {recent: [retiredRecent]}}),
+  );
+  assert.deepEqual(expiredOnly.tools, {});
+  assert.deepEqual(expiredOnly.skippedTools, {mistakes: 0, recent: 1});
+  const expiredPreview = previewMirrorBackup(expiredOnly);
+  assert.equal(
+    expiredPreview.changes.tools.find((row) => row.id === 'recent').changed,
+    false,
+  );
+  commitMirrorBackup(expiredPreview, expiredOnly, {
+    settings: false,
+    box: false,
+    plans: false,
+    tools: ['recent'],
+  });
+  assert.equal(disk.get(toolStorageKeys.recent), existingRecent);
   const retry = previewMirrorBackup(backup);
   assert.equal(retry.changes.plans, 0);
   assert.deepEqual(

@@ -120,7 +120,9 @@ const wikiSelected = computed(
 .oc.wiki-selected {
   border-color: var(--teal);
   border-left-color: var(--tc);
-  box-shadow: 0 0 0 1px var(--teal), var(--qr-card-shadow);
+  box-shadow:
+    0 0 0 1px var(--teal),
+    var(--qr-card-shadow);
 }
 .operator-card-main {
   display: flex;
@@ -141,7 +143,7 @@ const wikiSelected = computed(
   flex: 0 0 46px;
   width: 46px;
   height: 46px;
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   overflow: hidden;
   background: var(--tc, var(--surface2));
   border-bottom: 3px solid var(--tc, var(--line));
@@ -231,7 +233,7 @@ const wikiSelected = computed(
   min-height: var(--wiki-link-height);
   padding: 1px 4px;
   border: 1px solid color-mix(in srgb, var(--teal) 21%, var(--line));
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   background: var(--surface2);
   font-size: 11px;
   font-weight: 600;

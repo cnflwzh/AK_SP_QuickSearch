@@ -58,6 +58,7 @@ const actions = useQuickrefActions();
 const dialog = ref<HTMLDialogElement | null>(null);
 const main = ref<HTMLDivElement | null>(null);
 const covenantEffects = ref<HTMLElement | null>(null);
+const entitySwapped = ref(false);
 let returnFocus: HTMLElement | null = null;
 const operator = computed(() =>
   props.selection?.kind === 'op' ? OPERATOR[props.selection.name] : undefined,
@@ -210,6 +211,12 @@ const builds = computed(() =>
 watch(
   [() => props.selection, () => props.splitView],
   async ([selection, splitView], [previousSelection]) => {
+    entitySwapped.value = Boolean(
+      selection &&
+      previousSelection &&
+      (selection.kind !== previousSelection.kind ||
+        selection.name !== previousSelection.name),
+    );
     await nextTick();
     // 路由或分屏状态在同一轮更新中变化时，只处理最新的展示状态。
     if (
@@ -272,43 +279,104 @@ onBeforeUnmount(() => dialog.value?.close());
       @keydown.esc.stop.prevent="actions.closeDetail()">
       <div v-if="selection" ref="main" class="sh-main">
         <div
-          v-if="operator"
-          class="sh-h operator-detail-header"
-          :data-t="operator.tier">
-          <img
-            v-if="avatarSrc(operator.name)"
-            class="pic"
-            :src="avatarSrc(operator.name)"
-            alt=""
-            width="80"
-            height="80" />
-          <div class="op-dh-info">
-            <div class="op-dh-eyebrow">
-              <i class="tn">{{ TIER_LABELS[operator.tier] }} 阶</i>
-              <span v-if="operator.stars" class="stars">
-                {{ '★'.repeat(operator.stars) }}
-              </span>
-              <GlossaryText class="op-dh-type" :text="operator.type" />
-              <span v-if="opBanned" class="tag r">本局禁池</span>
-              <span v-if="opRunSlot" class="tag t">
-                {{ opRunSlot.core ? '★ 本局核心' : '✓ 本局主力' }}
-              </span>
-              <span v-else-if="!opBanned && opAltTargets.length" class="tag a">
-                ⇄ 备选·替{{ opAltTargets[0] }}
-              </span>
+          :key="`${selection.kind}:${selection.name}`"
+          :class="{'sh-swap': entitySwapped}">
+          <div
+            v-if="operator"
+            class="sh-h operator-detail-header"
+            :data-t="operator.tier">
+            <img
+              v-if="avatarSrc(operator.name)"
+              class="pic"
+              :src="avatarSrc(operator.name)"
+              alt=""
+              width="80"
+              height="80" />
+            <div class="op-dh-info">
+              <div class="op-dh-eyebrow">
+                <i class="tn">{{ TIER_LABELS[operator.tier] }} 阶</i>
+                <span v-if="operator.stars" class="stars">
+                  {{ '★'.repeat(operator.stars) }}
+                </span>
+                <GlossaryText class="op-dh-type" :text="operator.type" />
+                <span v-if="opBanned" class="tag r">本局禁池</span>
+                <span v-if="opRunSlot" class="tag t">
+                  {{ opRunSlot.core ? '★ 本局核心' : '✓ 本局主力' }}
+                </span>
+                <span
+                  v-else-if="!opBanned && opAltTargets.length"
+                  class="tag a">
+                  ⇄ 备选·替{{ opAltTargets[0] }}
+                </span>
+              </div>
+              <div class="operator-detail-title">
+                <h3 id="detail-title">{{ operator.name }}</h3>
+              </div>
+              <div class="op-dh-covs">
+                <Chip
+                  v-for="name in operator.covenants"
+                  :key="name"
+                  kind="cv"
+                  :name="name" />
+              </div>
             </div>
-            <div class="operator-detail-title">
-              <h3 id="detail-title">{{ operator.name }}</h3>
-            </div>
-            <div class="op-dh-covs">
-              <Chip
-                v-for="name in operator.covenants"
-                :key="name"
-                kind="cv"
-                :name="name" />
+            <div class="operator-detail-controls">
+              <button
+                type="button"
+                class="sh-x"
+                data-close
+                aria-label="关闭"
+                @click="actions.closeDetail()">
+                ✕
+              </button>
+              <div
+                class="operator-detail-actions"
+                role="group"
+                aria-label="干员操作">
+                <button
+                  type="button"
+                  :class="['operator-quick-build', {on: inQuickBuild}]"
+                  :disabled="!inQuickBuild && quickBuildFull"
+                  :title="
+                    quickTargetPreset
+                      ? `流派「${quickTargetPreset.plan.name}」（${quickTargetOps.length}/${MAX_OPS}）`
+                      : '新建我的流派并加入这名干员'
+                  "
+                  @click="onToggleQuickBuild">
+                  {{ quickBuildLabel }}
+                </button>
+                <OperatorRequestButton :names="[operator.name]" />
+                <PrtsLink :name="operator.name" />
+              </div>
             </div>
           </div>
-          <div class="operator-detail-controls">
+          <div v-else-if="equipment" class="sh-h" :data-t="equipment.tier">
+            <img
+              v-if="equipIconSrc(equipment.name)"
+              class="pic e"
+              :src="equipIconSrc(equipment.name)"
+              alt=""
+              width="80"
+              height="80" />
+            <div class="op-dh-info">
+              <div class="op-dh-eyebrow">
+                <i class="tn">{{ TIER_LABELS[equipment.tier] }} 阶</i>
+                <span class="tag a">{{ equipment.price }} 资金</span>
+                <span v-if="eqOwners.length" class="tag t">
+                  ✓ 给{{ eqOwners.join('·') }}
+                </span>
+                <span v-else-if="eqInRec" class="tag t">✓ 本局推荐</span>
+                <span v-else-if="eqCraftsInto.length" class="tag a">
+                  ⇄ 合{{ eqCraftsInto[0] }}
+                </span>
+              </div>
+              <div class="operator-detail-title">
+                <h3 id="detail-title">{{ equipment.name }}</h3>
+              </div>
+              <div v-if="equipment.covenant" class="op-dh-covs">
+                <Chip kind="cv" :name="equipment.covenant" />
+              </div>
+            </div>
             <button
               type="button"
               class="sh-x"
@@ -317,268 +385,218 @@ onBeforeUnmount(() => dialog.value?.close());
               @click="actions.closeDetail()">
               ✕
             </button>
-            <div
-              class="operator-detail-actions"
-              role="group"
-              aria-label="干员操作">
-              <button
-                type="button"
-                :class="['operator-quick-build', {on: inQuickBuild}]"
-                :disabled="!inQuickBuild && quickBuildFull"
-                :title="
-                  quickTargetPreset
-                    ? `流派「${quickTargetPreset.plan.name}」（${quickTargetOps.length}/${MAX_OPS}）`
-                    : '新建我的流派并加入这名干员'
-                "
-                @click="onToggleQuickBuild">
-                {{ quickBuildLabel }}
-              </button>
-              <OperatorRequestButton :names="[operator.name]" />
-              <PrtsLink :name="operator.name" />
-            </div>
           </div>
-        </div>
-        <div v-else-if="equipment" class="sh-h" :data-t="equipment.tier">
-          <img
-            v-if="equipIconSrc(equipment.name)"
-            class="pic e"
-            :src="equipIconSrc(equipment.name)"
-            alt=""
-            width="80"
-            height="80" />
-          <div class="op-dh-info">
-            <div class="op-dh-eyebrow">
-              <i class="tn">{{ TIER_LABELS[equipment.tier] }} 阶</i>
-              <span class="tag a">{{ equipment.price }} 资金</span>
-              <span v-if="eqOwners.length" class="tag t">
-                ✓ 给{{ eqOwners.join('·') }}
-              </span>
-              <span v-else-if="eqInRec" class="tag t">✓ 本局推荐</span>
-              <span v-else-if="eqCraftsInto.length" class="tag a">
-                ⇄ 合{{ eqCraftsInto[0] }}
-              </span>
-            </div>
-            <div class="operator-detail-title">
-              <h3 id="detail-title">{{ equipment.name }}</h3>
-            </div>
-            <div v-if="equipment.covenant" class="op-dh-covs">
-              <Chip kind="cv" :name="equipment.covenant" />
-            </div>
-          </div>
-          <button
-            type="button"
-            class="sh-x"
-            data-close
-            aria-label="关闭"
-            @click="actions.closeDetail()">
-            ✕
-          </button>
-        </div>
-        <div v-else-if="strategy" class="sh-h">
-          <img
-            v-if="portraitSrc(strategy.name)"
-            class="pic s"
-            :src="portraitSrc(strategy.name)"
-            alt=""
-            width="88"
-            height="88" />
-          <div>
-            <div class="row">
-              <Chip
-                v-if="isCoreCovenant(strategy.category)"
-                kind="cv"
-                :name="strategy.category" />
-              <span v-else class="tag">{{ strategy.category }}</span>
-              <span :class="['tag', {t: strategy.unlock === '初始'}]">
-                {{ strategy.unlock }}
-              </span>
-            </div>
-            <div class="operator-detail-title">
-              <h3 id="detail-title">{{ strategy.name }}</h3>
-              <span v-if="stIsPrimary" class="tag a">★ 本局首选</span>
-              <span v-else-if="stInRun" class="tag t">✓ 本局备选</span>
-            </div>
-            <div class="hpbig">
-              <b>{{ strategy.hp }}</b>
-              <div class="trk">
-                <div :style="{width: hpWidth(strategy.hp) + '%'}"></div>
-              </div>
-            </div>
-            <div class="strategy-quick-row">
-              <button
-                type="button"
-                :class="['operator-quick-build', {on: strategyQuickSelected}]"
-                @click="setStrategyInQuickBuild(strategy.name)">
-                {{ strategyQuickLabel }}
-              </button>
-            </div>
-          </div>
-          <button
-            type="button"
-            class="sh-x"
-            data-close
-            aria-label="关闭"
-            @click="actions.closeDetail()">
-            ✕
-          </button>
-        </div>
-        <div class="sh-b">
-          <div v-if="operator && stats" class="cmp2">
+          <div v-else-if="strategy" class="sh-h">
+            <img
+              v-if="portraitSrc(strategy.name)"
+              class="pic s"
+              :src="portraitSrc(strategy.name)"
+              alt=""
+              width="88"
+              height="88" />
             <div>
-              <div class="lb">
-                <span class="tag">初始</span>
-                <small>{{ stats.base }}</small>
-              </div>
-              <span v-html="fx(operator.trait)"></span>
-            </div>
-            <div class="el">
-              <div class="lb">
-                <GlossaryText class="tag a" text="精锐" />
-                <small>{{ stats.elite }}</small>
-              </div>
-              <span v-html="fx(operator.elite)"></span>
-            </div>
-          </div>
-          <div v-else-if="equipment" class="cmp2">
-            <div
-              v-html="
-                `<div class='lb'><span class='tag'>基础</span></div>${fx(equipment.effect)}`
-              "></div>
-            <div
-              class="el"
-              v-html="
-                `<div class='lb'><span class='tag a'>进阶</span></div>${fx(equipment.advanced || equipment.effect)}`
-              "></div>
-          </div>
-          <div v-else-if="strategy" class="ef" style="--c: var(--teal)">
-            <span class="tag t">{{ strategy.skill }}</span>
-            <div v-html="fx(strategy.effect)"></div>
-          </div>
-          <div v-if="operatorRoleEntries.length" class="sh-sec sh-roles-sec">
-            <SectionHeading
-              title="实战职能"
-              desc="点按可筛选同职能干员"
-              variant="plain"
-              :level="5" />
-            <div class="sh-roles-list">
-              <button
-                v-for="item in operatorRoleEntries"
-                :key="item.role"
-                type="button"
-                :class="['sh-role-chip', {'has-cond': !!item.condition}]"
-                :title="`${item.role}：${roleDescMap.get(item.role) ?? ''}${item.condition ? `（触发条件：${item.condition}）` : ''}（点此按该职能筛选干员）`"
-                @click="openRoleFilter(item.role)">
-                <span class="sh-role-name">{{ item.role }}</span>
-                <span v-if="item.condition" class="sh-role-cond">
-                  {{ item.condition }}
+              <div class="row">
+                <Chip
+                  v-if="isCoreCovenant(strategy.category)"
+                  kind="cv"
+                  :name="strategy.category" />
+                <span v-else class="tag">{{ strategy.category }}</span>
+                <span :class="['tag', {t: strategy.unlock === '初始'}]">
+                  {{ strategy.unlock }}
                 </span>
-              </button>
+              </div>
+              <div class="operator-detail-title">
+                <h3 id="detail-title">{{ strategy.name }}</h3>
+                <span v-if="stIsPrimary" class="tag a">★ 本局首选</span>
+                <span v-else-if="stInRun" class="tag t">✓ 本局备选</span>
+              </div>
+              <div class="hpbig">
+                <b>{{ strategy.hp }}</b>
+                <div class="trk">
+                  <div :style="{width: hpWidth(strategy.hp) + '%'}"></div>
+                </div>
+              </div>
+              <div class="strategy-quick-row">
+                <button
+                  type="button"
+                  :class="['operator-quick-build', {on: strategyQuickSelected}]"
+                  @click="setStrategyInQuickBuild(strategy.name)">
+                  {{ strategyQuickLabel }}
+                </button>
+              </div>
             </div>
+            <button
+              type="button"
+              class="sh-x"
+              data-close
+              aria-label="关闭"
+              @click="actions.closeDetail()">
+              ✕
+            </button>
           </div>
-          <div
-            v-else-if="equipment && equipment.roles?.length"
-            class="sh-sec sh-roles-sec">
-            <SectionHeading
-              title="实战职能"
-              desc="点按可查看同职能干员"
-              variant="plain"
-              :level="5" />
-            <div class="sh-roles-list">
-              <button
-                v-for="role in equipment.roles"
-                :key="role"
-                type="button"
-                class="sh-role-chip"
-                :title="`${role}：${roleDescMap.get(role) ?? ''}（点此查看同职能干员）`"
-                @click="openRoleFilter(role)">
-                <span class="sh-role-name">{{ role }}</span>
-              </button>
+          <div class="sh-b">
+            <div v-if="operator && stats" class="cmp2">
+              <div>
+                <div class="lb">
+                  <span class="tag">初始</span>
+                  <small>{{ stats.base }}</small>
+                </div>
+                <span v-html="fx(operator.trait)"></span>
+              </div>
+              <div class="el">
+                <div class="lb">
+                  <GlossaryText class="tag a" text="精锐" />
+                  <small>{{ stats.elite }}</small>
+                </div>
+                <span v-html="fx(operator.elite)"></span>
+              </div>
             </div>
-          </div>
-          <div
-            v-if="equipment && quickTargetPreset && quickTargetOps.length"
-            class="sh-sec sh-eq-assign">
-            <SectionHeading
-              :title="`配给「${quickTargetPreset.plan.name}」`"
-              variant="plain"
-              :level="5" />
-            <div class="row">
-              <button
-                v-for="slot in quickTargetOps"
-                :key="slot.name"
-                type="button"
-                :class="['sh-eq-slot', {on: slot.eq.includes(equipment.name)}]"
-                :disabled="
-                  !slot.eq.includes(equipment.name) && slot.eq.length >= MAX_EQ
-                "
-                :title="
-                  slot.eq.includes(equipment.name)
-                    ? `从 ${slot.name} 卸下${equipment.name}`
-                    : slot.eq.length >= MAX_EQ
-                      ? `${slot.name} 装备已满 ${MAX_EQ}/${MAX_EQ}`
-                      : `给 ${slot.name} 佩戴${equipment.name}`
-                "
-                @click="toggleEquipInQuickBuild(slot.name, equipment.name)">
-                <img
-                  v-if="avatarSrc(slot.name)"
-                  :src="avatarSrc(slot.name)"
-                  alt=""
-                  width="20"
-                  height="20" />
-                <span>{{ slot.name }}</span>
-                <small>
-                  {{
-                    slot.eq.includes(equipment.name)
-                      ? '✓'
-                      : `${slot.eq.length}/${MAX_EQ}`
-                  }}
-                </small>
-              </button>
+            <div v-else-if="equipment" class="cmp2">
+              <div
+                v-html="
+                  `<div class='lb'><span class='tag'>基础</span></div>${fx(equipment.effect)}`
+                "></div>
+              <div
+                class="el"
+                v-html="
+                  `<div class='lb'><span class='tag a'>进阶</span></div>${fx(equipment.advanced || equipment.effect)}`
+                "></div>
             </div>
-          </div>
-          <div v-if="equipmentRecipes.length" class="sh-sec">
-            <SectionHeading title="组合配方" variant="plain" :level="5" />
+            <div v-else-if="strategy" class="ef" style="--c: var(--teal)">
+              <span class="tag t">{{ strategy.skill }}</span>
+              <div v-html="fx(strategy.effect)"></div>
+            </div>
+            <div v-if="operatorRoleEntries.length" class="sh-sec sh-roles-sec">
+              <SectionHeading
+                title="实战职能"
+                desc="点按可筛选同职能干员"
+                variant="plain"
+                :level="5" />
+              <div class="sh-roles-list">
+                <button
+                  v-for="item in operatorRoleEntries"
+                  :key="item.role"
+                  type="button"
+                  :class="['sh-role-chip', {'has-cond': !!item.condition}]"
+                  :title="`${item.role}：${roleDescMap.get(item.role) ?? ''}${item.condition ? `（触发条件：${item.condition}）` : ''}（点此按该职能筛选干员）`"
+                  @click="openRoleFilter(item.role)">
+                  <span class="sh-role-name">{{ item.role }}</span>
+                  <span v-if="item.condition" class="sh-role-cond">
+                    {{ item.condition }}
+                  </span>
+                </button>
+              </div>
+            </div>
             <div
-              v-for="recipe in equipmentRecipes"
-              :key="recipe[2]"
-              class="row eq-formula">
-              <Chip kind="eq" :name="recipe[0]" />
-              <span aria-hidden="true">＋</span>
-              <Chip kind="eq" :name="recipe[1]" />
-              <span aria-hidden="true">→</span>
-              <Chip kind="eq" :name="recipe[2]" />
+              v-else-if="equipment && equipment.roles?.length"
+              class="sh-sec sh-roles-sec">
+              <SectionHeading
+                title="实战职能"
+                desc="点按可查看同职能干员"
+                variant="plain"
+                :level="5" />
+              <div class="sh-roles-list">
+                <button
+                  v-for="role in equipment.roles"
+                  :key="role"
+                  type="button"
+                  class="sh-role-chip"
+                  :title="`${role}：${roleDescMap.get(role) ?? ''}（点此查看同职能干员）`"
+                  @click="openRoleFilter(role)">
+                  <span class="sh-role-name">{{ role }}</span>
+                </button>
+              </div>
             </div>
-          </div>
-          <div v-if="builds.length" class="sh-sec">
-            <SectionHeading title="推荐流派" variant="plain" :level="5" />
-            <div class="row">
-              <Chip
-                v-for="name in builds"
-                :key="name"
-                kind="build"
-                :name="name" />
+            <div
+              v-if="equipment && quickTargetPreset && quickTargetOps.length"
+              class="sh-sec sh-eq-assign">
+              <SectionHeading
+                :title="`配给「${quickTargetPreset.plan.name}」`"
+                variant="plain"
+                :level="5" />
+              <div class="row">
+                <button
+                  v-for="slot in quickTargetOps"
+                  :key="slot.name"
+                  type="button"
+                  :class="[
+                    'sh-eq-slot',
+                    {on: slot.eq.includes(equipment.name)},
+                  ]"
+                  :disabled="
+                    !slot.eq.includes(equipment.name) &&
+                    slot.eq.length >= MAX_EQ
+                  "
+                  :title="
+                    slot.eq.includes(equipment.name)
+                      ? `从 ${slot.name} 卸下${equipment.name}`
+                      : slot.eq.length >= MAX_EQ
+                        ? `${slot.name} 装备已满 ${MAX_EQ}/${MAX_EQ}`
+                        : `给 ${slot.name} 佩戴${equipment.name}`
+                  "
+                  @click="toggleEquipInQuickBuild(slot.name, equipment.name)">
+                  <img
+                    v-if="avatarSrc(slot.name)"
+                    :src="avatarSrc(slot.name)"
+                    alt=""
+                    width="20"
+                    height="20" />
+                  <span>{{ slot.name }}</span>
+                  <small>
+                    {{
+                      slot.eq.includes(equipment.name)
+                        ? '✓'
+                        : `${slot.eq.length}/${MAX_EQ}`
+                    }}
+                  </small>
+                </button>
+              </div>
             </div>
-          </div>
-          <div v-if="mates.length" class="sh-sec">
-            <SectionHeading
-              title="同盟约 · 同阶"
-              :count="`${mates.length} 名`"
-              variant="plain"
-              :level="5" />
-            <div class="row">
-              <Chip
-                v-for="mate in mates"
-                :key="mate.name"
-                kind="op"
-                :name="mate.name" />
+            <div v-if="equipmentRecipes.length" class="sh-sec">
+              <SectionHeading title="组合配方" variant="plain" :level="5" />
+              <div
+                v-for="recipe in equipmentRecipes"
+                :key="recipe[2]"
+                class="row eq-formula">
+                <Chip kind="eq" :name="recipe[0]" />
+                <span aria-hidden="true">＋</span>
+                <Chip kind="eq" :name="recipe[1]" />
+                <span aria-hidden="true">→</span>
+                <Chip kind="eq" :name="recipe[2]" />
+              </div>
+            </div>
+            <div v-if="builds.length" class="sh-sec">
+              <SectionHeading title="推荐流派" variant="plain" :level="5" />
+              <div class="row">
+                <Chip
+                  v-for="name in builds"
+                  :key="name"
+                  kind="build"
+                  :name="name" />
+              </div>
+            </div>
+            <div v-if="mates.length" class="sh-sec">
+              <SectionHeading
+                title="同盟约 · 同阶"
+                :count="`${mates.length} 名`"
+                variant="plain"
+                :level="5" />
+              <div class="row">
+                <Chip
+                  v-for="mate in mates"
+                  :key="mate.name"
+                  kind="op"
+                  :name="mate.name" />
+              </div>
             </div>
           </div>
         </div>
       </div>
       <aside
         v-if="operator && showCovenantEffects"
+        :key="operator.name"
         ref="covenantEffects"
-        class="sh-side"
+        :class="['sh-side', {'sh-swap': entitySwapped}]"
         aria-label="盟约效果"
         tabindex="0">
         <div class="sd-k">盟约效果</div>
@@ -759,7 +777,7 @@ onBeforeUnmount(() => dialog.value?.close());
   min-height: 34px;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--teal) 40%, var(--line2));
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   background: color-mix(in srgb, var(--teal) 9%, var(--surface2));
   color: var(--teal);
   font: inherit;
@@ -806,7 +824,7 @@ onBeforeUnmount(() => dialog.value?.close());
   min-height: 34px;
   padding: 3px 8px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   background: var(--surface2);
   color: var(--ink);
   font: inherit;
@@ -894,6 +912,25 @@ onBeforeUnmount(() => dialog.value?.close());
 .sh-side:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+.sh-swap {
+  animation: sh-entity-in 0.18s
+    var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+@keyframes sh-entity-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh-swap {
+    animation: none !important;
+  }
+}
+:global(:root[data-motion='reduce'] .sh-swap) {
+  animation: none !important;
 }
 
 /* 按左侧实际宽度调整详情布局，避免沿用整个浏览器宽度挤压两栏。 */

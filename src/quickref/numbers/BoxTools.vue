@@ -31,12 +31,16 @@ import {
   setOperatorRanks,
 } from '../../lib/box/store.ts';
 import {prefersReducedMotion} from '../../lib/ui/dom.ts';
+import {visibleChromeHeight} from '../components/useScrollDock.ts';
 import {lazyView} from '../../lib/ui/lazyView.ts';
 import {nameScore, normalize} from '../../lib/ui/match.ts';
 import OperatorRosterSources, {
   type RosterSource,
 } from '../components/OperatorRosterSources.vue';
-import {subTabPanelAttrs, type SubTabDirection} from '../components/SubTabs.vue';
+import {
+  subTabPanelAttrs,
+  type SubTabDirection,
+} from '../components/SubTabs.vue';
 import BoxBonusRules from './BoxBonusRules.vue';
 import BoxOperatorCard from './BoxOperatorCard.vue';
 import BoxPlannerPanel from './BoxPlannerPanel.vue';
@@ -100,6 +104,9 @@ const GROUP_MODES = [
   {id: 'covenant', label: '按盟约'},
 ] as const;
 const GROUP_MODE_LABELS = GROUP_MODES.map((mode) => mode.label);
+const GROUP_MODE_OPTIONS: readonly SelectOption<number>[] = GROUP_MODES.map(
+  (mode, value) => ({value, label: mode.label}),
+);
 
 const FILTER_LABELS: Readonly<Record<CategoryFilter, string>> = {
   all: '全部干员',
@@ -491,16 +498,19 @@ async function toggleEditMode(): Promise<void> {
     rosterSource.value === 'selectable'
       ? roster.value?.rosterFilters
       : fixedRosterFilters.value;
-  if (!bar || !filters) return;
+  bar?.focus({preventScroll: true});
+  if (!filters) return;
 
-  // 两份名单都紧接各自的筛选栏。给吸顶导航和可能换行的画笔栏留出实际高度。
-  const stickyTop = parseFloat(getComputedStyle(bar).top);
-  const listTop = window.scrollY + filters.getBoundingClientRect().bottom;
-  bar.focus({preventScroll: true});
-  window.scrollTo({
-    top: listTop - stickyTop - bar.offsetHeight,
-    behavior: prefersReducedMotion() ? 'instant' : 'smooth',
-  });
+  const rect = filters.getBoundingClientRect();
+  if (rect.top > window.innerHeight * 0.48) {
+    window.scrollTo({
+      top: Math.max(
+        0,
+        window.scrollY + rect.top - visibleChromeHeight.value - 52,
+      ),
+      behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+    });
+  }
 }
 
 function onCardClick(op: Operator): void {
@@ -814,238 +824,308 @@ function resetFilters(): void {
       <BoxBonusRules />
     </section>
 
-    <section
-      v-if="editMode"
-      ref="editorBar"
-      tabindex="-1"
-      class="nc bx-editor-bar panel-reveal"
-      aria-label="画笔标注模式工具栏">
-      <div class="bx-editor-row">
-        <div class="bx-brush">
-          <span class="bx-edit-badge">标注模式</span>
-          <Segmented
-            :labels="brushes.map((b) => b.label)"
-            :active="brushIndex"
-            attr="box-brush"
-            @change="brushIndex = $event" />
-        </div>
-        <div class="bx-actions">
-          <ConfirmButton
-            v-if="currentBrush === -1"
-            label="当前列表全标「未持有」"
-            :confirm-label="`清除筛选内 ${brushTargets.length} 人的标记`"
-            :disabled="!brushTargets.length"
-            :reset-key="brushTargets"
-            @confirm="applyBrushToVisible" />
-          <button
-            v-else
-            type="button"
-            class="btn"
-            :disabled="!brushTargets.length"
-            @click="applyBrushToVisible">
-            当前列表全标「{{ brushes[brushIndex].label }}」
-          </button>
-          <ConfirmButton
-            v-if="hasAnyMarked"
-            label="清空全部"
-            confirm-label="确认清空"
-            :reset-key="`${rosterSource}:${editMode}`"
-            @confirm="confirmClearAll" />
-          <button type="button" class="btn p" @click="toggleEditMode">
-            完成编辑
-          </button>
-        </div>
-      </div>
-      <p class="bx-editor-hint">
-        <template v-if="isBorrowBrush">
-          「已借用」画笔适用于
-          {{ BORROWABLE_SIX_STARS.length }}
-          名非特许六星，批量标记会跳过已持有干员（当前已借
-          <b>{{ rankCounts.borrowed }} / {{ BORROW_LIMIT }}</b>
-          名）；借用干员在局内无自持加成，属性等效精0。
-        </template>
-        <template v-else>
-          点干员卡片标为「{{
-            brushes[brushIndex].label
-          }}」，再点一次退回未持有。
-        </template>
-      </p>
-    </section>
+    <BoxPlannerPanel />
 
-    <OperatorRosterSources
-      ref="roster"
-      v-model="rosterSource"
-      panel-id="box-roster-panel"
-      :tab-level="2"
-      show-ranks
-      :brush="editMode ? currentBrush : undefined"
-      @paint="paintOperator"
-      @switch="rosterDir = $event" />
     <StatusNotice
       v-if="notice"
       tone="info"
       :message="notice"
       dismissible
       @dismiss="notice = ''" />
-    <div
-      v-if="rosterSource === 'fixed'"
-      v-bind="
-        ADDITIONAL_OPERATORS.length
-          ? subTabPanelAttrs('box-roster-panel', rosterSource)
-          : undefined
-      "
-      :class="['bx-fixed-pane', {'subtab-panel': !!rosterDir}]"
-      :data-dir="rosterDir || undefined">
-      <BoxPlannerPanel />
-      <section
-        ref="fixedRosterFilters"
-        class="nc bx-toolbar"
-        aria-label="列表筛选与分组">
-        <div class="bx-filter-row">
-          <SearchInput
-            v-model="search"
-            class="bx-search"
-            placeholder="搜干员名 / 拼音 / 盟约 / 替补干员…"
-            aria-label="搜索干员" />
-          <SelectInput
-            v-model="tierFilter"
-            :options="TIER_FILTER_OPTIONS"
-            highlight-active
-            aria-label="按等阶筛选" />
-          <SelectInput
-            v-model="covenant"
-            :options="COVENANT_FILTER_OPTIONS"
-            highlight-active
-            aria-label="按盟约筛选" />
-          <Segmented
-            :labels="GROUP_MODE_LABELS"
-            :active="groupModeIndex"
-            attr="box-group-mode"
-            aria-label="干员分组方式"
-            @change="groupModeIndex = $event" />
-          <span class="bx-count">
-            共
-            <b>{{ filteredOperators.length }}</b>
-            名
+
+    <OperatorRosterSources
+      ref="roster"
+      v-model="rosterSource"
+      panel-id="box-roster-panel"
+      :tab-level="2"
+      sticky
+      show-ranks
+      :brush="editMode ? currentBrush : undefined"
+      @paint="paintOperator"
+      @switch="rosterDir = $event">
+      <template #source-extra="{scrollToAnchor}">
+        <Segmented
+          v-if="rosterSource === 'fixed'"
+          class="bx-pc-group-seg"
+          :labels="GROUP_MODE_LABELS"
+          :active="groupModeIndex"
+          attr="box-group-mode"
+          aria-label="干员分组方式"
+          @change="
+            (idx) => {
+              groupModeIndex = idx;
+              scrollToAnchor?.();
+            }
+          " />
+        <button
+          v-if="rosterSource !== 'substitute'"
+          type="button"
+          :class="['btn', 'bx-inline-edit-btn', {active: editMode}]"
+          :aria-pressed="editMode"
+          @click="toggleEditMode">
+          <span class="bx-pc-edit-text">
+            {{ editMode ? '✓ 完成标注' : '✎ 标注练度' }}
           </span>
+          <span class="bx-mobile-edit-text">
+            {{ editMode ? '✓ 完成' : '✎ 标注' }}
+          </span>
+        </button>
+      </template>
+
+      <template #fixed-toolbar="{scrollToAnchor}">
+        <div
+          ref="fixedRosterFilters"
+          class="bx-toolbar"
+          role="region"
+          aria-label="列表筛选">
+          <div class="bx-filter-row">
+            <SearchInput
+              v-model="search"
+              class="bx-search"
+              placeholder="搜干员名 / 拼音 / 盟约 / 替补…"
+              aria-label="搜索干员" />
+            <SelectInput
+              v-model="groupModeIndex"
+              class="bx-mobile-group-sel"
+              :options="GROUP_MODE_OPTIONS"
+              :default-value="0"
+              idle-label="按状态"
+              compact
+              highlight-active
+              aria-label="干员分组方式"
+              @change="() => scrollToAnchor?.()" />
+            <SelectInput
+              v-model="tierFilter"
+              class="bx-compact-sel"
+              :options="TIER_FILTER_OPTIONS"
+              idle-label="等阶"
+              highlight-active
+              aria-label="按等阶筛选"
+              @change="() => scrollToAnchor?.()" />
+            <SelectInput
+              v-model="covenant"
+              class="bx-compact-sel"
+              :options="COVENANT_FILTER_OPTIONS"
+              idle-label="盟约"
+              highlight-active
+              aria-label="按盟约筛选"
+              @change="() => scrollToAnchor?.()" />
+            <span class="bx-count">
+              共
+              <b>{{ filteredOperators.length }}</b>
+              名
+            </span>
+          </div>
+
+          <div
+            :class="['bx-drawer', {open: activeFilters.length > 0}]"
+            :inert="!activeFilters.length"
+            :aria-hidden="!activeFilters.length ? 'true' : undefined">
+            <div class="bx-drawer-inner">
+              <div class="bx-active-filters">
+                <span class="bx-kicker">当前筛选</span>
+                <button
+                  v-for="item in activeFilters"
+                  :key="item.key"
+                  type="button"
+                  class="bx-filter-chip"
+                  :title="`清除${item.label}`"
+                  @click="item.clear()">
+                  <span>{{ item.label }}</span>
+                  <i aria-hidden="true">×</i>
+                </button>
+                <button
+                  type="button"
+                  class="bx-clear-all"
+                  @click="resetFilters">
+                  重置全部
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <template #toolbar-drawer>
+        <div
+          :class="[
+            'bx-drawer',
+            'bx-editor-drawer',
+            {open: editMode && rosterSource !== 'substitute'},
+          ]"
+          :inert="!(editMode && rosterSource !== 'substitute')"
+          :aria-hidden="
+            !(editMode && rosterSource !== 'substitute') ? 'true' : undefined
+          ">
+          <div class="bx-drawer-inner">
+            <section
+              ref="editorBar"
+              tabindex="-1"
+              class="nc bx-editor-bar"
+              aria-label="画笔标注模式工具栏">
+              <div class="bx-editor-row">
+                <div class="bx-brush">
+                  <span class="bx-edit-badge">标注模式</span>
+                  <Segmented
+                    :labels="brushes.map((b) => b.label)"
+                    :active="brushIndex"
+                    attr="box-brush"
+                    @change="brushIndex = $event" />
+                </div>
+                <div class="bx-actions">
+                  <ConfirmButton
+                    v-if="currentBrush === -1"
+                    label="当前列表全标「未持有」"
+                    :confirm-label="`清除筛选内 ${brushTargets.length} 人的标记`"
+                    :disabled="!brushTargets.length"
+                    :reset-key="brushTargets"
+                    @confirm="applyBrushToVisible" />
+                  <button
+                    v-else
+                    type="button"
+                    class="btn"
+                    :disabled="!brushTargets.length"
+                    @click="applyBrushToVisible">
+                    当前列表全标「{{ brushes[brushIndex].label }}」
+                  </button>
+                  <ConfirmButton
+                    v-if="hasAnyMarked"
+                    label="清空全部"
+                    confirm-label="确认清空"
+                    :reset-key="`${rosterSource}:${editMode}`"
+                    @confirm="confirmClearAll" />
+                  <button type="button" class="btn p" @click="toggleEditMode">
+                    完成编辑
+                  </button>
+                </div>
+              </div>
+              <p class="bx-editor-hint">
+                <template v-if="isBorrowBrush">
+                  「已借用」画笔适用于
+                  {{ BORROWABLE_SIX_STARS.length }}
+                  名非特许六星，批量标记会跳过已持有干员（当前已借
+                  <b>{{ rankCounts.borrowed }} / {{ BORROW_LIMIT }}</b>
+                  名）；借用干员在局内无自持加成，属性等效精0。
+                </template>
+                <template v-else>
+                  点干员卡片标为「{{
+                    brushes[brushIndex]?.label ?? ''
+                  }}」，再点一次退回未持有。
+                </template>
+              </p>
+            </section>
+          </div>
+        </div>
+      </template>
+
+      <div
+        v-if="rosterSource === 'fixed'"
+        v-bind="
+          ADDITIONAL_OPERATORS.length
+            ? subTabPanelAttrs('box-roster-panel', rosterSource)
+            : undefined
+        "
+        :class="['bx-fixed-pane', {'subtab-panel': !!rosterDir}]"
+        :data-dir="rosterDir || undefined">
+        <div class="bx-groups">
+          <template v-if="groupMode === 'status'">
+            <section
+              v-for="group in statusGroups"
+              :key="group.id"
+              class="bx-group">
+              <SectionHeading
+                variant="dot"
+                :accent="BUCKET_ACCENT[group.id]"
+                :title="group.title"
+                :count="
+                  group.id === 'borrowed'
+                    ? `${group.items.length} / ${BORROW_LIMIT} 名`
+                    : `${group.items.length} 名`
+                "
+                :count-tone="
+                  group.id === 'borrowed' && rankCounts.borrowed > BORROW_LIMIT
+                    ? 'danger'
+                    : 'default'
+                "
+                :desc="group.desc"
+                :level="3" />
+
+              <div class="bx-grid">
+                <BoxOperatorCard
+                  v-for="op in group.items"
+                  :key="op.avatar"
+                  :op="op"
+                  :rank="opRank(op)"
+                  :brush="editMode ? currentBrush : undefined"
+                  @activate="onCardClick" />
+              </div>
+            </section>
+          </template>
+
+          <template v-else>
+            <section
+              v-for="group in rosterGroups"
+              :key="group.title"
+              class="bx-group">
+              <header class="bx-group-head" :data-t="group.tier">
+                <i v-if="group.tier" class="bx-tier-badge">{{ group.title }}</i>
+                <h3
+                  v-else
+                  class="bx-group-title bx-covenant-title"
+                  :style="{color: color(group.title)}">
+                  <CovenantIcon :name="group.title" />
+                  {{ group.title }}
+                </h3>
+                <span class="bx-group-desc">
+                  已激活
+                  <b>{{ group.activeCount }}</b>
+                  · 自持 {{ group.ownedCount }} / {{ group.items.length }} 名
+                  <template v-if="group.borrowedCount > 0">
+                    ·
+                    <em class="bx-tier-borrowed">
+                      已借 {{ group.borrowedCount }} 名
+                    </em>
+                  </template>
+                  <template v-if="group.unborrowedCount > 0">
+                    ·
+                    <em class="bx-tier-unborrowed">
+                      可借 6★ {{ group.unborrowedCount }} 名
+                    </em>
+                  </template>
+                </span>
+                <span class="bx-group-line" aria-hidden="true"></span>
+              </header>
+
+              <div class="bx-grid">
+                <BoxOperatorCard
+                  v-for="op in group.items"
+                  :key="op.avatar"
+                  :op="op"
+                  :rank="opRank(op)"
+                  :brush="editMode ? currentBrush : undefined"
+                  :hide-tier="!!group.tier"
+                  @activate="onCardClick" />
+              </div>
+            </section>
+          </template>
+
+          <EmptyState
+            v-if="!filteredOperators.length"
+            card
+            message="当前筛选下没有匹配的干员"
+            action-label="重置筛选条件"
+            @action="resetFilters" />
         </div>
 
-        <div v-if="activeFilters.length" class="bx-active-filters">
-          <span class="bx-kicker">当前筛选</span>
-          <button
-            v-for="item in activeFilters"
-            :key="item.key"
-            type="button"
-            class="bx-filter-chip"
-            :title="`清除${item.label}`"
-            @click="item.clear()">
-            <span>{{ item.label }}</span>
-            <i aria-hidden="true">×</i>
-          </button>
-          <button type="button" class="bx-clear-all" @click="resetFilters">
-            重置全部
-          </button>
-        </div>
-      </section>
-
-      <div class="bx-groups">
-        <template v-if="groupMode === 'status'">
-          <section
-            v-for="group in statusGroups"
-            :key="group.id"
-            class="bx-group">
-            <SectionHeading
-              variant="dot"
-              :accent="BUCKET_ACCENT[group.id]"
-              :title="group.title"
-              :count="
-                group.id === 'borrowed'
-                  ? `${group.items.length} / ${BORROW_LIMIT} 名`
-                  : `${group.items.length} 名`
-              "
-              :count-tone="
-                group.id === 'borrowed' && rankCounts.borrowed > BORROW_LIMIT
-                  ? 'danger'
-                  : 'default'
-              "
-              :desc="group.desc"
-              :level="3" />
-
-            <div class="bx-grid">
-              <BoxOperatorCard
-                v-for="op in group.items"
-                :key="op.avatar"
-                :op="op"
-                :rank="opRank(op)"
-                :brush="editMode ? currentBrush : undefined"
-                @activate="onCardClick" />
-            </div>
-          </section>
-        </template>
-
-        <template v-else>
-          <section
-            v-for="group in rosterGroups"
-            :key="group.title"
-            class="bx-group">
-            <header class="bx-group-head" :data-t="group.tier">
-              <i v-if="group.tier" class="bx-tier-badge">{{ group.title }}</i>
-              <h3
-                v-else
-                class="bx-group-title bx-covenant-title"
-                :style="{color: color(group.title)}">
-                <CovenantIcon :name="group.title" />
-                {{ group.title }}
-              </h3>
-              <span class="bx-group-desc">
-                已激活
-                <b>{{ group.activeCount }}</b>
-                · 自持 {{ group.ownedCount }} / {{ group.items.length }} 名
-                <template v-if="group.borrowedCount > 0">
-                  ·
-                  <em class="bx-tier-borrowed">
-                    已借 {{ group.borrowedCount }} 名
-                  </em>
-                </template>
-                <template v-if="group.unborrowedCount > 0">
-                  ·
-                  <em class="bx-tier-unborrowed">
-                    可借 6★ {{ group.unborrowedCount }} 名
-                  </em>
-                </template>
-              </span>
-              <span class="bx-group-line" aria-hidden="true"></span>
-            </header>
-
-            <div class="bx-grid">
-              <BoxOperatorCard
-                v-for="op in group.items"
-                :key="op.avatar"
-                :op="op"
-                :rank="opRank(op)"
-                :brush="editMode ? currentBrush : undefined"
-                :hide-tier="!!group.tier"
-                @activate="onCardClick" />
-            </div>
-          </section>
-        </template>
-
-        <EmptyState
-          v-if="!filteredOperators.length"
-          card
-          message="当前筛选下没有匹配的干员"
-          action-label="重置筛选条件"
-          @action="resetFilters" />
+        <p class="nt-footnote">
+          固定名单共
+          {{ rankCounts.total }}
+          名可持有干员。默认处于安全浏览模式，点干员卡片看详情；点击「✎
+          编辑练度」可标记自持等级或助战借用。数据仅存本机浏览器，可在「设置 →
+          配置备份」随配置迁移。
+        </p>
       </div>
-
-      <p class="nt-footnote">
-        固定名单共
-        {{ rankCounts.total }}
-        名可持有干员。默认处于安全浏览模式，点干员卡片看详情；点击「✎
-        编辑练度」可标记自持等级或助战借用。数据仅存本机浏览器，可在「设置 →
-        配置备份」随配置迁移。
-      </p>
-    </div>
+    </OperatorRosterSources>
   </div>
 </template>
 
@@ -1180,10 +1260,18 @@ function resetFilters(): void {
   font-size: 12.5px;
   font-weight: 600;
 }
-.bx-edit-btn.active {
+.bx-edit-btn.active,
+.bx-inline-edit-btn.active {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
+}
+.bx-inline-edit-btn {
+  min-height: 36px;
+  padding: 4px 11px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .bx-stacked-bar {
@@ -1227,7 +1315,7 @@ function resetFilters(): void {
   display: grid;
   gap: 6px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--surface2);
   align-content: start;
@@ -1316,7 +1404,7 @@ function resetFilters(): void {
   gap: 2px;
   min-height: 46px;
   padding: 6px 8px;
-  border-radius: 7px;
+  border-radius: var(--r-inner);
   border: 1px solid var(--line);
   border-left: 3px solid var(--line2);
   background: var(--surface);
@@ -1490,15 +1578,39 @@ function resetFilters(): void {
   text-overflow: ellipsis;
 }
 
-/* ---------- 可开关的编辑画笔工具栏 ---------- */
+/* ---------- 折叠抽屉（激活筛选项 & 画笔标注工具栏共用顺滑展开） ---------- */
+.bx-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.16s ease;
+}
+.bx-drawer.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+.bx-drawer-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.bx-drawer-inner > * {
+  transform: translateY(-5px);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bx-drawer.open > .bx-drawer-inner > * {
+  transform: translateY(0);
+}
+
+/* ---------- 可开关的编辑画笔工具栏（内嵌于统一吸顶栏，零重叠） ---------- */
 .bx-editor-bar {
-  position: sticky;
-  top: var(--qbar-height, 0px);
-  z-index: 5;
-  align-self: start;
   display: grid;
   gap: 7px;
-  padding: 10px 14px;
+  margin-top: 2px;
+  padding: 9px 12px;
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   border-left: 3px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 7%, var(--surface));
@@ -1518,7 +1630,7 @@ function resetFilters(): void {
 }
 .bx-edit-badge {
   padding: 3px 8px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--accent);
   color: var(--accent-ink);
   font-size: 11.5px;
@@ -1545,11 +1657,11 @@ function resetFilters(): void {
   font-size: 12.5px;
 }
 
-/* ---------- 精简筛选栏 + 当前激活条件 ---------- */
+/* ---------- 精简筛选栏（与上方来源切换栏左边缘严格齐平） ---------- */
 .bx-toolbar {
   display: grid;
-  gap: 8px;
-  padding: 10px 14px;
+  gap: 0;
+  padding: 0;
 }
 .bx-filter-row {
   display: flex;
@@ -1558,8 +1670,8 @@ function resetFilters(): void {
   gap: 8px;
 }
 .bx-filter-row .bx-search {
-  flex: 1 1 180px;
-  min-width: 130px;
+  flex: 1 1 200px;
+  min-width: 140px;
 }
 .bx-count {
   margin-left: auto;
@@ -1576,7 +1688,8 @@ function resetFilters(): void {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding-top: 7px;
+  margin-top: 6px;
+  padding-top: 6px;
   border-top: 1px dashed var(--line);
 }
 .bx-filter-chip {
@@ -1667,7 +1780,7 @@ function resetFilters(): void {
   font-style: normal;
   font: 700 12.5px/1 var(--fn);
   padding: 4px 8px;
-  border-radius: 5px;
+  border-radius: var(--r-xs);
   background: color-mix(in srgb, var(--tc, var(--ink2)) 16%, var(--surface2));
   color: var(--tc, var(--ink));
   border: 1px solid color-mix(in srgb, var(--tc, var(--line2)) 40%, var(--line));
@@ -1701,6 +1814,45 @@ function resetFilters(): void {
     grid-column: 1 / -1;
   }
 }
+.bx-mobile-group-sel,
+.bx-mobile-edit-text {
+  display: none;
+}
+@container box-tools (max-width: 680px) {
+  .bx-pc-group-seg,
+  .bx-pc-edit-text,
+  .bx-count {
+    display: none !important;
+  }
+  .bx-mobile-edit-text {
+    display: inline;
+  }
+  .bx-inline-edit-btn {
+    padding: 3px 9px;
+    font-size: 12px;
+  }
+  .bx-mobile-group-sel {
+    display: inline-flex;
+    flex: none;
+  }
+  .bx-filter-row {
+    flex-wrap: nowrap;
+    gap: 5px;
+    padding-top: 3px;
+  }
+  .bx-filter-row .bx-search {
+    flex: 1 1 80px;
+    min-width: 0;
+  }
+  .bx-compact-sel :deep(.q-select-trigger) {
+    min-height: 34px;
+    padding: 3px 22px 3px 8px;
+    font-size: 12px;
+  }
+  .bx-compact-sel :deep(.q-select-chevron) {
+    right: 6px;
+  }
+}
 @container box-tools (max-width: 520px) {
   .bx-editor-bar {
     padding: 8px;
@@ -1719,9 +1871,6 @@ function resetFilters(): void {
     flex: auto;
     min-height: 34px;
     padding-inline: 4px;
-  }
-  .bx-filter-row .bx-search {
-    flex-basis: 100%;
   }
   .bx-grid {
     grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
@@ -1754,10 +1903,13 @@ function resetFilters(): void {
   .bx-cat-num {
     font-size: 15.5px;
   }
-  .bx-editor-bar,
-  .bx-toolbar {
-    padding: 8px 10px;
-    gap: 6px;
+  .bx-editor-bar {
+    padding: 7px 10px;
+    gap: 5px;
+  }
+  .bx-inline-edit-btn {
+    min-height: 34px;
+    padding: 3px 9px;
   }
   .bx-editor-hint,
   .bx-group-desc {
@@ -1767,5 +1919,17 @@ function resetFilters(): void {
     grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
     gap: 6px;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bx-drawer,
+  .bx-drawer-inner > *,
+  .bx-stacked-bar i {
+    transition: none !important;
+  }
+}
+:global(:root[data-motion='reduce'] .bx-drawer),
+:global(:root[data-motion='reduce'] .bx-drawer-inner > *),
+:global(:root[data-motion='reduce'] .bx-stacked-bar i) {
+  transition: none !important;
 }
 </style>

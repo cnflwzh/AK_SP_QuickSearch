@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {copyPosterPng} from '../../lib/ui/canvasPoster.ts';
-import {computed, onBeforeUnmount, ref} from 'vue';
+import {computed, onBeforeUnmount, ref, watch} from 'vue';
 import {formatPlanShareText, type Plan} from '../../lib/plans/index.ts';
 import {downloadBlob} from '../../lib/ui/download.ts';
 import {serializePlanBackup} from '../../lib/plans/backup.ts';
@@ -18,9 +18,31 @@ const guideText = computed(() =>
   formatPlanShareText(props.plan, share.value.link),
 );
 const showPreview = ref(false);
+const showImagePreview = ref(false);
+const previewImageUrl = ref('');
 const copied = ref('');
 let copyTimer: ReturnType<typeof setTimeout> | undefined;
-onBeforeUnmount(() => clearTimeout(copyTimer));
+let previewRequest = 0;
+function revokePreviewUrl(): void {
+  if (previewImageUrl.value) {
+    URL.revokeObjectURL(previewImageUrl.value);
+    previewImageUrl.value = '';
+  }
+}
+onBeforeUnmount(() => {
+  clearTimeout(copyTimer);
+  previewRequest++;
+  revokePreviewUrl();
+});
+watch(
+  () => props.plan,
+  () => {
+    previewRequest++;
+    showImagePreview.value = false;
+    revokePreviewUrl();
+  },
+  {deep: true},
+);
 function markCopied(what: string): void {
   clearTimeout(copyTimer);
   copied.value = what;
@@ -55,6 +77,34 @@ async function buildImageBlob(snapshot: Plan, url: string): Promise<Blob> {
   if (!blob) throw new Error('Image export failed');
   return blob;
 }
+async function toggleImagePreview(): Promise<void> {
+  if (showImagePreview.value) {
+    showImagePreview.value = false;
+    return;
+  }
+  if (previewImageUrl.value) {
+    showImagePreview.value = true;
+    return;
+  }
+  if (imageBusy.value) return;
+  const req = ++previewRequest;
+  imageBusy.value = 'preview';
+  imageError.value = '';
+  const snapshot: Plan = JSON.parse(JSON.stringify(props.plan));
+  try {
+    const blob = await buildImageBlob(snapshot, share.value.qrLink);
+    if (req !== previewRequest) return;
+    revokePreviewUrl();
+    previewImageUrl.value = URL.createObjectURL(blob);
+    showImagePreview.value = true;
+  } catch {
+    if (req === previewRequest) {
+      imageError.value = '图片预览生成失败，请重试。';
+    }
+  } finally {
+    if (imageBusy.value === 'preview') imageBusy.value = '';
+  }
+}
 async function saveImage(): Promise<void> {
   if (imageBusy.value) return;
   imageBusy.value = 'save';
@@ -77,7 +127,10 @@ async function copyImage(): Promise<void> {
   const snapshot: Plan = JSON.parse(JSON.stringify(props.plan));
   try {
     // 绘图会异步加载头像；在点击事件内发起写入，避免生成图片期间用户激活失效。
-    if (await copyPosterPng(buildImageBlob(snapshot, share.value.qrLink)) !== 'copied') {
+    if (
+      (await copyPosterPng(buildImageBlob(snapshot, share.value.qrLink))) !==
+      'copied'
+    ) {
       throw new Error('Clipboard unavailable');
     }
     markCopied('img');
@@ -152,11 +205,25 @@ async function copyImage(): Promise<void> {
       <span class="hint">
         {{
           qrFits
-            ? '终盘配装与阶段概览，扫码可导入完整方案。'
-            : '终盘配装与阶段概览，发送时可附上方案文件。'
+            ? '战术海报概览，扫码可直接导入完整方案。'
+            : '战术海报概览，发送时可附上方案文件。'
         }}
       </span>
       <span class="share-btns">
+        <button
+          type="button"
+          :class="{on: showImagePreview}"
+          :aria-expanded="showImagePreview"
+          :disabled="!!imageBusy && imageBusy !== 'preview'"
+          @click="toggleImagePreview">
+          {{
+            imageBusy === 'preview'
+              ? '生成中…'
+              : showImagePreview
+                ? '收起海报'
+                : '预览海报'
+          }}
+        </button>
         <button
           v-if="canCopyImage"
           type="button"
@@ -170,10 +237,18 @@ async function copyImage(): Promise<void> {
                 : '复制图片'
           }}
         </button>
-        <button type="button" :disabled="!!imageBusy" @click="saveImage">
+        <button
+          type="button"
+          class="pri"
+          :disabled="!!imageBusy"
+          @click="saveImage">
           {{ imageBusy === 'save' ? '生成中…' : '保存图片' }}
         </button>
       </span>
+    </div>
+    <div v-if="showImagePreview && previewImageUrl" class="pl-poster-preview">
+      <img :src="previewImageUrl" alt="流派分享海报预览" />
+      <small>电脑可右键复制，手机可长按图片直接保存转发</small>
     </div>
     <div v-if="share.code" class="pl-code">
       <span class="k">{{ plan.skland ? '完整分享码' : '分享码' }}</span>
@@ -200,11 +275,13 @@ async function copyImage(): Promise<void> {
       " />
     <div class="pl-code pl-code-wrap">
       <span class="k">方案文件</span>
-      <span class="hint">{{
-        plan.skland
-          ? '包含当前阵容、森空岛原文链接和原文快照。'
-          : '包含完整内容，可在流派页选择「导入文件」。'
-      }}</span>
+      <span class="hint">
+        {{
+          plan.skland
+            ? '包含当前阵容、森空岛原文链接和原文快照。'
+            : '包含完整内容，可在流派页选择「导入文件」。'
+        }}
+      </span>
       <span class="share-btns">
         <button type="button" @click="savePlanFile">下载 JSON</button>
       </span>
@@ -262,7 +339,7 @@ async function copyImage(): Promise<void> {
   margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--surface2);
   color: var(--ink);
   font-family: inherit;
@@ -273,6 +350,26 @@ async function copyImage(): Promise<void> {
   max-height: 180px;
   overflow: auto;
   user-select: text;
+}
+.pl-poster-preview {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface2);
+}
+.pl-poster-preview img {
+  display: block;
+  max-width: min(100%, 580px);
+  height: auto;
+  border-radius: var(--r-sm);
+  box-shadow: 0 8px 24px -8px rgba(10, 20, 32, 0.22);
+}
+.pl-poster-preview small {
+  font-size: 11.5px;
+  color: var(--ink3);
 }
 @media (max-height: 600px) {
   .pl-guide-preview {

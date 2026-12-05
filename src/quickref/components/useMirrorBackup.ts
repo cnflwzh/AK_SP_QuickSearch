@@ -1,7 +1,10 @@
 import {onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef} from 'vue';
 import {useRouter} from 'vue-router';
 import {SEASON_META} from '../../../data/index.ts';
-import {isLegacyOrigin, migrationPeer} from '../../lib/settings/domainMigration.ts';
+import {
+  isLegacyOrigin,
+  migrationPeer,
+} from '../../lib/settings/domainMigration.ts';
 import {trackMigrationEvent} from '../../lib/runtime/analytics.ts';
 import {
   mirrorEntry,
@@ -58,12 +61,8 @@ function useExchange(exportText: ExportText, receive?: Receive) {
   function detached(entry: NonNullable<typeof mirrorEntry>) {
     const {peer, direction} = entry;
     if (direction === 'fetch') {
-      const file =
-        peer.origin === migrationPeer(location.origin)?.origin
-          ? '迁移备份文件'
-          : '配置文件';
       finish(
-        `无法将存档传回${peer.name}。请在这里下载${file}，再到${peer.name}导入。`,
+        `无法将存档传回${peer.name}。请在这里点「导出备份」，再到${peer.name}点「选择文件恢复」。`,
         true,
       );
     } else {
@@ -139,7 +138,12 @@ function useExchange(exportText: ExportText, receive?: Receive) {
         (active.phase === 'command' || active.phase === 'backup') &&
         typeof data.text === 'string'
       ) {
-        receive(data.text, active.peer, active.remoteSeason, active.child ? 'one_click' : 'retrieve');
+        receive(
+          data.text,
+          active.peer,
+          active.remoteSeason,
+          active.child ? 'one_click' : 'retrieve',
+        );
         post(active, 'received');
         finish('');
         if (active.child) window.opener = null;
@@ -178,8 +182,8 @@ function useExchange(exportText: ExportText, receive?: Receive) {
           active.phase === 'send'
             ? `如果${active.peer.name}已在独立应用中打开，请在该应用的「站点间存档交接」中从本站取回存档。`
             : active.peer.origin === migrationPeer(location.origin)?.origin
-              ? '也可以到存档所在站下载迁移备份，再回到接收站点「选择文件导入」。'
-              : '也可以从存档所在站复制配置文本或导出配置文件，到接收站导入。';
+              ? '也可以到存档所在站点「导出备份」，再回到接收站点「选择文件恢复」。'
+              : '也可以从存档所在站点「导出备份」，再到接收站点「选择文件恢复」。';
         finish(`连接已中断。请允许浏览器打开新窗口后重试。${note}`, true);
       }
     }, 500);
@@ -289,4 +293,3 @@ export function useMirrorBackup(exportText: ExportText, receive: Receive) {
     cancel,
   };
 }
-

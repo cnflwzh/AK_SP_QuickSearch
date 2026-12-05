@@ -115,13 +115,13 @@ function acceptImport(andRun = false): void {
       <input
         v-model="importText"
         class="pl-paste"
-        placeholder="粘贴分享码、森空岛链接或整段分享文案"
+        placeholder="粘贴森空岛攻略链接、流派分享码或整段分享文案…"
         aria-label="流派分享码或链接"
         @input="clearFileImport" />
       <button v-if="canReadClipboard" type="button" @click="pasteImport">
         粘贴
       </button>
-      <button type="button" @click="planFile?.click()">导入文件</button>
+      <button type="button" @click="planFile?.click()">选 JSON 文件</button>
       <input
         ref="planFile"
         hidden

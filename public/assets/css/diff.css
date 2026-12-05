@@ -169,14 +169,14 @@
 .nc {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--r-lg);
 }
 
 /* ---------- 图解看板共享卡片、按钮与涨跌角标（供全部子面板复用） ---------- */
 .ig-card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   padding: 14px 16px;
   box-shadow: var(--shadow);
   display: grid;
@@ -189,7 +189,7 @@
   flex: none;
   min-height: 34px;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: var(--surface);
   color: var(--teal);
@@ -232,7 +232,7 @@
 .df-rev-card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   padding: 12px 14px;
   box-shadow: var(--shadow);
   display: grid;
@@ -250,7 +250,7 @@
   display: grid;
   gap: 6px;
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   min-width: 0;
 }
@@ -339,7 +339,7 @@
   min-width: 38px;
   min-height: 38px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: var(--surface2);
   color: var(--ink2);
@@ -498,7 +498,7 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line2));
   background: var(--accent-soft);
   font-size: 13px;
@@ -604,7 +604,7 @@ body[data-page='diff'] :is(.df-toolbar-view button, .subtabs.is-l3 .subtabs-btn,
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   margin-bottom: 10px;
   border: 1px solid var(--line2);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   overflow: hidden;
   background: var(--surface);
   box-shadow: 0 4px 12px -6px rgba(18, 34, 32, 0.22);
@@ -621,7 +621,7 @@ body[data-page='diff'] :is(.df-toolbar-view button, .subtabs.is-l3 .subtabs-btn,
   margin-bottom: 10px;
   padding: 5px 10px;
   border: 1px solid var(--line2);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--surface);
   box-shadow: 0 4px 12px -6px rgba(18, 34, 32, 0.2);
   min-width: 0;
@@ -845,32 +845,32 @@ ins.df-tok-add {
   }
 }
 
-/* ---------- 减弱动画 ---------- */
+/* ---------- 切换过渡与减弱动画 ---------- */
 .subtab-panel {
-  animation: df-subtab-fade 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: df-subtab-fade 0.2s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)) 0.015s backwards;
 }
 .subtab-panel[data-dir="next"] {
-  animation: df-subtab-next 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: df-subtab-next 0.21s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)) 0.015s backwards;
 }
 .subtab-panel[data-dir="prev"] {
-  animation: df-subtab-prev 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: df-subtab-prev 0.21s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)) 0.015s backwards;
 }
 @keyframes df-subtab-fade {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translate3d(0, 5px, 0);
   }
 }
 @keyframes df-subtab-next {
   from {
     opacity: 0;
-    transform: translateX(8px);
+    transform: translate3d(14px, 4px, 0);
   }
 }
 @keyframes df-subtab-prev {
   from {
     opacity: 0;
-    transform: translateX(-8px);
+    transform: translate3d(-14px, 4px, 0);
   }
 }
 

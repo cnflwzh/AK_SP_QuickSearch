@@ -24,7 +24,7 @@ import {
 import {routeQuery, updateQuery} from '../../router/navigation.ts';
 import {queryText} from '../../router/location.ts';
 import {runLeaderKey, setRunLeader} from '../planStore.ts';
-import {state, setLeader} from '../state.ts';
+import {state} from '../state.ts';
 import Segmented from './Segmented.vue';
 import SelectInput, {type SelectOption} from './SelectInput.vue';
 import SubTabs, {type SubTabItem} from './SubTabs.vue';
@@ -203,13 +203,6 @@ function leaderBriefText(): string {
     @keydown.enter="onTermInteract"
     @keydown.space="onTermInteract">
     <header class="lwd-h">
-      <button
-        type="button"
-        class="lw-back"
-        aria-label="返回 Boss 列表"
-        @click="setLeader('')">
-        ‹
-      </button>
       <img
         class="lw-pic"
         :src="portrait"

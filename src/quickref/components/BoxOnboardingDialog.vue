@@ -133,7 +133,7 @@ function goImport(): void {
   margin: auto;
   padding: 20px 20px 16px;
   border: 1px solid var(--line2);
-  border-radius: 14px;
+  border-radius: var(--r-xl);
   background: var(--surface);
   color: var(--ink);
   box-shadow:
@@ -141,9 +141,13 @@ function goImport(): void {
     0 2px 8px rgba(10, 22, 20, 0.1);
   overflow-y: auto;
 }
+.box-onboarding[open] {
+  animation: bo-modal-in 0.22s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
 .box-onboarding::backdrop {
   background: rgba(10, 18, 20, 0.52);
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(3px);
+  animation: bo-backdrop-in 0.18s ease;
 }
 .bo-head {
   display: flex;
@@ -172,13 +176,21 @@ function goImport(): void {
   width: 34px;
   height: 34px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-inner);
   background: var(--surface2);
   color: var(--ink3);
   font-size: 13px;
   display: grid;
   place-items: center;
   cursor: pointer;
+  transition:
+    border-color 0.14s ease,
+    color 0.14s ease,
+    transform 0.15s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.bo-close:active {
+  transform: scale(0.94);
+  transition-duration: 0.055s;
 }
 .bo-close:hover {
   border-color: var(--accent);
@@ -203,7 +215,7 @@ function goImport(): void {
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--teal);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: var(--surface2);
 }
 .bo-points b {
@@ -254,5 +266,30 @@ function goImport(): void {
   .bo-foot {
     margin-top: 6px;
   }
+}
+@keyframes bo-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.975);
+  }
+}
+@keyframes bo-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .box-onboarding[open],
+  .box-onboarding::backdrop,
+  .bo-close {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+:global(:root[data-motion='reduce'] .box-onboarding[open]),
+:global(:root[data-motion='reduce'] .box-onboarding::backdrop),
+:global(:root[data-motion='reduce'] .bo-close) {
+  animation: none !important;
+  transition: none !important;
 }
 </style>

@@ -178,18 +178,22 @@ function start(method: 'file' | 'paste'): void {
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--line2);
-  border-radius: 12px;
+  border-radius: var(--r-xl);
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow);
 }
 .box-import-guide[open] {
-  animation: shin 0.25s ease-out;
+  animation: guide-modal-in 0.22s
+    var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
   display: flex;
   flex-direction: column;
 }
 .box-import-guide::backdrop {
   background: rgb(9 18 20 / 56%);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: guide-backdrop-in 0.18s ease;
 }
 header,
 .guide-actions {
@@ -274,5 +278,26 @@ p {
   .btn {
     min-height: 34px;
   }
+}
+@keyframes guide-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.975);
+  }
+}
+@keyframes guide-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .box-import-guide[open],
+  .box-import-guide::backdrop {
+    animation: none !important;
+  }
+}
+:global(:root[data-motion='reduce'] .box-import-guide[open]),
+:global(:root[data-motion='reduce'] .box-import-guide::backdrop) {
+  animation: none !important;
 }
 </style>

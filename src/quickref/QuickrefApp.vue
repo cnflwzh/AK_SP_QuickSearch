@@ -24,15 +24,17 @@ import {
   TIER_LABELS,
 } from '../../data/index.ts';
 import {OWNABLE_OPERATORS} from '../lib/box/model.ts';
-import {boxSeasonCount, boxStorageWriteFailed, hasAnyBox, initBoxStorageSync} from '../lib/box/store.ts';
+import {
+  boxSeasonCount,
+  boxStorageWriteFailed,
+  hasAnyBox,
+  initBoxStorageSync,
+} from '../lib/box/store.ts';
 import {initialNoticeComplete} from '../lib/ui/initialNotice.ts';
 import {prefersReducedMotion} from '../lib/ui/dom.ts';
 import {useComponentErrorDiagnostics} from '../lib/runtime/diagnosticErrors.ts';
 import ViewportSizeBadge from '../lib/ui/ViewportSizeBadge.vue';
-import {
-  settings,
-  visibleContentTabs,
-} from '../lib/settings/index.ts';
+import {settings, visibleContentTabs} from '../lib/settings/index.ts';
 import {
   state,
   setTab,
@@ -59,7 +61,13 @@ import {
   tabLocation,
   updateQuery,
 } from '../router/navigation.ts';
-import {flushSave, isRunBannedOp, presetOf, presets, runBans} from './planStore.ts';
+import {
+  flushSave,
+  isRunBannedOp,
+  presetOf,
+  presets,
+  runBans,
+} from './planStore.ts';
 import {
   clearRecent,
   recentItems,
@@ -75,20 +83,38 @@ import {
 import {lazyView} from '../lib/ui/lazyView.ts';
 import CovenantIcon from './components/CovenantIcon.vue';
 import PrtsPanel from './components/PrtsPanel.vue';
-import {activeBreakpoints, isFloatingWindow, navigationLayout} from '../lib/ui/windowMode.ts';
-import {mirrorEntryToken, mirrorReloadNotice} from '../lib/settings/mirrorSite.ts';
+import {
+  activeBreakpoints,
+  isFloatingWindow,
+  navigationLayout,
+} from '../lib/ui/windowMode.ts';
+import {
+  mirrorEntryToken,
+  mirrorReloadNotice,
+} from '../lib/settings/mirrorSite.ts';
 import {provideWikiPanel} from './wikiPanel.ts';
 import {trackQuickrefClick} from './uiAnalytics.ts';
 import SkipLink from '../lib/ui/SkipLink.vue';
 import PwaInstallNotice from '../lib/ui/PwaInstallNotice.vue';
 import SectionHeading from './components/SectionHeading.vue';
+import RunBanner from './components/RunBanner.vue';
+import {useSlidingPill} from './components/useSlidingPill.ts';
+import {
+  setQbarHeight,
+  useRootScrollDock,
+  visibleChromeHeight,
+} from './components/useScrollDock.ts';
 
 useComponentErrorDiagnostics();
+const {qbarTucked, scrolledPastTop, revealScrollDock, lockDock} =
+  useRootScrollDock();
 const wikiPanel = provideWikiPanel();
 const DetailSheet = lazyView(() => import('./components/DetailSheet.vue'));
 const SearchView = lazyView(() => import('./views/SearchView.vue'));
 // 首访公告处理完后才可能弹出 Box 引导，首屏不必等待它的脚本与样式。
-const BoxOnboardingDialog = defineAsyncComponent(() => import('./components/BoxOnboardingDialog.vue'));
+const BoxOnboardingDialog = defineAsyncComponent(
+  () => import('./components/BoxOnboardingDialog.vue'),
+);
 const TAB_META: Record<TabId, {label: string; count: number | ''}> = {
   // 速览：全部盟约效果平铺；盟约详情：单个盟约的成员、叠层、装备策略
   fx: {label: '速览', count: ''},
@@ -132,9 +158,12 @@ const query = ref(renderedQuery.value);
 const composing = ref(false);
 const searchFocused = ref(false);
 const hideBannedSearchOperators = ref(false);
-watch(() => runBans.value.length, (count) => {
-  if (count === 0) hideBannedSearchOperators.value = false;
-});
+watch(
+  () => runBans.value.length,
+  (count) => {
+    if (count === 0) hideBannedSearchOperators.value = false;
+  },
+);
 const searching = computed(() => !!query.value.trim());
 const showRecentTray = computed(
   () => !showingRouteStatus.value && searchFocused.value && !searching.value,
@@ -197,21 +226,79 @@ function openRecent(item: RecentItem): void {
   }
   openDetail(item.kind, item.name);
 }
+const headerEl = ref<HTMLElement | null>(null);
+const headerOutOfView = ref(false);
 const searchInput = ref<HTMLInputElement | null>(null);
 const searchBar = ref<HTMLDivElement | null>(null);
-const navigationWidth = ref(0);
+const navigationWidth = ref(
+  typeof window !== 'undefined' ? window.innerWidth : 1024,
+);
 const view = ref<HTMLElement | null>(null);
 const tabBar = ref<HTMLElement | null>(null);
 const tabsMoreLeft = ref(false);
 const tabsMoreRight = ref(false);
-/** 点 Tab 和左右滑动共用：按目标 Tab 的方向滑入新页面。 */
-const slide = ref<'' | 'l' | 'r'>('');
+/** 点 Tab 和左右滑动共用：按目标 Tab 的方向滑入新页面，奇偶交替确保同向连点也能重播动画。 */
+const slide = ref<'' | 'l1' | 'l2' | 'r1' | 'r2'>('');
+let slideParity: 1 | 2 = 1;
 let tabScrollFrame = 0;
 let navigationResizeObserver: ResizeObserver | undefined;
+let headerObserver: IntersectionObserver | undefined;
+
+const barSearchMode = computed<'split' | 'inline' | 'takeover'>(() => {
+  if (navigationLayout.value.search === 'takeover') return 'takeover';
+  if (navigationLayout.value.search === 'inline') return 'inline';
+  if (navigationWidth.value <= activeBreakpoints.value.searchTakeoverWidth) {
+    return 'takeover';
+  }
+  if (navigationWidth.value <= 860) return 'inline';
+  return 'split';
+});
+
+const showDockedBoxLink = computed(
+  () =>
+    !isFloatingWindow.value &&
+    barSearchMode.value === 'split' &&
+    navigationWidth.value >= 980 &&
+    (!settings.showHeader ||
+      !navigationLayout.value.showHeader ||
+      headerOutOfView.value),
+);
+
+const tabLayoutSignature = computed(
+  () =>
+    `${settings.showTabCounts ? 1 : 0}:${barSearchMode.value}:` +
+    tabs.value.map((t) => `${t.id}|${t.label}|${t.count}`).join(','),
+);
+const {
+  pill: tabPill,
+  animated: tabPillAnimated,
+  pillStyle: tabPillStyle,
+} = useSlidingPill({
+  trackRef: tabBar,
+  activeSelector: 'a.on',
+  activeSource: () => currentRoute.value.meta.tab ?? '',
+  layoutSource: tabLayoutSignature,
+});
 const detail = computed(() =>
   showingRouteStatus.value
     ? null
     : (detailFromId(queryText(currentRoute.value.query, 'card')) ?? null),
+);
+let releaseDockLock: (() => void) | undefined;
+watchEffect(() => {
+  const shouldLock = searching.value || searchFocused.value || !!detail.value;
+  if (shouldLock && !releaseDockLock) {
+    releaseDockLock = lockDock();
+  } else if (!shouldLock && releaseDockLock) {
+    releaseDockLock();
+    releaseDockLock = undefined;
+  }
+});
+watch(
+  () => currentRoute.value.path,
+  () => {
+    revealScrollDock();
+  },
 );
 // 首次打开详情才加载弹层；之后保留实例，让原生 dialog 关闭时还原焦点。
 const mountDetail = ref(!!detail.value);
@@ -227,7 +314,7 @@ const scrollBehavior = (): ScrollBehavior =>
 const topOf = (element: Element): number =>
   element.getBoundingClientRect().top +
   window.scrollY -
-  (searchBar.value?.offsetHeight ?? 0);
+  visibleChromeHeight.value;
 watch([currentRoute, renderedQuery], ([route], [previous]) => {
   clearTimeout(searchTimer);
   query.value = renderedQuery.value;
@@ -341,8 +428,10 @@ watch(
     const order = tabs.value.map((item) => item.id);
     const nextIndex = order.indexOf(tab);
     const prevIndex = order.indexOf(previous);
-    slide.value =
+    slideParity = slideParity === 1 ? 2 : 1;
+    const dir =
       nextIndex >= 0 && prevIndex >= 0 && nextIndex < prevIndex ? 'r' : 'l';
+    slide.value = `${dir}${slideParity}`;
   },
 );
 watch(
@@ -434,17 +523,26 @@ provide(quickrefActionsKey, {
   openTraining,
   pickCovenant,
 });
-/** ✕：清空并留在搜索框；矮窗口下搜索框平时只是一个图标，✕ 直接清空并收起 */
+/** ✕：桌面分栏保留焦点方便重输；紧凑伸缩模式下直接清空并收起回到栏目。 */
 function clearAndFocus(): void {
-  const compact = navigationLayout.value.search !== 'row';
+  const compact = barSearchMode.value !== 'split';
   if (query.value && !compact) {
     clearSearch();
     searchInput.value?.focus();
     return;
   }
   clearSearch();
+  searchFocused.value = false;
   if (document.activeElement instanceof HTMLElement)
     document.activeElement.blur();
+}
+
+function onSearchBoxClick(): void {
+  revealScrollDock();
+  searchFocused.value = true;
+  if (document.activeElement !== searchInput.value) {
+    searchInput.value?.focus();
+  }
 }
 
 /* ---------- 左右滑动切换大 Tab ----------
@@ -537,6 +635,8 @@ function keydown(event: KeyboardEvent): void {
     !detail.value
   ) {
     event.preventDefault();
+    revealScrollDock();
+    searchFocused.value = true;
     searchInput.value?.focus();
     searchInput.value?.select();
   } else if (
@@ -582,7 +682,8 @@ async function onSearchEnter(event: KeyboardEvent): Promise<void> {
     currentRoute.value.path !== submittedPath ||
     renderedQuery.value !== submittedQuery ||
     query.value.trim() !== submittedQuery
-  ) return;
+  )
+    return;
 
   const submittedRoute = currentRoute.value;
   const ranking = await import('./searchRanking.ts').catch(() => undefined);
@@ -590,7 +691,8 @@ async function onSearchEnter(event: KeyboardEvent): Promise<void> {
     composing.value ||
     currentRoute.value !== submittedRoute ||
     query.value.trim() !== submittedQuery
-  ) return;
+  )
+    return;
   if (!ranking) {
     routeNotice.value = '搜索暂时无法加载，请检查网络后重试。';
     return;
@@ -623,7 +725,7 @@ onMounted(() => {
           // 吸顶工具栏和文档滚动区域共用顶栏实测高度，避免键盘焦点被遮住。
           const height =
             entry.borderBoxSize?.[0]?.blockSize ?? searchBar.value.offsetHeight;
-          document.documentElement.style.setProperty('--qbar-height', `${height}px`);
+          setQbarHeight(height);
         } else if (entry.target === tabBar.value) {
           updateTabOverflow();
           scheduleTabScroll();
@@ -634,13 +736,33 @@ onMounted(() => {
       navigationResizeObserver.observe(searchBar.value, {box: 'border-box'});
     if (tabBar.value) navigationResizeObserver.observe(tabBar.value);
   }
+  if (typeof IntersectionObserver !== 'undefined') {
+    headerObserver = new IntersectionObserver(
+      (entries) => {
+        headerOutOfView.value = !(entries[0]?.isIntersecting ?? false);
+      },
+      {threshold: 0},
+    );
+    watch(
+      headerEl,
+      (el, prev) => {
+        if (prev) headerObserver?.unobserve(prev);
+        if (el) headerObserver?.observe(el);
+        else headerOutOfView.value = true;
+      },
+      {immediate: true},
+    );
+  }
   document.addEventListener('keydown', keydown);
   document.addEventListener('click', outsidePicker);
 });
 onUnmounted(() => {
   cancelAnimationFrame(tabScrollFrame);
   clearTimeout(searchTimer);
+  releaseDockLock?.();
+  releaseDockLock = undefined;
   navigationResizeObserver?.disconnect();
+  headerObserver?.disconnect();
   document.documentElement.style.removeProperty('--qbar-height');
   document.removeEventListener('keydown', keydown);
   document.removeEventListener('click', outsidePicker);
@@ -654,45 +776,135 @@ onUnmounted(() => {
     <ViewportSizeBadge v-if="settings.developerMode" />
     <div class="quickref-content" :inert="wikiPanel.isOpen.value && !!detail">
       <SkipLink target-id="view" sticky-header="#qbar" />
-      <header v-if="settings.showHeader && navigationLayout.showHeader" class="wrap qhead">
-        <h1>
-          卫戍速查
-          <small>{{ SEASON_META.title }}</small>
-        </h1>
-        <div class="qhead-actions">
-          <RouterLink
-            v-if="!isFloatingWindow"
-            to="/box"
-            :class="[
-              'box-mini',
-              {
-                on: currentRoute.name === 'box',
-                filled: boxSeasonCount > 0,
-              },
-            ]"
-            :aria-current="currentRoute.name === 'box' ? 'page' : undefined"
-            title="管理个人干员练度与自持加成 Box">
-            <template v-if="boxSeasonCount">
-              我的 Box
-              <b>{{ boxSeasonCount }}/{{ OWNABLE_OPERATORS.length }}</b>
+      <RunBanner
+        v-if="!showingRouteStatus"
+        :focus="
+          currentRoute.meta.tab === 'cv' && !renderedQuery
+            ? state.covenant
+            : undefined
+        " />
+      <header
+        v-if="settings.showHeader && navigationLayout.showHeader"
+        ref="headerEl"
+        class="qhead-band">
+        <div class="wrap qhead">
+          <h1>
+            卫戍速查
+            <small>{{ SEASON_META.title }}</small>
+          </h1>
+          <div class="qhead-actions">
+            <RouterLink
+              v-if="!isFloatingWindow"
+              to="/box"
+              :class="[
+                'box-mini',
+                {
+                  on: currentRoute.name === 'box',
+                  filled: boxSeasonCount > 0,
+                },
+              ]"
+              :aria-current="currentRoute.name === 'box' ? 'page' : undefined"
+              title="管理个人干员练度与自持加成 Box">
+              <template v-if="boxSeasonCount">
+                我的 Box
+                <b>{{ boxSeasonCount }}/{{ OWNABLE_OPERATORS.length }}</b>
+              </template>
+              <template v-else>导入 Box</template>
+            </RouterLink>
+            <template
+              v-if="
+                navigationLayout.showGuide &&
+                (!wikiPanel.isOpen.value ||
+                  navigationWidth > activeBreakpoints.wideGuideWidth)
+              ">
+              <a class="guide-mini" href="/guide.html">图解教程 ▸</a>
+              <a class="guide-mini diff-mini" href="/diff.html">更新对比 ▸</a>
             </template>
-            <template v-else>导入 Box</template>
-          </RouterLink>
-          <template v-if="navigationLayout.showGuide && (!wikiPanel.isOpen.value || navigationWidth > activeBreakpoints.wideGuideWidth)">
-            <a class="guide-mini" href="/guide.html">图解教程 ▸</a>
-            <a class="guide-mini diff-mini" href="/diff.html">更新对比 ▸</a>
-          </template>
+          </div>
         </div>
       </header>
       <div
         id="qbar"
         ref="searchBar"
-        :data-search-layout="navigationLayout.search"
-        :class="['qbar', {searching}]"
+        :data-search-layout="barSearchMode"
+        :class="[
+          'qbar',
+          {
+            searching,
+            'is-scrolled': scrolledPastTop,
+            'is-tucked': qbarTucked,
+            'is-search-open': searchFocused || searching,
+          },
+        ]"
         @focusout="onSearchFocusOut">
-        <div class="wrap">
+        <div class="wrap qbar-row">
+          <div
+            :class="[
+              'tabs-wrap',
+              {'more-l': tabsMoreLeft, 'more-r': tabsMoreRight},
+            ]">
+            <nav
+              id="tabs"
+              ref="tabBar"
+              class="tabs"
+              aria-label="速查栏目"
+              @scroll.passive="updateTabOverflow">
+              <span
+                v-if="tabPill.visible"
+                :class="[
+                  'tabs-pill',
+                  {animated: tabPillAnimated, muted: searching},
+                ]"
+                aria-hidden="true"
+                :style="tabPillStyle" />
+              <TransitionGroup
+                :css="false"
+                :name="
+                  currentRoute.meta.tab === 'se' ? 'top-tab-sort' : undefined
+                ">
+                <RouterLink
+                  v-for="tab in tabs"
+                  :key="tab.id"
+                  :to="tabLocation(tab.id)"
+                  :data-tab="tab.id"
+                  :data-analytics-action="tab.label"
+                  data-analytics-group="主导航"
+                  :class="{
+                    on: currentRoute.meta.tab === tab.id,
+                    'is-pill-fallback':
+                      currentRoute.meta.tab === tab.id && !tabPill.visible,
+                  }"
+                  :aria-current="
+                    currentRoute.meta.tab === tab.id ? 'page' : undefined
+                  ">
+                  {{ tab.label }}
+                  <i v-if="tab.count">{{ tab.count }}</i>
+                </RouterLink>
+              </TransitionGroup>
+            </nav>
+          </div>
+          <Transition name="qbar-chip">
+            <RouterLink
+              v-if="showDockedBoxLink"
+              to="/box"
+              :class="[
+                'qbar-box-chip',
+                {
+                  on: currentRoute.name === 'box',
+                  filled: boxSeasonCount > 0,
+                },
+              ]"
+              :aria-current="currentRoute.name === 'box' ? 'page' : undefined"
+              title="管理个人干员练度与自持加成 Box">
+              <span>Box</span>
+              <b v-if="boxSeasonCount">{{ boxSeasonCount }}</b>
+            </RouterLink>
+          </Transition>
           <div class="search-anchor">
-            <label id="sbox" :class="['search', {has: searching}]">
+            <label
+              id="sbox"
+              :class="['search', {has: searching}]"
+              @click="onSearchBoxClick">
               <svg
                 viewBox="0 0 24 24"
                 aria-hidden="true"
@@ -703,12 +915,19 @@ onUnmounted(() => {
                 <circle cx="11" cy="11" r="7" />
                 <path d="M20 20l-3.5-3.5" />
               </svg>
+              <span
+                v-if="barSearchMode !== 'split' && !searchFocused && !searching"
+                class="search-trigger-label"
+                aria-hidden="true">
+                速查
+              </span>
               <input
                 id="q"
                 ref="searchInput"
                 type="search"
                 :value="query"
-                placeholder="干员 / 装备 / 策略 / 盟约 / 敌人 / 机制，支持拼音（Enter 直开首项）"
+                placeholder="搜干员 / 装备 / 策略 / 盟约 / 拼音…"
+                title="干员 / 装备 / 策略 / 盟约 / 敌人 / 机制，支持拼音（Enter 直开首项）"
                 autocomplete="off"
                 aria-label="搜索"
                 :aria-controls="showRecentTray ? 'recent-tray' : undefined"
@@ -724,7 +943,7 @@ onUnmounted(() => {
                 type="button"
                 class="x"
                 aria-label="清空或收起搜索"
-                @click.prevent="clearAndFocus">
+                @click.stop.prevent="clearAndFocus">
                 ✕
               </button>
             </label>
@@ -762,7 +981,9 @@ onUnmounted(() => {
                       :title="`${RECENT_KIND_LABEL[item.kind]} · ${item.name}`"
                       @mousedown.prevent
                       @click="openRecent(item)">
-                      <CovenantIcon v-if="item.kind === 'cv'" :name="item.name" />
+                      <CovenantIcon
+                        v-if="item.kind === 'cv'"
+                        :name="item.name" />
                       <img
                         v-else-if="recentThumb(item)"
                         :src="recentThumb(item)"
@@ -780,7 +1001,11 @@ onUnmounted(() => {
                 <section class="search-tray-section">
                   <SectionHeading title="常用速查" variant="plain" :level="2" />
                   <p class="search-tray-hint">
-                    支持汉字、拼音首字母与空格组合<template v-if="exampleSearchTerm">（如 {{ exampleSearchTerm }}）</template>
+                    支持汉字、拼音首字母与空格组合（Enter 直开首项
+                    <template v-if="exampleSearchTerm">
+                      ，如 {{ exampleSearchTerm }}
+                    </template>
+                    ）
                   </p>
                   <div class="search-tray-chips">
                     <button
@@ -796,39 +1021,6 @@ onUnmounted(() => {
                 </section>
               </div>
             </Transition>
-          </div>
-          <div
-            :class="[
-              'tabs-wrap',
-              {'more-l': tabsMoreLeft, 'more-r': tabsMoreRight},
-            ]">
-            <nav
-              id="tabs"
-              ref="tabBar"
-              class="tabs"
-              aria-label="速查栏目"
-              @scroll.passive="updateTabOverflow">
-              <TransitionGroup
-                :css="false"
-                :name="
-                  currentRoute.meta.tab === 'se' ? 'top-tab-sort' : undefined
-                ">
-                <RouterLink
-                  v-for="tab in tabs"
-                  :key="tab.id"
-                  :to="tabLocation(tab.id)"
-                  :data-tab="tab.id"
-                  :data-analytics-action="tab.label"
-                  data-analytics-group="主导航"
-                  :class="{on: currentRoute.meta.tab === tab.id}"
-                  :aria-current="
-                    currentRoute.meta.tab === tab.id ? 'page' : undefined
-                  ">
-                  {{ tab.label }}
-                  <i v-if="tab.count">{{ tab.count }}</i>
-                </RouterLink>
-              </TransitionGroup>
-            </nav>
           </div>
         </div>
       </div>
@@ -859,7 +1051,8 @@ onUnmounted(() => {
         <div
           class="pane"
           :data-key="renderedQuery ? 'search' : state.tab"
-          :data-slide="slide || undefined">
+          :data-slide="slide || undefined"
+          @animationend.self="slide = ''">
           <SearchView
             v-if="renderedQuery"
             v-model:hide-banned="hideBannedSearchOperators"
@@ -886,7 +1079,10 @@ onUnmounted(() => {
         !hasAnyBox &&
         !isFloatingWindow &&
         currentRoute.name !== 'not-found' &&
-        !((mirrorEntryToken || mirrorReloadNotice) && currentRoute.name === 'settings')
+        !(
+          (mirrorEntryToken || mirrorReloadNotice) &&
+          currentRoute.name === 'settings'
+        )
       " />
   </div>
 </template>
@@ -907,12 +1103,12 @@ onUnmounted(() => {
 }
 .wiki-open .qhead {
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  padding-top: max(8px, env(safe-area-inset-top));
-  padding-bottom: 8px;
+  gap: 8px;
+  padding-top: max(6px, env(safe-area-inset-top));
+  padding-bottom: 5px;
 }
 .wiki-open .qhead h1 {
-  font-size: 34px;
+  font-size: 23px;
   white-space: nowrap;
 }
 .wiki-open .qhead h1 small {
@@ -921,27 +1117,17 @@ onUnmounted(() => {
 /* 折叠屏展开后，半屏宽度仍接近手机；页头和导航也按该列宽度收紧。 */
 @container quickref-column (max-width: 520px) {
   .wiki-open .qhead {
-    gap: 8px;
+    gap: 6px;
   }
   .wiki-open .qhead h1 {
-    font-size: 28px;
+    font-size: 21px;
   }
-  .wiki-open .qbar .wrap {
-    padding-top: 6px;
-  }
-  .wiki-open .search {
-    height: 40px;
-  }
-  .wiki-open .search input {
-    font-size: 14px;
-  }
-  .wiki-open .search kbd,
   .wiki-open .tabs a i {
     display: none;
   }
   .wiki-open .tabs a {
-    padding: 8px 10px;
-    font-size: 14px;
+    padding: 7px 9px 8px;
+    font-size: 13.5px;
   }
 }
 /* footer 位于 Vue 挂载点外，与左侧速查保持同宽。 */
@@ -950,22 +1136,107 @@ onUnmounted(() => {
   margin-left: 0;
   margin-right: min(50vw, 880px);
 }
+.qbar-box-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line2);
+  background: var(--surface);
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.16s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.qbar-box-chip:active {
+  transform: scale(0.96);
+  transition-duration: 0.06s;
+}
+.qbar-box-chip.filled {
+  color: var(--ink);
+}
+.qbar-box-chip b {
+  font-family: var(--fn);
+  font-size: 12.5px;
+  color: var(--accent);
+}
+.qbar-box-chip:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.qbar-box-chip.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.qbar-box-chip.on b {
+  color: var(--accent-ink);
+}
+.qbar-chip-enter-active,
+.qbar-chip-leave-active {
+  transition:
+    opacity 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.qbar-chip-enter-from,
+.qbar-chip-leave-to {
+  opacity: 0;
+  transform: scale(0.92);
+}
 .search-anchor {
   position: relative;
+  min-width: 0;
+}
+.search-trigger-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .search-trigger-label {
+    display: none;
+  }
 }
 .recent-tray {
   position: absolute;
   top: calc(100% + 6px);
-  left: 0;
   right: 0;
+  left: auto;
+  width: min(510px, calc(100vw - 24px));
   z-index: 60;
   padding: 10px 12px 11px;
   border: 1px solid var(--line2);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   background: var(--surface);
-  box-shadow: var(--qr-card-shadow);
+  box-shadow:
+    0 14px 36px -12px rgba(14, 30, 28, 0.28),
+    var(--qr-card-shadow);
   display: grid;
   gap: 10px;
+  transform-origin: top right;
+}
+.wiki-open .recent-tray {
+  width: min(510px, calc(100cqi - 24px));
+}
+/* 窄屏接管模式下保持固定视口宽度而非锚定 .search-anchor 的动态宽度，彻底消除收起瞬间缩成右侧竖条的残影 */
+.qbar[data-search-layout='takeover'] .recent-tray {
+  right: 0;
+  left: auto;
+  width: min(510px, calc(100vw - 24px));
+  transform-origin: top right;
+}
+.wiki-open .qbar[data-search-layout='takeover'] .recent-tray {
+  width: min(510px, calc(100cqi - 24px));
 }
 .search-tray-section {
   display: grid;
@@ -1000,7 +1271,7 @@ onUnmounted(() => {
   min-height: 34px;
   padding: 3px 9px 3px 5px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--surface2);
   color: var(--ink);
   font: inherit;
@@ -1011,7 +1282,12 @@ onUnmounted(() => {
   transition:
     border-color 0.14s ease,
     background-color 0.14s ease,
-    color 0.14s ease;
+    color 0.14s ease,
+    transform 0.16s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.recent-chip:active {
+  transform: scale(0.965);
+  transition-duration: 0.06s;
 }
 .search-suggestion {
   padding-inline: 10px;
@@ -1025,7 +1301,7 @@ onUnmounted(() => {
   flex: none;
   width: 22px;
   height: 22px;
-  border-radius: 5px;
+  border-radius: var(--r-xs);
   object-fit: cover;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1040,7 +1316,7 @@ onUnmounted(() => {
   font-size: 10.5px;
   line-height: 1.3;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--r-2xs);
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--ink2);
 }
@@ -1052,7 +1328,7 @@ onUnmounted(() => {
   min-height: 34px;
   padding: 2px 9px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   background: transparent;
   color: var(--ink2);
   font: inherit;
@@ -1071,19 +1347,19 @@ onUnmounted(() => {
 }
 .recent-pop-enter-active {
   transition:
-    opacity 0.14s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.14s ease,
+    transform 0.2s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
 }
 .recent-pop-leave-active {
   pointer-events: none;
   transition:
-    opacity 0.11s ease-in,
-    transform 0.11s ease-in;
+    opacity 0.1s ease-in,
+    transform 0.1s ease-in;
 }
 .recent-pop-enter-from,
 .recent-pop-leave-to {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(-6px) scale(0.985);
 }
 @media (max-height: 600px) {
   .recent-tray {
@@ -1101,6 +1377,9 @@ onUnmounted(() => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .qbar-box-chip,
+  .qbar-chip-enter-active,
+  .qbar-chip-leave-active,
   .recent-chip,
   .recent-clear,
   .recent-pop-enter-active,
@@ -1108,6 +1387,9 @@ onUnmounted(() => {
     transition: none !important;
   }
 }
+:global(:root[data-motion='reduce'] .qbar-box-chip),
+:global(:root[data-motion='reduce'] .qbar-chip-enter-active),
+:global(:root[data-motion='reduce'] .qbar-chip-leave-active),
 :global(:root[data-motion='reduce'] .recent-chip),
 :global(:root[data-motion='reduce'] .recent-clear),
 :global(:root[data-motion='reduce'] .recent-pop-enter-active),

@@ -6,7 +6,7 @@
 .workbench-controls :is(select:not(.q-select-native), input[type=search]:not(.q-search-input)) {
   min-height: 38px;
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background-color: var(--surface);
   padding: 7px 11px;
   font-family: var(--fb);

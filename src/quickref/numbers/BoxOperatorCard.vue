@@ -120,7 +120,7 @@ const title = computed(() => {
   align-items: stretch;
   border: 1px solid var(--line);
   border-left: 3px solid var(--line2);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--surface);
   overflow: hidden;
   transition:
@@ -205,7 +205,7 @@ const title = computed(() => {
   flex: 0 0 42px;
   width: 42px;
   height: 42px;
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   overflow: hidden;
   border: 1.5px solid var(--tc, var(--line));
   background: var(--surface2);
@@ -285,7 +285,7 @@ const title = computed(() => {
   display: inline-block;
   width: fit-content;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1.35;

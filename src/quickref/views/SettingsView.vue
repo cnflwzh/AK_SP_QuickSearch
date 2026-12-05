@@ -1,13 +1,10 @@
 <script setup lang="ts">
+import {computed, nextTick, onBeforeUnmount, ref, shallowRef, watch} from 'vue';
 import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  ref,
-  shallowRef,
-  watch,
-} from 'vue';
-import {NUMBER_TOOLS, SEASON_META, REGISTERED_SEASON_IDS} from '../../../data/index.ts';
+  NUMBER_TOOLS,
+  SEASON_META,
+  REGISTERED_SEASON_IDS,
+} from '../../../data/index.ts';
 import LiveStatus from '../../lib/ui/LiveStatus.vue';
 import {downloadBlob} from '../../lib/ui/download.ts';
 import {layoutReport} from '../../lib/ui/layoutDiagnostics.ts';
@@ -35,6 +32,7 @@ import {
   visibleContentTabs,
   type CardDensity,
   type ContentTabId,
+  type CornerRadiusStyle,
   type CustomizableToolId,
   type FontScale,
   type SettingsBackup,
@@ -67,9 +65,12 @@ import {
   type MirrorDirection,
   type MirrorPeer,
 } from '../../lib/settings/mirrorSite.ts';
-import {isLegacyOrigin, isNewOrigin, type MigrationAttribution} from '../../lib/settings/domainMigration.ts';
+import {
+  isLegacyOrigin,
+  isNewOrigin,
+  type MigrationAttribution,
+} from '../../lib/settings/domainMigration.ts';
 import type {MigrationToolId} from '../../lib/settings/migrationTools.ts';
-import SectionHeading from '../components/SectionHeading.vue';
 import Segmented from '../components/Segmented.vue';
 import SelectInput, {type SelectOption} from '../components/SelectInput.vue';
 import ConfirmButton from '../components/ConfirmButton.vue';
@@ -85,8 +86,8 @@ const {copyText, reset: resetCopy} = useClipboardCopy();
 
 const THEME_OPTIONS: readonly {id: ThemePreference; label: string}[] = [
   {id: 'system', label: '跟随系统'},
-  {id: 'light', label: '浅色模式'},
-  {id: 'dark', label: '夜间模式'},
+  {id: 'light', label: '浅色'},
+  {id: 'dark', label: '夜间'},
 ];
 const debugOptions = [
   {
@@ -101,58 +102,63 @@ const debugOptions = [
   },
 ] as const;
 const DENSITY_OPTIONS: readonly {id: CardDensity; label: string}[] = [
-  {id: 'auto', label: '自动（小窗紧凑）'},
-  {id: 'comfortable', label: '标准舒适'},
-  {id: 'compact', label: '全局紧凑'},
+  {id: 'auto', label: '自动'},
+  {id: 'comfortable', label: '舒适'},
+  {id: 'compact', label: '紧凑'},
 ];
 const FONT_OPTIONS: readonly {id: FontScale; label: string}[] = [
-  {id: 'normal', label: '标准字号'},
+  {id: 'normal', label: '标准'},
   {id: 'large', label: '大字号'},
+];
+const RADIUS_OPTIONS: readonly {id: CornerRadiusStyle; label: string}[] = [
+  {id: 'apple', label: '圆润'},
+  {id: 'balanced', label: '适中'},
+  {id: 'sharp', label: '利落'},
 ];
 
 const MODULE_TOGGLES = [
   {
-    key: 'showHeader',
-    title: '顶部标题与教程入口',
-  },
-  {
-    key: 'showTabCounts',
-    title: '栏目名称旁显示总数角标（如 干员 142）',
-  },
-  {
     key: 'showRunBanner',
-    title: '跨页面「本局」提示横幅',
+    title: '跨页本局横幅',
   },
   {
     key: 'showWikiLinks',
-    title: 'PRTS Wiki 跳转与分屏阅读',
+    title: 'PRTS 分屏入口',
   },
   {
     key: 'showRequestButtons',
-    title: '联机求牌快捷短语按钮',
+    title: '联机求牌按钮',
+  },
+  {
+    key: 'showHeader',
+    title: '顶部标题与教程栏',
+  },
+  {
+    key: 'showTabCounts',
+    title: '栏目数量角标',
   },
   {
     key: 'showFooter',
-    title: '页面底部来源与许可栏',
+    title: '页脚来源与说明',
   },
 ] as const;
 
 const HABIT_TOGGLES = [
-  {
-    key: 'collapsePresetBuilds',
-    title: '在「切换流派」抽屉中折叠预设流派',
-  },
   {
     key: 'defaultOperatorElite',
     title: '干员列表默认展示「精锐」词条',
   },
   {
     key: 'enableHoverPeek',
-    title: '悬停 / 长按弹出速览小卡',
+    title: '悬停或长按弹出词条速览小卡',
   },
   {
     key: 'enableSwipeTabs',
-    title: '触屏左右滑动切换栏目',
+    title: '触屏左右滑动切换顶部栏目',
+  },
+  {
+    key: 'collapsePresetBuilds',
+    title: '「切换流派」抽屉默认折叠预设',
   },
 ] as const;
 
@@ -180,6 +186,12 @@ const fontIndex = computed(() =>
     FONT_OPTIONS.findIndex((item) => item.id === settings.fontScale),
   ),
 );
+const radiusIndex = computed(() =>
+  Math.max(
+    0,
+    RADIUS_OPTIONS.findIndex((item) => item.id === settings.cornerRadius),
+  ),
+);
 const visibleTabList = computed(() => visibleContentTabs());
 const defaultTabOptions = computed<
   readonly SelectOption<'last' | ContentTabId>[]
@@ -199,27 +211,35 @@ const isDefaultTabOrder = computed(
 const visibleToolCount = computed(
   () => CUSTOMIZABLE_TOOL_IDS.length - settings.hiddenTools.length,
 );
+const showTabSorter = ref(false);
+const visibleTabSummary = computed(() =>
+  visibleTabList.value.map((id) => PAGE_LABELS[id]).join(' · '),
+);
 
 const {
-  displayedTabOrder, draggedTab, droppingTab, nudgedTab,
-  setSlotRef, onRowPointerDown, handleMoveTab,
+  displayedTabOrder,
+  draggedTab,
+  droppingTab,
+  nudgedTab,
+  setSlotRef,
+  onRowPointerDown,
+  handleMoveTab,
 } = useSortableTabs();
 
 /* ---------- 导入导出与重置 ---------- */
 const fileInput = ref<HTMLInputElement>();
-const includePlansInExport = ref(plans.length > 0);
+const includePlansInExport = ref(true);
 
 function openBoxTool(): void {
   void navigate({path: '/box'});
 }
-// 空 Box 会由序列化器省略，恢复备份后也能立即携带新练度导出。
+// 空流派与空 Box 会由序列化器自动省略，默认全选让玩家一键即可完整备份。
 const includeBoxInExport = ref(true);
+const showMoreBackupOptions = ref(false);
 const importPlansFromBackup = ref(true);
 const importBoxFromBackup = ref(true);
 const importPageSettings = ref(true);
 const importTools = ref<MigrationToolId[]>([]);
-// 旧版文件还用于普通整站恢复。仅在玩家明确选择迁移时才提取其中的跨季数据。
-const migrateLegacyFile = ref(false);
 type SeasonArchive = NonNullable<SettingsBackup['archive']>;
 const lastSeasonArchive = shallowRef<SeasonArchive | null>(null);
 const mirrorPreview = shallowRef<ReturnType<typeof previewMirrorBackup> | null>(
@@ -253,13 +273,10 @@ const {
   start: openMirror,
   cancel: cancelMirror,
 } = useMirrorBackup(exportMirrorBackup, receiveMirrorBackup);
-const mirrorTargets = [migration, peer].filter(
-  (target): target is MirrorPeer => !!target,
+const sameGenMirror = computed(() =>
+  peer && peer.origin !== migration?.origin ? peer : null,
 );
 const newSite = !!migration && isNewOrigin(location.origin);
-const mirrorDirections: readonly MirrorDirection[] = ['send', 'fetch'];
-// 域名迁移从旧站流向新站；同代镜像可以双向交接。
-const migrationDirections: readonly MirrorDirection[] = [newSite ? 'fetch' : 'send'];
 
 watch(
   mirrorRecovery,
@@ -309,13 +326,16 @@ function receiveMirrorBackup(
     ? parseMigrationBackup(text)
     : parseSettingsBackup(text);
   if (migrating && sourceSeason && backup.season !== sourceSeason)
-    throw new Error('备份来源赛季与发送页声明的赛季不一致，请在来源站重新导出。');
+    throw new Error(
+      '备份来源赛季与发送页声明的赛季不一致，请在来源站重新导出。',
+    );
   if (!migrating && (backup.tools || backup.archive))
     throw new Error('请使用同地区的新旧网址交接迁移备份。');
   const sourceOrigin = source.origin;
-  const attribution = migrating && newSite && isLegacyOrigin(sourceOrigin)
-    ? {sourceOrigin, method}
-    : undefined;
+  const attribution =
+    migrating && newSite && isLegacyOrigin(sourceOrigin)
+      ? {sourceOrigin, method}
+      : undefined;
   const changes = prepareMirrorPreview(backup, source.name, attribution);
   // 跨季原始备份含有不会写入本站的数据。即使目标全空或没有差异，也留给玩家确认和下载。
   if (
@@ -327,7 +347,9 @@ function receiveMirrorBackup(
     !changes.tools.some((group) => group.changed)
   ) {
     cancelImportPreview();
-    statusMessage.value = '本站已包含这份存档的全部内容。';
+    statusMessage.value = backup.skippedTools
+      ? `本站已包含可恢复的内容。本次跳过${skippedToolSummary(backup.skippedTools)}。`
+      : '本站已包含这份存档的全部内容。';
   } else if (!backup.archive && changes.empty) {
     confirmImportBackup();
     if (errorMessage.value) throw new Error(errorMessage.value);
@@ -388,14 +410,36 @@ function clearNotices(): void {
   exportTextFallback.value = '';
 }
 
+function buildExportJson(): {
+  json: string;
+  extras: string[];
+} {
+  const fullDefaultExport =
+    includePlansInExport.value && includeBoxInExport.value;
+  if (migration && !newSite && fullDefaultExport) {
+    const json = exportMirrorBackup(true);
+    const extras: string[] = [];
+    if (plans.length) extras.push(`${plans.length} 套流派`);
+    if (boxSeasonCount.value || boxSeasonBorrowedCount.value) {
+      extras.push(`${boxSeasonCount.value} 名自持练度`);
+    }
+    return {json, extras};
+  }
+  const bundled =
+    includePlansInExport.value && plans.length ? plans : undefined;
+  const rawBox = includeBoxInExport.value ? exportOperatorBox() : undefined;
+  const bundledBox = rawBox && Object.keys(rawBox).length ? rawBox : undefined;
+  const json = serializeSettingsBackup(settings, bundled, bundledBox);
+  const extras: string[] = [];
+  if (bundled?.length) extras.push(`${bundled.length} 套流派`);
+  if (bundledBox) extras.push(`${Object.keys(bundledBox).length} 名干员练度`);
+  return {json, extras};
+}
+
 function exportSettingsFile(): void {
   clearNotices();
   try {
-    const bundled = includePlansInExport.value ? plans : undefined;
-    const bundledBox = includeBoxInExport.value
-      ? exportOperatorBox()
-      : undefined;
-    const json = serializeSettingsBackup(settings, bundled, bundledBox);
+    const {json, extras} = buildExportJson();
     const now = new Date();
     const date = [
       now.getFullYear(),
@@ -404,34 +448,14 @@ function exportSettingsFile(): void {
     ].join('-');
     downloadBlob(
       new Blob([json], {type: 'application/json;charset=utf-8'}),
-      `卫戍速查-配置备份-${date}.json`,
+      `卫戍速查-存档备份-${date}.json`,
     );
-    const extras: string[] = [];
-    if (bundled?.length) extras.push(`${bundled.length} 套流派`);
-    if (bundledBox && Object.keys(bundledBox).length) {
-      extras.push(`${Object.keys(bundledBox).length} 名干员练度`);
-    }
     statusMessage.value = extras.length
-      ? `已导出配置文件（附带 ${extras.join('、')}）。`
-      : '已导出配置文件。';
+      ? `已导出备份文件（含界面设置、${extras.join('、')}）。`
+      : '已导出备份文件。';
   } catch (cause) {
     errorMessage.value =
-      cause instanceof Error ? cause.message : '配置导出失败，请重试。';
-  }
-}
-
-function downloadMigrationBackup(): void {
-  clearNotices();
-  try {
-    const text = exportMirrorBackup(true);
-    downloadBlob(
-      new Blob([text], {type: 'application/json;charset=utf-8'}),
-      '卫戍速查-迁移备份.json',
-    );
-    statusMessage.value = '已导出迁移备份，可在接收站点「选择文件导入」恢复。';
-  } catch (cause) {
-    errorMessage.value =
-      cause instanceof Error ? cause.message : '迁移备份导出失败。';
+      cause instanceof Error ? cause.message : '备份导出失败，请重试。';
   }
 }
 
@@ -442,7 +466,8 @@ function downloadSourceArchive(archive: SeasonArchive): void {
       `卫戍速查-${archive.season}-来源原始备份.json`,
     );
   } catch (cause) {
-    errorMessage.value = cause instanceof Error ? cause.message : '原始备份下载失败。';
+    errorMessage.value =
+      cause instanceof Error ? cause.message : '原始备份下载失败。';
   }
 }
 
@@ -450,7 +475,8 @@ function skippedSeasonItems(archive: SeasonArchive): string {
   const items = [];
   if (archive.plans) items.push(`${archive.plans} 套流派`);
   if (archive.borrowed) items.push(`${archive.borrowed} 名助战`);
-  if (archive.otherBox) items.push(`${archive.otherBox} 名本站无法识别的自持练度`);
+  if (archive.otherBox)
+    items.push(`${archive.otherBox} 名本站无法识别的自持练度`);
   if (archive.mistakes) items.push(`${archive.mistakes} 条错题`);
   if (archive.recent) items.push(`${archive.recent} 条最近查看记录`);
   return items.length
@@ -458,29 +484,28 @@ function skippedSeasonItems(archive: SeasonArchive): string {
     : '这份备份中没有需要跳过的赛季专属内容。';
 }
 
+function skippedToolSummary(
+  skipped: NonNullable<SettingsBackup['skippedTools']>,
+): string {
+  const items = [];
+  if (skipped.mistakes) items.push(`${skipped.mistakes} 条错题`);
+  if (skipped.recent) items.push(`${skipped.recent} 条最近查看记录`);
+  return items.join('、');
+}
+
 async function copySettingsText(): Promise<void> {
   clearNotices();
   try {
-    const bundled = includePlansInExport.value ? plans : undefined;
-    const bundledBox = includeBoxInExport.value
-      ? exportOperatorBox()
-      : undefined;
-    const json = serializeSettingsBackup(settings, bundled, bundledBox);
+    const {json, extras} = buildExportJson();
     const outcome = await copyText(json);
     if (outcome === 'superseded') return;
     if (outcome === 'copied') {
-      const extras: string[] = [];
-      if (bundled?.length) extras.push(`${bundled.length} 套流派`);
-      if (bundledBox && Object.keys(bundledBox).length) {
-        extras.push(`${Object.keys(bundledBox).length} 名干员练度`);
-      }
       statusMessage.value = extras.length
-        ? `已复制配置文本（含 ${extras.join('、')}），可在其他设备粘贴导入。`
-        : '已复制配置文本，可在其他设备粘贴导入。';
+        ? `已复制备份文本（含 ${extras.join('、')}），可在其他设备粘贴恢复。`
+        : '已复制备份文本，可在其他设备粘贴恢复。';
     } else {
       exportTextFallback.value = json;
-      statusMessage.value =
-        '浏览器未授予剪贴板权限，请手动全选下方配置文本复制。';
+      statusMessage.value = '浏览器未授予剪贴板权限，请手动全选下方文本复制。';
     }
   } catch (cause) {
     errorMessage.value =
@@ -488,13 +513,26 @@ async function copySettingsText(): Promise<void> {
   }
 }
 
-function loadBackupText(text: string, sourceLabel: string, method: 'file' | 'paste'): void {
-  const backup = migrateLegacyFile.value
-    ? parseMigrationBackup(text)
-    : parseSettingsBackup(text);
-  if (backup.tools || backup.archive || migrateLegacyFile.value) {
+function loadBackupText(
+  text: string,
+  sourceLabel: string,
+  method: 'file' | 'paste',
+): void {
+  let backup: SettingsBackup;
+  try {
+    backup = parseSettingsBackup(text);
+  } catch (cause) {
+    // 若导入的是其他赛季的旧版备份（v1–v4），自动切换为跨赛季兼容解析并展示安全预览，无需用户事先手动勾选。
+    if (cause instanceof Error && cause.message.includes('其他赛季')) {
+      backup = parseMigrationBackup(text);
+    } else {
+      throw cause;
+    }
+  }
+  if (backup.tools || backup.archive) {
     const sourceOrigin = backup.legacySource;
-    const attribution = newSite && sourceOrigin ? {sourceOrigin, method} : undefined;
+    const attribution =
+      newSite && sourceOrigin ? {sourceOrigin, method} : undefined;
     prepareMirrorPreview(backup, sourceLabel, attribution);
     return;
   }
@@ -522,8 +560,10 @@ async function onSelectFile(event: Event): Promise<void> {
       throw new Error('配置文件超过 5 MB，请选择正确的配置备份文件。');
     }
     // 保留原始 UTF-8 BOM，跨季下载可还原玩家选择的备份。
-    const text = new TextDecoder('utf-8', {ignoreBOM: true, fatal: true})
-      .decode(await file.arrayBuffer());
+    const text = new TextDecoder('utf-8', {
+      ignoreBOM: true,
+      fatal: true,
+    }).decode(await file.arrayBuffer());
     if (request !== readRequest) return;
     loadBackupText(text, file.name, 'file');
   } catch (cause) {
@@ -579,9 +619,11 @@ function confirmImportBackup(): void {
       if (
         (importPageSettings.value && changes.settings) ||
         merged?.additions.length ||
-        (importBoxFromBackup.value && changes.newOperators + changes.upgrades) ||
+        (importBoxFromBackup.value &&
+          changes.newOperators + changes.upgrades) ||
         importTools.value.length
-      ) appliedAttribution = pendingAttribution;
+      )
+        appliedAttribution = pendingAttribution;
       if (importTools.value.length) {
         restoredTools = true;
         const labels = mirrorPreview.value.changes.tools
@@ -613,9 +655,10 @@ function confirmImportBackup(): void {
       messages.push(`合并 ${Object.keys(incomingBox).length} 名干员练度`);
     }
     if (importPageSettings.value) messages.unshift('已应用页面设置');
-    statusMessage.value = messages.length
-      ? messages.join('，') + '。'
-      : '已保留本站存档。';
+    const skipped = pendingBackup.value.skippedTools;
+    statusMessage.value =
+      (messages.length ? messages.join('，') + '。' : '已保留本站存档。') +
+      (skipped ? `本次跳过${skippedToolSummary(skipped)}。` : '');
     if (pendingBackup.value.archive) {
       lastSeasonArchive.value = pendingBackup.value.archive;
     }
@@ -625,10 +668,15 @@ function confirmImportBackup(): void {
     mirrorPreview.value = null;
     pasteText.value = '';
     showPasteBox.value = false;
+    showMoreBackupOptions.value = false;
     if (restoredTools) {
       initializeAnalytics();
-      const attribution = analyticsConsent.value === 'granted' ? appliedAttribution : undefined;
-      if (!saveMirrorReloadNotice(statusMessage.value, attribution) && attribution)
+      const attribution =
+        analyticsConsent.value === 'granted' ? appliedAttribution : undefined;
+      if (
+        !saveMirrorReloadNotice(statusMessage.value, attribution) &&
+        attribution
+      )
         trackMigrationEvent('restore', attribution);
       // 浏览器先排入跨窗口回执，再让错题本和最近查看重新读取已恢复的记录。
       window.setTimeout(() => location.reload(), 0);
@@ -675,12 +723,13 @@ function handleResetAll(): void {
 <template>
   <div class="settings-view workbench-controls">
     <div class="settings-grid">
-      <section v-if="!mirrorOnly" class="panel settings-card" aria-labelledby="set-appearance">
+      <!-- 1. 外观与显示 -->
+      <section
+        v-if="!mirrorOnly"
+        class="panel settings-card"
+        aria-labelledby="set-appearance">
         <header class="settings-card-head">
-          <div>
-            <span class="settings-kicker">DISPLAY</span>
-            <h2 id="set-appearance">外观与排版</h2>
-          </div>
+          <h2 id="set-appearance">外观与显示</h2>
         </header>
 
         <div class="settings-rows">
@@ -697,7 +746,21 @@ function handleResetAll(): void {
 
           <div class="settings-row">
             <div class="settings-row-info">
-              <b>卡片排版密度</b>
+              <b>圆角风格</b>
+            </div>
+            <Segmented
+              :labels="RADIUS_OPTIONS.map((item) => item.label)"
+              :active="radiusIndex"
+              attr="set-radius"
+              @change="
+                updateSetting('cornerRadius', RADIUS_OPTIONS[$event].id)
+              " />
+          </div>
+
+          <div class="settings-row">
+            <div class="settings-row-info">
+              <b>卡片密度</b>
+              <small>自动模式下小窗自动切换紧凑排版</small>
             </div>
             <Segmented
               :labels="DENSITY_OPTIONS.map((item) => item.label)"
@@ -710,7 +773,7 @@ function handleResetAll(): void {
 
           <div class="settings-row">
             <div class="settings-row-info">
-              <b>界面文字大小</b>
+              <b>界面字号</b>
             </div>
             <Segmented
               :labels="FONT_OPTIONS.map((item) => item.label)"
@@ -721,7 +784,7 @@ function handleResetAll(): void {
 
           <label class="settings-toggle-row">
             <span class="settings-row-info">
-              <b>减弱动画与滑动过渡</b>
+              <b>减弱动画与过渡效果</b>
             </span>
             <input
               type="checkbox"
@@ -738,47 +801,16 @@ function handleResetAll(): void {
         </div>
       </section>
 
-      <section v-if="!mirrorOnly" class="panel settings-card" aria-labelledby="set-habits">
+      <!-- 2. 查牌与个人偏好 -->
+      <section
+        v-if="!mirrorOnly"
+        class="panel settings-card"
+        aria-labelledby="set-habits">
         <header class="settings-card-head">
-          <div>
-            <span class="settings-kicker">PREFERENCES</span>
-            <h2 id="set-habits">速查与交互习惯</h2>
-          </div>
+          <h2 id="set-habits">查牌与交互偏好</h2>
         </header>
 
         <div class="settings-rows">
-          <label class="settings-row settings-select-line">
-            <span class="settings-row-info">
-              <b>打开网站默认进入</b>
-            </span>
-            <SelectInput
-              aria-label="打开网站默认进入"
-              :model-value="settings.defaultTab"
-              :options="defaultTabOptions"
-              @update:model-value="updateSetting('defaultTab', $event)" />
-          </label>
-
-          <label v-if="isAnalyticsEnabled()" id="set-analytics" class="settings-toggle-row">
-            <span class="settings-row-info">
-              <b id="set-analytics-title">访问统计</b>
-              <small id="set-analytics-hint">
-                开启后，本站使用 Google Analytics 统计页面、小工具的访问情况和按钮、卡片的点击次数。
-              </small>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              class="settings-switch"
-              aria-labelledby="set-analytics-title"
-              aria-describedby="set-analytics-hint"
-              :checked="analyticsConsent === 'granted'"
-              @change="
-                setAnalyticsConsent(
-                  ($event.target as HTMLInputElement).checked ? 'granted' : 'denied',
-                )
-              " />
-          </label>
-
           <label
             v-for="item in HABIT_TOGGLES"
             :key="item.key"
@@ -798,56 +830,178 @@ function handleResetAll(): void {
                 )
               " />
           </label>
+
+          <div class="settings-row">
+            <div class="settings-row-info">
+              <b>干员练度与自持加成 Box</b>
+              <small>
+                自持 {{ boxSeasonCount }}/{{ OWNABLE_OPERATORS.length }} · 激活
+                {{ boxSeasonActivatedCount }} · 满加成 {{ boxSeasonMaxedCount }}
+                <template v-if="boxSeasonBorrowedCount">
+                  · 助战 {{ boxSeasonBorrowedCount }}
+                </template>
+              </small>
+            </div>
+            <button type="button" class="btn" @click="openBoxTool">
+              管理练度 →
+            </button>
+          </div>
         </div>
       </section>
 
-      <section v-if="!mirrorOnly" class="panel settings-card" aria-labelledby="set-modules">
+      <!-- 3. 导航与模块定制（合并默认首页、顶部栏目排序、小工具与页面元素显隐） -->
+      <section
+        v-if="!mirrorOnly"
+        class="panel settings-card"
+        aria-labelledby="set-tabs">
         <header class="settings-card-head">
-          <div>
-            <span class="settings-kicker">MODULES</span>
-            <h2 id="set-modules">页面展示模块</h2>
-          </div>
+          <h2 id="set-tabs">导航与模块定制</h2>
+          <ConfirmButton
+            v-if="!isDefaultTabOrder"
+            label="恢复默认栏目"
+            confirm-label="确认恢复"
+            title="恢复栏目顺序、显隐和默认首页"
+            @confirm="resetContentTabs" />
         </header>
 
         <div class="settings-rows">
-          <label
-            v-for="item in MODULE_TOGGLES"
-            :key="item.key"
-            class="settings-toggle-row">
+          <label class="settings-row settings-select-line">
             <span class="settings-row-info">
-              <b>{{ item.title }}</b>
+              <b>打开网站默认进入</b>
             </span>
-            <input
-              type="checkbox"
-              role="switch"
-              class="settings-switch"
-              :checked="settings[item.key]"
-              @change="
-                updateSetting(
-                  item.key,
-                  ($event.target as HTMLInputElement).checked,
-                )
-              " />
+            <SelectInput
+              aria-label="打开网站默认进入"
+              :model-value="settings.defaultTab"
+              :options="defaultTabOptions"
+              @update:model-value="updateSetting('defaultTab', $event)" />
           </label>
-        </div>
-      </section>
 
-      <section v-if="!mirrorOnly" class="panel settings-card" aria-labelledby="set-tools">
-        <header class="settings-card-head">
-          <div>
-            <span class="settings-kicker">TOOLS</span>
-            <h2 id="set-tools">小工具栏目与练度</h2>
+          <div class="settings-subblock settings-nav-block">
+            <div class="settings-nav-summary-row">
+              <div class="settings-row-info">
+                <b>
+                  顶部栏目顺序与显隐
+                  <span class="settings-inline-badge">
+                    {{ visibleTabList.length }}/{{ CONTENT_TAB_IDS.length }}
+                  </span>
+                </b>
+                <small class="settings-tab-preview">
+                  {{ visibleTabSummary }}
+                </small>
+              </div>
+              <button
+                type="button"
+                :class="['btn', 'settings-more-btn', {on: showTabSorter}]"
+                :aria-expanded="showTabSorter"
+                aria-controls="settings-tab-sorter"
+                @click="showTabSorter = !showTabSorter">
+                {{ showTabSorter ? '收起排序 ▴' : '排序 / 隐藏 ▾' }}
+              </button>
+            </div>
+
+            <div
+              id="settings-tab-sorter"
+              :class="[
+                'q-drawer',
+                'settings-tab-drawer',
+                {open: showTabSorter, 'is-dragging-open': draggedTab !== null},
+              ]"
+              :inert="!showTabSorter">
+              <div class="q-drawer-inner">
+                <TransitionGroup
+                  tag="ul"
+                  name="tab-sort"
+                  :class="[
+                    'settings-tab-list',
+                    {'is-sorting': draggedTab !== null},
+                  ]"
+                  aria-label="栏目顺序与显隐设置">
+                  <li
+                    v-for="(tabId, index) in displayedTabOrder"
+                    :key="tabId"
+                    :ref="(el) => setSlotRef(tabId, el)"
+                    :class="[
+                      'settings-tab-slot',
+                      {
+                        'is-dragging': draggedTab === tabId,
+                        'is-dropping': droppingTab === tabId,
+                        'is-nudged': nudgedTab === tabId,
+                      },
+                    ]">
+                    <div
+                      :class="[
+                        'settings-tab-item',
+                        {
+                          hidden: settings.hiddenTabs.includes(tabId),
+                          dragging: draggedTab === tabId,
+                          dropping: droppingTab === tabId,
+                        },
+                      ]"
+                      @pointerdown="onRowPointerDown(tabId, $event)">
+                      <span
+                        class="settings-drag-grip"
+                        aria-hidden="true"
+                        title="上下拖拽调整顺序">
+                        ⋮⋮
+                      </span>
+                      <span class="settings-tab-idx" aria-hidden="true">
+                        {{ index + 1 }}
+                      </span>
+                      <span class="settings-tab-name">
+                        {{ PAGE_LABELS[tabId] }}
+                      </span>
+                      <div class="settings-tab-btns">
+                        <button
+                          type="button"
+                          class="btn settings-step-btn"
+                          :disabled="index === 0"
+                          :aria-label="`将${PAGE_LABELS[tabId]}向前移动一位`"
+                          @click="handleMoveTab(tabId, -1)">
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          class="btn settings-step-btn"
+                          :disabled="index === displayedTabOrder.length - 1"
+                          :aria-label="`将${PAGE_LABELS[tabId]}向后移动一位`"
+                          @click="handleMoveTab(tabId, 1)">
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          :class="[
+                            'btn',
+                            'settings-vis-btn',
+                            {off: settings.hiddenTabs.includes(tabId)},
+                          ]"
+                          :aria-pressed="!settings.hiddenTabs.includes(tabId)"
+                          :disabled="
+                            !settings.hiddenTabs.includes(tabId) &&
+                            visibleTabList.length <= 1
+                          "
+                          @click="handleToggleTab(tabId)">
+                          {{
+                            settings.hiddenTabs.includes(tabId)
+                              ? '已隐藏'
+                              : '显示中'
+                          }}
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                </TransitionGroup>
+              </div>
+            </div>
           </div>
-          <span class="tag">
-            已开 {{ visibleToolCount }}/{{ CUSTOMIZABLE_TOOL_IDS.length }}
-          </span>
-        </header>
 
-        <div class="settings-rows">
           <div class="settings-subblock">
             <div class="settings-row-info">
-              <b>「小工具」内展示的子栏目</b>
-              <small>点击切换显隐，至少保留 1 个</small>
+              <b>
+                「小工具」子栏目
+                <span class="settings-inline-badge">
+                  {{ visibleToolCount }}/{{ CUSTOMIZABLE_TOOL_IDS.length }}
+                </span>
+              </b>
             </div>
             <div
               class="settings-tool-pills"
@@ -876,178 +1030,163 @@ function handleResetAll(): void {
             </div>
           </div>
 
-          <div class="settings-row">
+          <div class="settings-subblock settings-subblock-last">
             <div class="settings-row-info">
-              <b>干员练度与自持加成</b>
-              <small>
-                自持 {{ boxSeasonCount }}/{{ OWNABLE_OPERATORS.length }} 名 ·
-                已激活 {{ boxSeasonActivatedCount }} 名 · 满加成
-                {{ boxSeasonMaxedCount }} 名
-                <template v-if="boxSeasonBorrowedCount">
-                  · 助战已借 {{ boxSeasonBorrowedCount }} 名
-                </template>
-              </small>
+              <b>界面模块显隐</b>
             </div>
-            <button type="button" class="btn p" @click="openBoxTool">
-              打开干员练度 →
-            </button>
+            <div
+              class="settings-tool-pills"
+              role="group"
+              aria-label="界面模块显隐">
+              <button
+                v-for="item in MODULE_TOGGLES"
+                :key="item.key"
+                type="button"
+                :class="['settings-tool-pill', {on: settings[item.key]}]"
+                :aria-pressed="settings[item.key]"
+                @click="updateSetting(item.key, !settings[item.key])">
+                {{ settings[item.key] ? `✓ ${item.title}` : `+ ${item.title}` }}
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      <section v-if="!mirrorOnly" class="panel settings-card" aria-labelledby="set-tabs">
-        <header class="settings-card-head">
-          <div>
-            <span class="settings-kicker">NAVIGATION</span>
-            <h2 id="set-tabs">顶部 Tab 排列与显隐</h2>
-          </div>
-          <ConfirmButton
-            label="恢复默认栏目"
-            confirm-label="确认恢复"
-            title="恢复栏目顺序、显隐和默认首页"
-            :disabled="isDefaultTabOrder"
-            @confirm="resetContentTabs" />
+      <!-- 4. 备份、同步与重置 -->
+      <section
+        class="panel settings-card"
+        :class="{'mirror-only': mirrorOnly, 'new-site-backup': newSite}"
+        :aria-label="mirrorOnly ? '存档交接' : undefined"
+        :aria-labelledby="mirrorOnly ? undefined : 'set-backup'">
+        <header v-if="!mirrorOnly" class="settings-card-head">
+          <h2 id="set-backup">存档备份与重置</h2>
         </header>
 
-        <TransitionGroup
-          tag="ul"
-          name="tab-sort"
-          :class="['settings-tab-list', {'is-sorting': draggedTab !== null}]"
-          aria-label="栏目顺序与显隐设置">
-          <li
-            v-for="(tabId, index) in displayedTabOrder"
-            :key="tabId"
-            :ref="(el) => setSlotRef(tabId, el)"
-            :class="[
-              'settings-tab-slot',
-              {
-                'is-dragging': draggedTab === tabId,
-                'is-dropping': droppingTab === tabId,
-                'is-nudged': nudgedTab === tabId,
-              },
-            ]">
+        <div class="settings-backup-grid">
+          <div class="settings-rows">
+            <!-- 1. 本机文件备份与恢复：只保留两个核心动作，进阶选项收起按需展开 -->
             <div
-              :class="[
-                'settings-tab-item',
-                {
-                  hidden: settings.hiddenTabs.includes(tabId),
-                  dragging: draggedTab === tabId,
-                  dropping: droppingTab === tabId,
-                },
-              ]"
-              @pointerdown="onRowPointerDown(tabId, $event)">
-              <span
-                class="settings-drag-grip"
-                aria-hidden="true"
-                title="上下拖拽调整顺序">
-                ⋮⋮
-              </span>
-              <span class="settings-tab-idx" aria-hidden="true">
-                {{ index + 1 }}
-              </span>
-              <span class="settings-tab-name">{{ PAGE_LABELS[tabId] }}</span>
-              <div class="settings-tab-btns">
-                <button
-                  type="button"
-                  class="btn settings-step-btn"
-                  :disabled="index === 0"
-                  :aria-label="`将${PAGE_LABELS[tabId]}向前移动一位`"
-                  @click="handleMoveTab(tabId, -1)">
-                  ↑
+              v-if="!mirrorOnly || mirrorFailed || migration"
+              class="settings-backup-primary">
+              <div class="settings-row-info">
+                <b>本机备份与跨设备恢复</b>
+                <small>
+                  默认打包界面设置
+                  <template v-if="plans.length">
+                    、流派 {{ plans.length }} 套
+                  </template>
+                  <template v-if="boxSeasonCount">
+                    、练度 {{ boxSeasonCount }} 名
+                  </template>
+                  ；导入时自动兼容旧版或跨赛季存档。
+                </small>
+              </div>
+              <div class="settings-btn-group">
+                <button type="button" class="btn p" @click="exportSettingsFile">
+                  导出备份
                 </button>
-                <button
-                  type="button"
-                  class="btn settings-step-btn"
-                  :disabled="index === displayedTabOrder.length - 1"
-                  :aria-label="`将${PAGE_LABELS[tabId]}向后移动一位`"
-                  @click="handleMoveTab(tabId, 1)">
-                  ↓
+                <button type="button" class="btn" @click="fileInput?.click()">
+                  选择文件恢复
                 </button>
                 <button
                   type="button"
                   :class="[
                     'btn',
-                    'settings-vis-btn',
-                    {off: settings.hiddenTabs.includes(tabId)},
+                    'settings-more-btn',
+                    {on: showMoreBackupOptions || showPasteBox},
                   ]"
-                  :aria-pressed="!settings.hiddenTabs.includes(tabId)"
-                  :disabled="
-                    !settings.hiddenTabs.includes(tabId) &&
-                    visibleTabList.length <= 1
-                  "
-                  @click="handleToggleTab(tabId)">
-                  {{
-                    settings.hiddenTabs.includes(tabId) ? '已隐藏' : '显示中'
-                  }}
+                  :aria-expanded="showMoreBackupOptions || showPasteBox"
+                  @click="
+                    showMoreBackupOptions = !showMoreBackupOptions;
+                    if (!showMoreBackupOptions) {
+                      showPasteBox = false;
+                      pasteText = '';
+                    }
+                  ">
+                  更多方式
+                  {{ showMoreBackupOptions || showPasteBox ? '▴' : '▾' }}
                 </button>
+                <input
+                  ref="fileInput"
+                  type="file"
+                  accept=".json,application/json"
+                  hidden
+                  @change="onSelectFile" />
               </div>
-            </div>
-          </li>
-        </TransitionGroup>
-      </section>
 
-      <section class="panel settings-card" :class="{'mirror-only': mirrorOnly, 'new-site-backup': newSite}"
-        :aria-label="mirrorOnly ? '存档交接' : undefined"
-        :aria-labelledby="mirrorOnly ? undefined : 'set-backup'">
-        <header v-if="!mirrorOnly" class="settings-card-head">
-          <div>
-            <span class="settings-kicker">BACKUP & RESET</span>
-            <h2 id="set-backup">配置备份、导入与重置</h2>
-          </div>
-        </header>
+              <div
+                :class="[
+                  'q-drawer',
+                  {open: showMoreBackupOptions || showPasteBox},
+                ]"
+                :inert="!(showMoreBackupOptions || showPasteBox)">
+                <div class="q-drawer-inner">
+                  <div class="settings-backup-advanced">
+                    <div class="settings-btn-group">
+                      <button
+                        type="button"
+                        class="btn"
+                        @click="copySettingsText">
+                        复制备份文本
+                      </button>
+                      <button
+                        type="button"
+                        :class="['btn', {on: showPasteBox}]"
+                        :aria-expanded="showPasteBox"
+                        @click="showPasteBox = !showPasteBox">
+                        粘贴文本恢复
+                      </button>
+                    </div>
 
-        <div class="settings-backup-grid">
-          <div class="settings-rows">
-            <div v-if="!mirrorOnly || mirrorFailed" class="settings-backup-checks">
-              <label class="settings-inline-check">
-                <input v-model="includePlansInExport" type="checkbox" />
-                <span>
-                  导出时附带「我的流派 / 已修改预设」（{{ plans.length }} 套）
-                </span>
-              </label>
-              <label class="settings-inline-check">
-                <input v-model="includeBoxInExport" type="checkbox" />
-                <span>
-                  导出时附带「干员练度 Box」（自持 {{ boxSeasonCount }} 名
-                  <template v-if="boxSeasonBorrowedCount">
-                    · 已借 {{ boxSeasonBorrowedCount }} 名
-                  </template>
-                  ）
-                </span>
-              </label>
-            </div>
+                    <div v-if="showPasteBox" class="settings-box">
+                      <textarea
+                        v-model="pasteText"
+                        class="settings-textarea"
+                        aria-label="粘贴配置备份文本"
+                        placeholder="在此粘贴从其他设备复制的 JSON 备份文本…"></textarea>
+                      <div class="settings-btn-group">
+                        <button
+                          type="button"
+                          class="btn p"
+                          @click="parsePastedBackup">
+                          解析备份
+                        </button>
+                        <button
+                          type="button"
+                          class="btn"
+                          @click="
+                            showPasteBox = false;
+                            pasteText = '';
+                          ">
+                          取消
+                        </button>
+                      </div>
+                    </div>
 
-            <label v-if="migration" class="settings-inline-check">
-              <input v-model="migrateLegacyFile" type="checkbox" />
-              <span>按域名迁移导入旧版备份（v1–v4 可跨赛季提取设置和自持练度）</span>
-            </label>
-            <div v-if="!mirrorOnly || mirrorFailed || migration" class="settings-btn-group">
-              <button type="button" class="btn p" @click="exportSettingsFile">
-                导出配置文件 (.json)
-              </button>
-              <button type="button" class="btn" @click="copySettingsText">
-                复制配置文本
-              </button>
-              <button type="button" class="btn" @click="fileInput?.click()">
-                选择文件导入
-              </button>
-              <button
-                type="button"
-                :class="['btn', {on: showPasteBox}]"
-                :aria-expanded="showPasteBox"
-                @click="showPasteBox = !showPasteBox">
-                粘贴文本导入
-              </button>
-              <input
-                ref="fileInput"
-                type="file"
-                accept=".json,application/json"
-                hidden
-                @change="onSelectFile" />
+                    <div class="settings-backup-checks">
+                      <span class="settings-box-note">导出内容范围：</span>
+                      <label class="settings-inline-check">
+                        <input v-model="includePlansInExport" type="checkbox" />
+                        <span>我的流派与预设修改（{{ plans.length }} 套）</span>
+                      </label>
+                      <label class="settings-inline-check">
+                        <input v-model="includeBoxInExport" type="checkbox" />
+                        <span>
+                          干员练度 Box（自持 {{ boxSeasonCount }} 名
+                          <template v-if="boxSeasonBorrowedCount">
+                            · 助战 {{ boxSeasonBorrowedCount }} 名
+                          </template>
+                          ）
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div v-if="exportTextFallback" class="settings-box">
-              <p class="settings-box-note">全选并复制配置文本</p>
+              <p class="settings-box-note">全选并复制下方备份文本：</p>
               <textarea
                 class="settings-textarea"
                 readonly
@@ -1058,86 +1197,78 @@ function handleResetAll(): void {
                 "></textarea>
             </div>
 
-            <div v-if="showPasteBox" class="settings-box">
-              <textarea
-                v-model="pasteText"
-                class="settings-textarea"
-                aria-label="粘贴配置备份文本"
-                placeholder="在此粘贴从其他设备复制的 JSON 配置文本…"></textarea>
-              <div class="settings-btn-group">
-                <button type="button" class="btn p" @click="parsePastedBackup">
-                  解析配置
-                </button>
-                <button
-                  type="button"
-                  class="btn"
-                  @click="
-                    showPasteBox = false;
-                    pasteText = '';
-                  ">
-                  收起
-                </button>
-              </div>
-            </div>
-
             <p v-if="readingFile" class="settings-note" role="status">
-              正在读取配置文件…
+              正在读取备份文件…
             </p>
 
+            <!-- 2. 跨站点一键同步：仅在存在可用对站或交接入口时展示 -->
             <section
+              v-if="migration || sameGenMirror || mirrorOnly"
               ref="mirrorSection"
               class="settings-box mirror-backup"
               tabindex="-1"
-              aria-label="站点间存档交接">
-              <SectionHeading
-                title="站点间存档交接"
-                badge="实验功能"
-                variant="plain" />
-              <template v-if="peer">
-                <p v-if="migration" class="settings-box-note">
-                  两个页面需保持打开。跨赛季可以带走界面设置和可按干员标识识别的自持练度。
-                </p>
-                <p v-else class="settings-box-note">
-                  在本浏览器的两个站点之间传递界面设置、干员练度 Box 和流派。切换或取回时会打开{{ peer.name }}，请保持两页打开直到传输完成。
-                </p>
-                <div v-for="target in mirrorTargets" :key="target.origin">
-                  <p v-if="migration" class="settings-box-note">
-                    {{ target.name }}（{{ target.origin.split('://')[1] }}） ·
-                    {{ target === migration ? '同赛季还可迁移流派、助战、错题本和最近查看' : '设置、Box 和流派' }}
-                  </p>
-                  <div class="settings-btn-group">
-                    <template
-                      v-for="direction in target === migration ? migrationDirections : mirrorDirections"
-                      :key="direction">
-                      <button
-                        v-if="direction !== 'fetch' || mirrorRecovery?.origin !== target.origin"
-                        type="button"
-                        class="btn"
-                        :class="{p: direction === 'fetch' && target === migration && newSite}"
-                        :disabled="mirrorBusy || !!pendingBackup || readingFile"
-                        @click="startMirror(direction, target)">
-                        {{ direction === 'fetch' ? '从' + target.name + '取回存档' : '携带存档切换到' + target.name }}
-                      </button>
-                    </template>
-                    <button
-                      v-if="target === migration && !newSite"
-                      type="button"
-                      class="btn"
-                      @click="downloadMigrationBackup">
-                      下载迁移备份
-                    </button>
-                  </div>
+              aria-label="跨站点一键同步">
+              <div v-if="migration" class="settings-sync-row">
+                <div class="settings-row-info">
+                  <b>旧网址存档迁移</b>
+                  <small>
+                    自动连接{{
+                      migration.name
+                    }}同步设置、练度与同赛季记录（请保持两页打开）
+                  </small>
                 </div>
-                <div v-if="mirrorActiveHere" class="settings-btn-group">
-                  <button type="button" class="btn" @click="cancelMirror">取消交接</button>
+                <div class="settings-btn-group">
+                  <button
+                    v-if="
+                      !newSite || mirrorRecovery?.origin !== migration.origin
+                    "
+                    type="button"
+                    class="btn"
+                    :class="{p: newSite}"
+                    :disabled="mirrorBusy || !!pendingBackup || readingFile"
+                    @click="startMirror(newSite ? 'fetch' : 'send', migration)">
+                    {{
+                      newSite
+                        ? `从${migration.name}取回`
+                        : `迁移到${migration.name}`
+                    }}
+                  </button>
                 </div>
-              </template>
-              <p v-else class="settings-box-note">
-                请在主站或大陆镜像的独立页面中使用。
-              </p>
-              <StatusNotice
-                v-if="mirrorRecovery"
-                tone="warning">
+              </div>
+
+              <div v-if="sameGenMirror" class="settings-sync-row">
+                <div class="settings-row-info">
+                  <b>主站与镜像同步</b>
+                  <small>
+                    在本浏览器内与{{ sameGenMirror.name }}互传当前存档
+                  </small>
+                </div>
+                <div class="settings-btn-group">
+                  <button
+                    type="button"
+                    class="btn"
+                    :disabled="mirrorBusy || !!pendingBackup || readingFile"
+                    @click="startMirror('send', sameGenMirror)">
+                    传到{{ sameGenMirror.name }}
+                  </button>
+                  <button
+                    v-if="mirrorRecovery?.origin !== sameGenMirror.origin"
+                    type="button"
+                    class="btn"
+                    :disabled="mirrorBusy || !!pendingBackup || readingFile"
+                    @click="startMirror('fetch', sameGenMirror)">
+                    从{{ sameGenMirror.name }}取回
+                  </button>
+                </div>
+              </div>
+
+              <div v-if="mirrorActiveHere" class="settings-btn-group">
+                <button type="button" class="btn" @click="cancelMirror">
+                  取消同步
+                </button>
+              </div>
+
+              <StatusNotice v-if="mirrorRecovery" tone="warning">
                 <span class="mirror-recovery">
                   <span>{{ mirrorMessage }}</span>
                   <button
@@ -1148,9 +1279,9 @@ function handleResetAll(): void {
                     从{{ mirrorRecovery.name }}取回存档
                   </button>
                   <span class="settings-box-note">
-                    若仍无法连接，请在{{ mirrorRecovery.name }}点「{{
-                      mirrorRecovery.origin === migration?.origin ? '下载迁移备份' : '导出配置文件 (.json)'
-                    }}」，再回这里点「选择文件导入」。
+                    若仍无法连接，可在{{
+                      mirrorRecovery.name
+                    }}点「导出备份」，再回这里点「选择文件恢复」。
                   </span>
                 </span>
               </StatusNotice>
@@ -1160,76 +1291,92 @@ function handleResetAll(): void {
                 :message="mirrorMessage" />
             </section>
 
+            <!-- 3. 导入确认预览（仅在选择文件 / 粘贴 / 收到同步存档后出现） -->
             <div
               v-if="pendingBackup"
               ref="previewSection"
               class="settings-box settings-preview"
               tabindex="-1">
-              <b>即将应用来自「{{ pendingSourceName }}」的配置</b>
-              <small>导出时间：{{ previewExportedAt }}</small>
+              <div class="settings-preview-head">
+                <b>确认恢复来自「{{ pendingSourceName }}」的存档</b>
+                <small>{{ previewExportedAt }}</small>
+              </div>
               <div v-if="pendingBackup.archive" class="season-archive">
-                <b>跨赛季迁移 · 来源 {{ pendingBackup.archive.season.toUpperCase() }} → 本站 {{ SEASON_META.id.toUpperCase() }}</b>
-                <p>本次可应用界面设置，并合并可按干员标识识别的自持练度。</p>
+                <b>
+                  跨赛季恢复 ·
+                  {{ pendingBackup.archive.season.toUpperCase() }} →
+                  {{ SEASON_META.id.toUpperCase() }}
+                </b>
                 <p>{{ skippedSeasonItems(pendingBackup.archive) }}</p>
                 <div class="settings-btn-group">
-                  <button type="button" class="btn" @click="downloadSourceArchive(pendingBackup.archive)">下载来源原始备份</button>
+                  <button
+                    type="button"
+                    class="btn"
+                    @click="downloadSourceArchive(pendingBackup.archive)">
+                    下载原赛季完整备份
+                  </button>
                 </div>
               </div>
-              <small v-else-if="pendingBackup.tools && pendingBackup.season">
-                来源 {{ pendingBackup.season.toUpperCase() }} · 本站 {{ SEASON_META.id.toUpperCase() }}
-              </small>
+              <StatusNotice v-if="pendingBackup.skippedTools" tone="warning">
+                本次会跳过{{
+                  skippedToolSummary(pendingBackup.skippedTools)
+                }}，其余内容正常恢复。
+              </StatusNotice>
               <p class="settings-preview-summary">{{ previewSummary }}</p>
-              <template v-if="mirrorChanges">
-                <p class="settings-note">
-                  与本站比较：{{ mirrorChanges.settings }} 项设置不同；流派新增
-                  {{ mirrorChanges.plans }} 套（含
-                  {{ mirrorChanges.conflicts }} 套冲突副本）；Box 新增
-                  {{ mirrorChanges.newOperators }} 名、提高练度
-                  {{ mirrorChanges.upgrades }} 名。
-                </p>
+              <div class="settings-backup-checks">
+                <template v-if="mirrorChanges">
+                  <label
+                    v-if="mirrorChanges.settings"
+                    class="settings-inline-check">
+                    <input v-model="importPageSettings" type="checkbox" />
+                    <span>界面设置（{{ mirrorChanges.settings }} 项变更）</span>
+                  </label>
+                </template>
                 <label
-                  v-if="mirrorChanges.settings"
+                  v-if="pendingBackup.plans?.length"
                   class="settings-inline-check">
-                  <input v-model="importPageSettings" type="checkbox" />
-                  <span>采用{{ pendingSourceName }}的界面设置</span>
+                  <input v-model="importPlansFromBackup" type="checkbox" />
+                  <span>
+                    我的流派（{{ pendingBackup.plans.length }}
+                    套，自动保留冲突副本）
+                  </span>
                 </label>
-              </template>
-              <label
-                v-if="pendingBackup.plans?.length"
-                class="settings-inline-check">
-                <input v-model="importPlansFromBackup" type="checkbox" />
-                <span>
-                  同时合并恢复附带的
-                  {{ pendingBackup.plans.length }} 套流派（不覆盖现有内容）
-                </span>
-              </label>
-              <label
-                v-if="
-                  pendingBackup.box && Object.keys(pendingBackup.box).length
-                "
-                class="settings-inline-check">
-                <input v-model="importBoxFromBackup" type="checkbox" />
-                <span>
-                  同时合并附带的
-                  {{ Object.keys(pendingBackup.box).length }} 名干员练度
-                  Box（同一干员保留较高自持练度）
-                </span>
-              </label>
-              <label
-                v-for="group in mirrorChanges?.tools.filter((item) => item.changed)"
-                :key="group.id"
-                class="settings-inline-check">
-                <input v-model="importTools" type="checkbox" :value="group.id" />
-                <span>
-                  采用来源的{{ group.label }}（{{ group.incoming }} 条）<template v-if="group.existing">，替换本站此组 {{ group.existing }} 条记录</template>
-                </span>
-              </label>
+                <label
+                  v-if="
+                    pendingBackup.box && Object.keys(pendingBackup.box).length
+                  "
+                  class="settings-inline-check">
+                  <input v-model="importBoxFromBackup" type="checkbox" />
+                  <span>
+                    干员练度 Box（{{ Object.keys(pendingBackup.box).length }}
+                    名，保留较高练度）
+                  </span>
+                </label>
+                <label
+                  v-for="group in mirrorChanges?.tools.filter(
+                    (item) => item.changed,
+                  )"
+                  :key="group.id"
+                  class="settings-inline-check">
+                  <input
+                    v-model="importTools"
+                    type="checkbox"
+                    :value="group.id" />
+                  <span>
+                    {{ group.label }}（{{ group.incoming }} 条
+                    <template v-if="group.existing">
+                      ，替换现有 {{ group.existing }} 条
+                    </template>
+                    ）
+                  </span>
+                </label>
+              </div>
               <div class="settings-btn-group">
                 <button
                   type="button"
                   class="btn p"
                   @click="confirmImportBackup">
-                  {{ mirrorPreview ? '确认合并所选内容' : '确认应用设置' }}
+                  确认恢复
                 </button>
                 <button type="button" class="btn" @click="cancelImportPreview">
                   取消
@@ -1245,12 +1392,22 @@ function handleResetAll(): void {
               v-if="statusMessage"
               tone="success"
               :message="statusMessage" />
-            <div v-if="lastSeasonArchive && !pendingBackup" class="settings-box season-archive">
-              <b>已确认跨赛季迁移 · 来源 {{ lastSeasonArchive.season.toUpperCase() }} → 本站 {{ SEASON_META.id.toUpperCase() }}</b>
+            <div
+              v-if="lastSeasonArchive && !pendingBackup"
+              class="settings-box season-archive">
+              <b>
+                已完成跨赛季恢复 ·
+                {{ lastSeasonArchive.season.toUpperCase() }} →
+                {{ SEASON_META.id.toUpperCase() }}
+              </b>
               <p>{{ skippedSeasonItems(lastSeasonArchive) }}</p>
-              <p>离开或刷新本页前可下载原始备份，留待对应赛季恢复。</p>
               <div class="settings-btn-group">
-                <button type="button" class="btn" @click="downloadSourceArchive(lastSeasonArchive)">下载来源原始备份</button>
+                <button
+                  type="button"
+                  class="btn"
+                  @click="downloadSourceArchive(lastSeasonArchive)">
+                  下载原赛季完整备份
+                </button>
               </div>
             </div>
           </div>
@@ -1259,73 +1416,98 @@ function handleResetAll(): void {
             <div class="settings-row-info">
               <b>恢复默认界面设置</b>
               <small>
-                仅重置主题、排版密度、开关与栏目顺序，不会删除你的自建流派、干员练度和本局记录。
+                仅重置外观与栏目排布，不会删除流派、练度和本局记录。
               </small>
             </div>
             <ConfirmButton
-              label="恢复全部默认设置"
-              confirm-label="确认恢复默认"
+              label="恢复默认"
+              confirm-label="确认恢复"
               @confirm="handleResetAll" />
           </div>
         </div>
       </section>
 
+      <!-- 5. 底部轻量化信息栏（合并赛季版本、隐私统计与开发者诊断，未开诊断时仅占单栏） -->
       <section
         v-if="!mirrorOnly"
-        class="panel settings-card settings-card-wide settings-season-card"
+        class="panel settings-card settings-card-wide settings-footer-card"
         aria-labelledby="set-season">
-        <div class="settings-season-meta">
-          <h2 id="set-season" class="settings-season-title">赛季数据</h2>
-          <span class="tag">{{ SEASON_META.id.toUpperCase() }}</span>
-          <span>
-            <b>{{ SEASON_META.title }}</b>
-            <small>（{{ SEASON_META.guideSubtitle }}）</small>
-          </span>
-          <span class="settings-season-ver">
-            规则基线：{{ SEASON_META.ruleVersion }} · 已注册
-            {{ REGISTERED_SEASON_IDS.length }} 个赛季
-          </span>
-          <a
-            v-if="SEASON_META.ruleSource"
-            class="btn"
-            :href="SEASON_META.ruleSource"
-            target="_blank"
-            rel="noopener noreferrer">
-            数据源 ↗
-          </a>
-        </div>
-      </section>
-      <section
-        v-if="!mirrorOnly"
-        class="panel settings-card settings-card-wide"
-        aria-labelledby="set-developer">
-        <header class="settings-card-head">
-          <h2 id="set-developer">开发者设置</h2>
-          <CopyButton
-            v-if="settings.developerMode"
-            :text="layoutReport"
-            label="复制布局诊断"
-            copied-label="已复制诊断" />
-        </header>
-        <div class="settings-rows">
-          <label class="settings-toggle-row">
-            <span class="settings-row-info">
-              <b>开发者模式</b>
-              <small>显示实时窗口尺寸，查看浏览器、PWA、缓存和错误诊断。</small>
+        <div class="settings-footer-bar">
+          <div class="settings-season-meta">
+            <h2 id="set-season" class="settings-season-title">赛季与诊断</h2>
+            <span class="tag">{{ SEASON_META.id.toUpperCase() }}</span>
+            <span>
+              <b>{{ SEASON_META.title }}</b>
+              <small>（{{ SEASON_META.guideSubtitle }}）</small>
             </span>
-            <input
-              type="checkbox"
-              role="switch"
-              class="settings-switch"
-              :checked="settings.developerMode"
-              @change="
-                updateSetting(
-                  'developerMode',
-                  ($event.target as HTMLInputElement).checked,
-                )
-              " />
-          </label>
-          <template v-if="settings.developerMode">
+            <span class="settings-season-ver">
+              {{ SEASON_META.ruleVersion }} · 已收录
+              {{ REGISTERED_SEASON_IDS.length }} 季
+            </span>
+            <a
+              v-if="SEASON_META.ruleSource"
+              class="settings-source-link"
+              :href="SEASON_META.ruleSource"
+              target="_blank"
+              rel="noopener noreferrer">
+              数据源 ↗
+            </a>
+          </div>
+
+          <div class="settings-footer-toggles">
+            <label
+              v-if="isAnalyticsEnabled()"
+              id="set-analytics"
+              class="settings-mini-switch"
+              title="开启后使用 Google Analytics 匿名统计页面与功能使用情况">
+              <span id="set-analytics-title">访问统计</span>
+              <span id="set-analytics-hint" class="sr-only">
+                开启后，本站使用 Google Analytics
+                统计页面、小工具的访问情况和按钮、卡片的点击次数。
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                class="settings-switch"
+                aria-labelledby="set-analytics-title"
+                aria-describedby="set-analytics-hint"
+                :checked="analyticsConsent === 'granted'"
+                @change="
+                  setAnalyticsConsent(
+                    ($event.target as HTMLInputElement).checked
+                      ? 'granted'
+                      : 'denied',
+                  )
+                " />
+            </label>
+
+            <label
+              class="settings-mini-switch"
+              title="显示实时窗口尺寸及浏览器、PWA、离线缓存与错误自检">
+              <span>开发者模式</span>
+              <input
+                type="checkbox"
+                role="switch"
+                class="settings-switch"
+                :checked="settings.developerMode"
+                @change="
+                  updateSetting(
+                    'developerMode',
+                    ($event.target as HTMLInputElement).checked,
+                  )
+                " />
+            </label>
+
+            <CopyButton
+              v-if="settings.developerMode"
+              :text="layoutReport"
+              label="复制布局诊断"
+              copied-label="已复制诊断" />
+          </div>
+        </div>
+
+        <div v-if="settings.developerMode" class="settings-dev-panel">
+          <div class="settings-dev-switches">
             <label
               v-for="item in debugOptions"
               :key="item.key"
@@ -1346,12 +1528,10 @@ function handleResetAll(): void {
                   )
                 " />
             </label>
-          </template>
-        </div>
-        <template v-if="settings.developerMode">
+          </div>
           <DeveloperDiagnostics />
           <ViewportBreakpointEditor />
-        </template>
+        </div>
       </section>
     </div>
     <LiveStatus :message="statusMessage || errorMessage" />
@@ -1395,18 +1575,22 @@ function handleResetAll(): void {
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
-.settings-kicker {
-  display: block;
-  font: 700 10px/1.2 var(--fn);
-  letter-spacing: 0.1em;
-  color: var(--ink3);
-  margin-bottom: 2px;
-}
 .settings-card-head h2 {
   margin: 0;
-  font-size: 16.5px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--ink);
+}
+.settings-inline-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  font: 600 11.5px/1.5 var(--fn);
+  color: var(--ink3);
+  vertical-align: 1px;
 }
 .settings-rows {
   display: grid;
@@ -1424,13 +1608,17 @@ function handleResetAll(): void {
 .settings-row {
   flex-wrap: wrap;
 }
-.settings-rows > * + :is(.settings-row, .settings-toggle-row) {
+.settings-rows
+  > *
+  + :is(.settings-row, .settings-toggle-row, .settings-subblock) {
   border-top: 1px solid var(--line);
 }
-.settings-rows > :is(.settings-row, .settings-toggle-row):first-child {
+.settings-rows
+  > :is(.settings-row, .settings-toggle-row, .settings-subblock):first-child {
   padding-top: 0;
 }
-.settings-rows > :is(.settings-row, .settings-toggle-row):last-child {
+.settings-rows
+  > :is(.settings-row, .settings-toggle-row, .settings-subblock):last-child {
   padding-bottom: 0;
 }
 .settings-select-line :deep(.q-select) {
@@ -1509,28 +1697,73 @@ function handleResetAll(): void {
 .settings-backup-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 12px;
   align-items: start;
+}
+.settings-backup-primary {
+  display: grid;
+  gap: 8px;
+}
+.settings-backup-advanced {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--line2);
+  background: var(--surface2);
+}
+.settings-more-btn {
+  color: var(--ink2);
+}
+.settings-sync-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.settings-sync-row + .settings-sync-row {
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.settings-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
 }
 .settings-backup-checks {
   display: grid;
-  gap: 4px;
+  gap: 3px;
 }
 .settings-backup-grid .settings-rows {
-  gap: 8px;
+  gap: 10px;
 }
 .settings-reset-row {
-  display: grid;
-  gap: 12px;
-  padding-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 10px;
   border-top: 1px solid var(--line);
 }
-.settings-season-card {
+.settings-footer-card {
   padding: 12px 16px;
+  gap: 10px;
+}
+.settings-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
 }
 .settings-season-title {
   margin: 0;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -1538,7 +1771,7 @@ function handleResetAll(): void {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 6px 10px;
   font-size: 13px;
   color: var(--ink2);
 }
@@ -1553,9 +1786,56 @@ function handleResetAll(): void {
   font-size: 12px;
   color: var(--ink3);
 }
-.settings-season-meta .btn {
-  margin-left: auto;
+.settings-source-link {
+  display: inline-flex;
+  align-items: center;
   min-height: 34px;
+  color: var(--teal);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.settings-source-link:hover {
+  text-decoration: underline;
+}
+.settings-footer-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.settings-mini-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+  cursor: pointer;
+  user-select: none;
+}
+.settings-dev-panel {
+  display: grid;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.settings-dev-switches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 4px 16px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 .settings-inline-check {
   display: inline-flex;
@@ -1697,7 +1977,37 @@ function handleResetAll(): void {
 .settings-subblock {
   display: grid;
   gap: 8px;
-  padding-bottom: 10px;
+  padding-block: 10px;
+}
+.settings-nav-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.settings-nav-summary-row > .btn {
+  min-height: 36px;
+  white-space: nowrap;
+}
+.settings-nav-summary-row > .btn.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.settings-tab-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-tab-drawer.open .settings-tab-list {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface2);
+}
+.settings-tab-drawer.is-dragging-open > .q-drawer-inner {
+  overflow: visible;
 }
 .settings-tool-pills {
   display: flex;
@@ -1705,18 +2015,23 @@ function handleResetAll(): void {
   gap: 6px;
 }
 .settings-tool-pill {
-  min-height: 36px;
-  padding: 4px 12px;
+  min-height: 34px;
+  padding: 3px 11px;
   border-radius: 999px;
   border: 1px dashed var(--line2);
   background: var(--surface2);
   color: var(--ink3);
-  font-size: 13px;
+  font-size: 12.5px;
   cursor: pointer;
   transition:
     border-color 0.14s,
     background-color 0.14s,
-    color 0.14s;
+    color 0.14s,
+    transform 0.15s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.settings-tool-pill:active:not(:disabled) {
+  transform: scale(0.965);
+  transition-duration: 0.06s;
 }
 .settings-tool-pill.on {
   border-style: solid;
@@ -1753,7 +2068,7 @@ function handleResetAll(): void {
 }
 .settings-preview {
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   border: 1px solid color-mix(in srgb, var(--teal) 55%, var(--line));
   background: var(--surface2);
 }
@@ -1795,7 +2110,7 @@ function handleResetAll(): void {
   width: 100%;
   min-height: 92px;
   padding: 8px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
   background: var(--surface);
   color: var(--ink);

@@ -24,7 +24,9 @@ defineEmits<{action: []}>();
   <div :class="['q-empty', {nc: card, 'is-compact': compact}]" role="status">
     <p class="q-empty-msg">{{ message }}</p>
     <p v-if="hint" class="q-empty-hint">{{ hint }}</p>
-    <div v-if="(actionLabel && showAction) || $slots.default" class="q-empty-actions">
+    <div
+      v-if="(actionLabel && showAction) || $slots.default"
+      class="q-empty-actions">
       <button
         v-if="actionLabel && showAction"
         type="button"
@@ -74,7 +76,7 @@ defineEmits<{action: []}>();
   min-height: 34px;
   padding: 5px 14px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--ink2);
   font: inherit;

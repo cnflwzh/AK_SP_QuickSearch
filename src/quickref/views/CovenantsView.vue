@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue';
+import {computed, ref, watch} from 'vue';
 import {
   COVENANTS,
   CORE_COVENANTS,
@@ -25,15 +25,20 @@ import {
   runSlotMap,
   runStat,
 } from '../planStore.ts';
-import RunBanner from '../components/RunBanner.vue';
 import Chip from '../components/Chip.vue';
 import CovenantIcon from '../components/CovenantIcon.vue';
 import OperatorTile from '../components/OperatorTile.vue';
 const actions = useQuickrefActions();
 const name = computed(() => state.covenant);
+const switchedCovenant = ref(false);
+watch(name, () => {
+  switchedCovenant.value = true;
+});
 const covenant = computed(() => COVENANTS[name.value]);
 const core = computed(() => isCoreCovenant(name.value));
-const build = computed(() => isBuildUnderReview(name.value) ? undefined : CORE_BUILDS[name.value]);
+const build = computed(() =>
+  isBuildUnderReview(name.value) ? undefined : CORE_BUILDS[name.value],
+);
 const roster = computed(() => rosterOf(name.value));
 const slots = computed(() =>
   core.value
@@ -118,7 +123,9 @@ const strategies = computed(() =>
 const builds = computed(() => [
   ...(build.value ? [name.value] : []),
   ...Object.entries(CORE_BUILDS)
-    .filter(([key, b]) => !isBuildUnderReview(key) && b.addons.includes(name.value))
+    .filter(
+      ([key, b]) => !isBuildUnderReview(key) && b.addons.includes(name.value),
+    )
     .map(([c]) => c),
 ]);
 const bonusLabel = computed(() => {
@@ -127,7 +134,6 @@ const bonusLabel = computed(() => {
 });
 </script>
 <template>
-  <RunBanner :focus="name" />
   <div class="cvwrap">
     <div id="cvside" :class="['cvside', {open: state.pickerOpen}]">
       <button
@@ -202,7 +208,11 @@ const bonusLabel = computed(() => {
         </button>
       </div>
     </div>
-    <div class="cvd" :data-covenant="name" :style="{'--c': color(name)}">
+    <div
+      :key="name"
+      :class="['cvd', {'subtab-panel': switchedCovenant}]"
+      :data-covenant="name"
+      :style="{'--c': color(name)}">
       <div class="cvh" data-key="header">
         <CovenantIcon :name="name" emblem />
         <h2>{{ name }}</h2>

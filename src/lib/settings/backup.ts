@@ -21,6 +21,8 @@ import {isLegacyOrigin, type LegacyOrigin} from './domainMigration.ts';
 import {
   countMigrationTools,
   readMigrationTools,
+  type MigrationToolBackup,
+  type MigrationToolId,
   type MigrationTools,
 } from './migrationTools.ts';
 
@@ -37,6 +39,8 @@ export interface SettingsBackup {
   plans?: Plan[];
   box?: OperatorBox;
   tools?: MigrationTools;
+  /** 本次解析无法恢复的同季工具历史，只用于预览与反馈。 */
+  skippedTools?: Record<MigrationToolId, number>;
   /** 迁移文件可记住来源站点，便于在新站确认导入后归属到相应旧域。 */
   legacySource?: LegacyOrigin;
   /** 只在跨季预览中出现；原文供玩家下载后在来源赛季恢复，不写入目标站。 */
@@ -60,27 +64,28 @@ export function serializeSettingsBackup(
   settings: UserSettings,
   plans?: readonly Plan[],
   box?: Readonly<OperatorBox>,
-  tools?: MigrationTools,
+  tools?: MigrationToolBackup,
   legacySource?: LegacyOrigin,
 ): string {
   const cleanSettings = normalizeSettings(settings);
   const cleanBox = box ? normalizeOperatorBox(box) : undefined;
-  const backup: SettingsBackup = {
-    format: SETTINGS_BACKUP_FORMAT,
-    version: tools
-      ? SETTINGS_BACKUP_VERSION
-      : plans?.length ||
-          (cleanBox && Object.values(cleanBox).includes(BOX_RANK_BORROWED))
-        ? planBackupVersion(plans)
-        : 1,
-    season: SEASON_META.id,
-    exportedAt: new Date().toISOString(),
-    settings: cleanSettings,
-    ...(plans ? {plans: writeBackupPlans(plans)} : {}),
-    ...(cleanBox && Object.keys(cleanBox).length ? {box: cleanBox} : {}),
-    ...(tools ? {tools} : {}),
-    ...(tools && legacySource ? {legacySource} : {}),
-  };
+  const backup: Omit<SettingsBackup, 'tools'> & {tools?: MigrationToolBackup} =
+    {
+      format: SETTINGS_BACKUP_FORMAT,
+      version: tools
+        ? SETTINGS_BACKUP_VERSION
+        : plans?.length ||
+            (cleanBox && Object.values(cleanBox).includes(BOX_RANK_BORROWED))
+          ? planBackupVersion(plans)
+          : 1,
+      season: SEASON_META.id,
+      exportedAt: new Date().toISOString(),
+      settings: cleanSettings,
+      ...(plans ? {plans: writeBackupPlans(plans)} : {}),
+      ...(cleanBox && Object.keys(cleanBox).length ? {box: cleanBox} : {}),
+      ...(tools ? {tools} : {}),
+      ...(tools && legacySource ? {legacySource} : {}),
+    };
   return serializeBackupDocument(
     backup,
     tools
@@ -203,7 +208,7 @@ function parseBackup(text: string, migration: boolean): SettingsBackup {
     );
   const plans =
     value.plans !== undefined ? readBackupPlans(value.plans) : undefined;
-  const tools = migrating
+  const toolHistory = migrating
     ? readMigrationTools(value.version === 5 ? value.tools : {})
     : undefined;
   let box: OperatorBox | undefined;
@@ -218,6 +223,7 @@ function parseBackup(text: string, migration: boolean): SettingsBackup {
     season: SEASON_META.id,
     ...(plans ? {plans} : {}),
     ...(box && Object.keys(box).length ? {box} : {}),
-    ...(tools ? {tools} : {}),
+    ...(toolHistory ? {tools: toolHistory.tools} : {}),
+    ...(toolHistory?.skipped ? {skippedTools: toolHistory.skipped} : {}),
   };
 }

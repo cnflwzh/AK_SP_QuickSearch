@@ -24,6 +24,9 @@ export interface MigrationTools {
   recent?: RecentItem[];
 }
 export type MigrationToolId = keyof MigrationTools;
+export type MigrationToolBackup = Partial<
+  Record<MigrationToolId, readonly unknown[]>
+>;
 const ids: readonly MigrationToolId[] = ['mistakes', 'recent'];
 const labels = {mistakes: '痛扁发牌错题本', recent: '最近查看'};
 const targets: Record<DealerMistakeRecord['roundKind'], readonly string[]> = {
@@ -49,11 +52,11 @@ export function countMigrationTools(value: unknown) {
     !Object.keys(value).every((id) => Object.hasOwn(labels, id))
   )
     throw new Error('工具备份包含不支持的记录类型。');
+  const source = value;
   function count(id: MigrationToolId, max: number) {
-    const items = (value as Record<string, unknown>)[id];
+    const items = source[id];
     if (items === undefined) return 0;
-    if (!Array.isArray(items) || items.length > max || !items.every(object))
-      return invalid(id);
+    if (!Array.isArray(items) || items.length > max) return invalid(id);
     return items.length;
   }
   return {
@@ -62,52 +65,66 @@ export function countMigrationTools(value: unknown) {
   };
 }
 
-function readMistakes(value: Record<string, unknown>[]): DealerMistakeRecord[] {
-  const records = normalizeMistakes(value);
-  if (
-    records.length !== value.length ||
-    !records.every((row, index) => {
-      const source = value[index];
-      const known =
-        row.cardKind === 'bounty'
-          ? BOUNTIES.some((bounty) => bounty.name === row.title)
-          : Object.hasOwn(
-              {operator: OPERATOR, equipment: EQUIP, strategy: STRATEGY}[
-                row.cardKind
-              ],
-              row.title,
-            );
-      return (
-        known &&
-        targets[row.roundKind].includes(row.targetKey) &&
-        row.targetLabel.length <= 160 &&
-        [row.wrongCount, row.correctStreak, row.lastWrongAt].every(
-          Number.isSafeInteger,
-        ) &&
-        Object.entries(source).every(
-          ([key, val]) =>
-            Object.hasOwn(row, key) &&
-            row[key as keyof DealerMistakeRecord] === val,
-        )
-      );
-    })
-  )
-    return invalid('mistakes');
-  return records;
+function readMistakes(value: readonly unknown[]): DealerMistakeRecord[] {
+  const compatible: DealerMistakeRecord[] = [];
+  for (const source of value) {
+    // 先限制到记录的标量字段，避免坏条目在规范化时抛错。
+    if (
+      !object(source) ||
+      !Object.values(source).every(
+        (val) => typeof val === 'string' || typeof val === 'number',
+      )
+    ) {
+      continue;
+    }
+    const [row] = normalizeMistakes([source]);
+    if (!row || !targets[row.roundKind].includes(row.targetKey)) continue;
+    const known =
+      row.cardKind === 'bounty'
+        ? BOUNTIES.some((bounty) => bounty.name === row.title)
+        : Object.hasOwn(
+            {operator: OPERATOR, equipment: EQUIP, strategy: STRATEGY}[
+              row.cardKind
+            ],
+            row.title,
+          );
+    if (
+      known &&
+      row.targetLabel.length <= 160 &&
+      [row.wrongCount, row.correctStreak, row.lastWrongAt].every(
+        Number.isSafeInteger,
+      ) &&
+      Object.entries(source).every(
+        ([key, val]) =>
+          Object.hasOwn(row, key) &&
+          row[key as keyof DealerMistakeRecord] === val,
+      )
+    ) {
+      compatible.push(row);
+    }
+  }
+  return normalizeMistakes(compatible);
 }
 
-/** 同季导入以原工具的实体目录和规范化逻辑重建记录。缺项和空数组不覆盖接收站。 */
-export function readMigrationTools(value: unknown): MigrationTools {
+/** 校验工具分组与上限，然后逐条筛选接收站能够恢复的历史，保留来源列表供导出。 */
+export function readMigrationTools(value: unknown) {
   const counts = countMigrationTools(value);
-  const source = value as Record<MigrationToolId, Record<string, unknown>[]>;
-  const tools: MigrationTools = {};
-  if (counts.mistakes) tools.mistakes = readMistakes(source.mistakes);
-  if (counts.recent) {
-    const recent = sanitizeRecentList(source.recent);
-    if (recent.length !== counts.recent) return invalid('recent');
-    tools.recent = recent;
-  }
-  return tools;
+  const source = value as MigrationToolBackup;
+  const mistakes = readMistakes(source.mistakes ?? []);
+  const recent = sanitizeRecentList(source.recent);
+  const tools: MigrationTools = {
+    ...(mistakes.length ? {mistakes} : {}),
+    ...(recent.length ? {recent} : {}),
+  };
+  const skipped = {
+    mistakes: counts.mistakes - mistakes.length,
+    recent: counts.recent - recent.length,
+  };
+  return {
+    source,
+    tools,
+    skipped: skipped.mistakes || skipped.recent ? skipped : undefined,
+  };
 }
 
 /** 从白名单键读取磁盘快照，包括预览后并发校验与失败撤回所需的原始字节。 */
@@ -124,7 +141,7 @@ export function readMigrationSnapshot() {
       if (item.length > 256 * 1024) return invalid(id);
       value[id] = JSON.parse(item);
     }
-    return {raw, tools: readMigrationTools(value)};
+    return {raw, ...readMigrationTools(value)};
   } catch (cause) {
     const detail = cause instanceof Error ? cause.message : '';
     throw new Error(`本站工具历史存档损坏，已保留原记录。${detail}`, {cause});
@@ -134,16 +151,17 @@ export function readMigrationSnapshot() {
 /** 预览变更；仅来源有记录的组需要确认，目标已有其他组也不算空站。 */
 export function compareMigrationTools(
   incoming: MigrationTools,
-  local: MigrationTools,
+  local: ReturnType<typeof readMigrationSnapshot>,
 ) {
   return ids.map((id) => ({
     id,
     label: labels[id],
     incoming: incoming[id]?.length ?? 0,
-    existing: local[id]?.length ?? 0,
+    // 仍在磁盘上的旧历史也算已有存档，避免空站自动导入覆盖它。
+    existing: local.source[id]?.length ?? 0,
     changed:
       !!incoming[id]?.length &&
-      JSON.stringify(incoming[id]) !== JSON.stringify(local[id]),
+      JSON.stringify(incoming[id]) !== JSON.stringify(local.tools[id]),
   }));
 }
 

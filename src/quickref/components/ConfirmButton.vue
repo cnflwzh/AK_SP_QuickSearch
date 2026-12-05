@@ -69,12 +69,9 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
-watch(
-  [() => props.resetKey, () => props.disabled],
-  () => {
-    armed.value = false;
-  },
-);
+watch([() => props.resetKey, () => props.disabled], () => {
+  armed.value = false;
+});
 
 watch(armed, (active) => {
   if (active) {
@@ -135,7 +132,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   min-height: 36px;
   padding: 5px 12px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   font: inherit;
   font-size: 13px;
   font-weight: 500;

@@ -456,7 +456,7 @@ const SCOPE_LABELS = ['全部', '核心盟约', '附加盟约'] as const;
   min-height: 34px;
   padding: 2px 9px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--surface2);
   color: var(--ink2);
   font: inherit;
@@ -511,7 +511,7 @@ const SCOPE_LABELS = ['全部', '核心盟约', '附加盟约'] as const;
   padding: 6px 8px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--cov-c, var(--teal));
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--cov-c, var(--teal)) 4%, var(--surface));
 }
 .ccg-row.addon {
@@ -571,7 +571,7 @@ const SCOPE_LABELS = ['全部', '核心盟约', '附加盟约'] as const;
   min-height: 34px;
   padding: 3px 8px 3px 4px;
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--surface2);
   color: var(--ink);
   font: inherit;
@@ -606,7 +606,7 @@ const SCOPE_LABELS = ['全部', '核心盟约', '附加盟约'] as const;
 }
 .ccg-chip img {
   flex: none;
-  border-radius: 5px;
+  border-radius: var(--r-xs);
   border: 1.5px solid var(--tc, var(--line));
   background: var(--surface);
   object-fit: cover;

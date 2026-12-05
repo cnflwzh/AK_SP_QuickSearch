@@ -24,8 +24,9 @@ import {
   runFormation,
   toggleBan,
 } from '../planStore.ts';
-import RunBanner from '../components/RunBanner.vue';
 import Segmented from '../components/Segmented.vue';
+import SelectInput, {type SelectOption} from '../components/SelectInput.vue';
+import StickyToolbar from '../components/StickyToolbar.vue';
 import SubTabs, {
   type SubTabDirection,
   type SubTabItem,
@@ -41,6 +42,12 @@ const overviews = ALL_COVENANTS.map((name) => ({
 const tagLabels = new Map(COVENANT_TAGS.map(({id, label}) => [id, label]));
 const layerLabels = OVERVIEW_LAYERS.map((layers) =>
   layers ? `${layers}层` : '公式',
+);
+const layerSelectOptions: readonly SelectOption<number>[] = OVERVIEW_LAYERS.map(
+  (layers) => ({
+    value: layers,
+    label: layers ? `${layers} 层预览` : '公式预览',
+  }),
 );
 const groups = ['', 'core', 'addon'];
 const filter = computed({
@@ -68,6 +75,9 @@ const previewLayers = computed(
 function selectPreview(index: number): void {
   void updateQuery({layers: OVERVIEW_LAYERS[index] || null}, true);
 }
+function selectPreviewValue(layers: number): void {
+  void updateQuery({layers: layers || null}, true);
+}
 const banEditMode = ref(false);
 const filterToRunFx = computed(
   () =>
@@ -94,9 +104,9 @@ const groupCovenants = computed(() =>
     ({core}) => filter.value === 0 || core === (filter.value === 1),
   ),
 );
-// 数量取自上一级范围，选中一个定位后仍能看见其他定位有多少可选。
+// 数量取自上一级范围；首项使用「不限」省去与上方「全部 26」纵向重复。
 const tagTabs = computed<SubTabItem<TagFilter>[]>(() => [
-  {id: '', label: '全部', count: groupCovenants.value.length},
+  {id: '', label: '不限'},
   ...COVENANT_TAGS.map((item) => ({
     ...item,
     count: groupCovenants.value.filter(({summary}) =>
@@ -125,63 +135,109 @@ const cards = computed(() =>
 );
 </script>
 <template>
-  <RunBanner />
   <div class="fxv">
-    <div class="bar fxv-bar">
-      <SubTabs
-        v-model="filter"
-        :items="groupTabs"
-        :level="2"
-        inline
-        aria-label="盟约分类"
-        attr="fxf"
-        @change="(_, dir) => (panelDir = dir)" />
-      <Segmented
-        class="fxv-preview"
-        aria-label="实战层数预览"
-        :labels="layerLabels"
-        :active="OVERVIEW_LAYERS.indexOf(previewLayers)"
-        attr="fx-layers"
-        @change="selectPreview" />
-      <button
-        v-if="run && runStat.size"
-        type="button"
-        :class="['run-filter-btn', {on: filterToRunFx}]"
-        :aria-pressed="filterToRunFx"
-        @click="updateQuery({run: filterToRunFx ? null : '1'}, true)">
-        只看本局 {{ runStat.size }}
-      </button>
-      <button
-        type="button"
-        :class="['run-ban-btn', {on: banEditMode || runBans.length > 0}]"
-        :aria-pressed="banEditMode"
-        title="勾选本局随机被 ban 的盟约，同步过滤干员图鉴与流派替补"
-        @click="banEditMode = !banEditMode">
-        {{
-          banEditMode
-            ? '完成禁池选择'
-            : runBans.length
-              ? `本局禁池 ${runBans.length}`
-              : '标记本局禁池'
-        }}
-      </button>
-      <button
-        v-if="runBans.length"
-        type="button"
-        class="filter-clear"
-        @click="clearBans()">
-        清空禁池
-      </button>
-    </div>
-    <SubTabs
-      v-model="tag"
-      class="fxv-tags"
-      :items="tagTabs"
-      :level="3"
-      aria-label="按效果找盟约"
-      attr="fx-tag" />
+    <StickyToolbar v-slot="{scrollToAnchor}" aria-label="速览筛选与预览工具栏">
+      <div class="bar fxv-bar">
+        <SubTabs
+          v-model="filter"
+          :items="groupTabs"
+          :level="2"
+          inline
+          aria-label="盟约分类"
+          attr="fxf"
+          @change="
+            (_, dir) => {
+              panelDir = dir;
+              scrollToAnchor();
+            }
+          " />
+        <span class="fxv-sep" aria-hidden="true" />
+        <Segmented
+          class="fxv-preview fxv-pc-only"
+          aria-label="实战层数预览"
+          :labels="layerLabels"
+          :active="OVERVIEW_LAYERS.indexOf(previewLayers)"
+          attr="fx-layers"
+          @change="selectPreview" />
+        <SelectInput
+          class="fxv-mobile-only fxv-mobile-preview"
+          :model-value="previewLayers"
+          :options="layerSelectOptions"
+          :default-value="0"
+          idle-label="公式"
+          compact
+          highlight-active
+          aria-label="实战层数预览"
+          @update:model-value="selectPreviewValue" />
+        <div class="fxv-actions">
+          <button
+            v-if="run && runStat.size"
+            type="button"
+            :class="['run-filter-btn', {on: filterToRunFx}]"
+            :aria-pressed="filterToRunFx"
+            @click="
+              updateQuery({run: filterToRunFx ? null : '1'}, true);
+              scrollToAnchor();
+            ">
+            <span class="fxv-pc-text">只看本局 {{ runStat.size }}</span>
+            <span class="fxv-mobile-text">本局 {{ runStat.size }}</span>
+          </button>
+          <button
+            type="button"
+            :class="['run-ban-btn', {on: banEditMode || runBans.length > 0}]"
+            :aria-pressed="banEditMode"
+            title="勾选本局随机被 ban 的盟约，同步过滤干员图鉴与流派替补"
+            @click="banEditMode = !banEditMode">
+            <span class="fxv-pc-text">
+              {{
+                banEditMode
+                  ? '完成禁池选择'
+                  : runBans.length
+                    ? `本局禁池 ${runBans.length}`
+                    : '标记本局禁池'
+              }}
+            </span>
+            <span class="fxv-mobile-text">
+              {{
+                banEditMode
+                  ? '完成'
+                  : runBans.length
+                    ? `禁池 ${runBans.length}`
+                    : '禁池'
+              }}
+            </span>
+          </button>
+          <button
+            v-if="runBans.length"
+            type="button"
+            class="filter-clear fxv-pc-only"
+            @click="clearBans()">
+            清空禁池
+          </button>
+        </div>
+      </div>
+      <div class="fxv-tag-strip">
+        <span class="fxv-tag-label" aria-hidden="true">定位</span>
+        <SubTabs
+          v-model="tag"
+          class="fxv-tags"
+          :items="tagTabs"
+          :level="3"
+          variant="ghost"
+          overflow="scroll"
+          inline
+          aria-label="按效果找盟约"
+          attr="fx-tag"
+          @change="
+            (_, dir) => {
+              panelDir = dir;
+              scrollToAnchor();
+            }
+          " />
+      </div>
+    </StickyToolbar>
     <div
-      :key="filter"
+      :key="`${filter}:${tag}`"
       :class="['fxg', {'subtab-panel': !!panelDir}]"
       :data-dir="panelDir || undefined">
       <article
@@ -265,18 +321,88 @@ const cards = computed(() =>
 </template>
 
 <style scoped>
-.fxv-bar,
-.fxv-tags {
-  margin-bottom: 8px;
+.fxv-bar {
+  align-items: center;
+  gap: 7px;
+}
+.fxv-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--line2);
+  opacity: 0.65;
+  flex: none;
+}
+.fxv-actions {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .fxv-preview {
   flex-wrap: nowrap;
 }
-.fxv-bar > button,
+.fxv-tag-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 2px;
+  border-top: 1px dashed color-mix(in srgb, var(--line2) 48%, var(--line));
+}
+.fxv-tag-label {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink3);
+  padding-inline-start: 2px;
+}
+.fxv-tags {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fxv-actions > button,
 .fxv-preview :deep(button),
 .fxv-tags.is-l3 :deep(button.subtabs-btn),
 .fxc header button {
   min-height: 34px;
+}
+.fxv-mobile-only,
+.fxv-mobile-text {
+  display: none;
+}
+@container quickref-view (max-width: 680px) {
+  .fxv-bar {
+    flex-wrap: nowrap;
+    gap: 5px;
+    row-gap: 4px;
+  }
+  .fxv-sep,
+  .fxv-pc-only,
+  .fxv-pc-text,
+  .fxv-tag-label {
+    display: none !important;
+  }
+  .fxv-mobile-only {
+    display: inline-flex;
+    flex: none;
+  }
+  .fxv-mobile-text {
+    display: inline;
+  }
+  .fxv-actions {
+    margin-inline-start: auto;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .fxv-actions > button {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .fxv-tag-strip {
+    padding-top: 2px;
+  }
 }
 .fxc header,
 .fxc-badges {
@@ -312,9 +438,8 @@ const cards = computed(() =>
   .fxv-bar {
     row-gap: 4px;
   }
-  .fxv-bar,
-  .fxv-tags {
-    margin-bottom: 4px;
+  .fxv-tag-strip {
+    padding-top: 1px;
   }
   .fxc {
     gap: 3px;

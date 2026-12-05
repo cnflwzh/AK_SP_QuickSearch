@@ -9,12 +9,10 @@ import {
   canPromptInstall,
   requestNativeInstall,
 } from '../runtime/installPrompt.ts';
-import StatusNotice from '../../quickref/components/StatusNotice.vue';
 
 const props = defineProps<{inSettings?: boolean}>();
 const stepsId = useId();
 const expanded = ref(false);
-const explanation = ref<HTMLDialogElement>();
 const interacted = ref(false);
 const visible = computed(
   () =>
@@ -23,7 +21,7 @@ const visible = computed(
     (props.inSettings || !installHintDismissed.value),
 );
 
-// 设置页一直保留手动入口。点击链接、展开步骤或用键盘激活按钮后，不打断阅读。
+// 设置页一直保留手动入口。点击展开或用键盘操作后不再自动收起打断阅读。
 watch(
   () => visible.value && !props.inSettings && !interacted.value,
   (idle, _, onCleanup) => {
@@ -45,185 +43,414 @@ watch(
   },
 );
 
-async function install() {
+async function install(): Promise<void> {
   if (!(await requestNativeInstall())) expanded.value = true;
 }
 </script>
 
 <template>
-  <div
-    v-if="guide && visible"
-    class="install-notice"
-    @click.capture="interacted = true">
-    <StatusNotice
-      tone="accent"
-      :dismissible="!inSettings"
-      @dismiss="dismissInstallHint('outside-settings')">
-      <span class="install-row">
-        <span class="install-copy">
-          <strong>{{ guide.title }}</strong>
-          <span>点图标就能查牌，已经看过的资料断网也能查。</span>
-        </span>
-        <span class="install-actions">
-          <button
-            type="button"
-            class="install-link"
-            aria-haspopup="dialog"
-            @click="explanation?.showModal()">
-            什么是 PWA？
-          </button>
-          <button
-            type="button"
-            :aria-expanded="expanded"
-            :aria-controls="stepsId"
-            @click="expanded = !expanded">
-            {{ expanded ? '收起步骤' : '安装步骤' }}
-          </button>
-          <button
-            v-if="canPromptInstall"
-            type="button"
-            class="install-now"
-            @click="install">
-            立即安装
-          </button>
-          <button
-            v-if="inSettings"
-            type="button"
-            @click="dismissInstallHint('everywhere')">
-            不再提示
-          </button>
-        </span>
-      </span>
-    </StatusNotice>
-    <div v-show="expanded" :id="stepsId" class="install-steps">
-      <strong>{{ guide.device }}</strong>
-      <ol>
-        <li v-for="step in guide.steps" :key="step">{{ step }}</li>
-      </ol>
-    </div>
-    <dialog
-      ref="explanation"
-      class="about install-dialog"
-      aria-label="什么是 PWA？"
-      @click.self="explanation?.close()">
-      <header class="ab-h">
-        <h2>什么是 PWA？</h2>
-        <button
-          class="ab-x"
-          type="button"
-          aria-label="关闭说明"
-          @click="explanation?.close()">
-          ✕
-        </button>
-      </header>
-      <div class="ab-b">
-        <section>
-          <p><strong>就是能装到手机或电脑上的网页。</strong></p>
-          <p>
-            拿卫戍速查来说，装好后会多一个图标。下次打游戏时点它，就能直接查干员、装备和盟约，不用再找网址。
-          </p>
-          <p>
-            有网时先打开想看的资料，浏览器存好后，断网也能再看。第一次看的内容还需要联网。
-          </p>
-        </section>
+  <Transition name="q-expand">
+    <div
+      v-if="guide && visible"
+      class="q-expand-shell pwa-shell"
+      role="region"
+      :aria-label="guide.title"
+      @click.capture="interacted = true">
+      <div class="q-expand-inner">
+        <div class="pwa-card">
+          <div class="pwa-head">
+            <span class="pwa-app-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 28 28"
+                width="22"
+                height="22"
+                fill="none"
+                focusable="false">
+                <path
+                  d="M14 2.8 23 6.2v6.9c0 5.9-3.8 10.6-9 12.4-5.2-1.8-9-6.5-9-12.4V6.2L14 2.8Z"
+                  fill="currentColor"
+                  fill-opacity="0.16"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linejoin="round" />
+                <path
+                  d="M14 9v8m-4-4h8"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round" />
+              </svg>
+            </span>
+
+            <div class="pwa-copy">
+              <div class="pwa-title-row">
+                <strong class="pwa-title">{{ guide.title }}</strong>
+                <span class="pwa-device-tag">{{ guide.device }}</span>
+              </div>
+              <p class="pwa-summary">{{ guide.summary }}</p>
+            </div>
+
+            <div class="pwa-actions">
+              <button
+                v-if="canPromptInstall"
+                type="button"
+                class="pwa-btn pwa-btn-primary"
+                @click="install">
+                立即添加
+              </button>
+              <button
+                type="button"
+                :class="[
+                  'pwa-btn',
+                  {
+                    'pwa-btn-primary': !canPromptInstall && !expanded,
+                    on: expanded,
+                  },
+                ]"
+                :aria-expanded="expanded"
+                :aria-controls="stepsId"
+                @click="expanded = !expanded">
+                {{
+                  expanded
+                    ? '收起指引 ▴'
+                    : canPromptInstall
+                      ? '手动步骤 ▾'
+                      : '查看方法 ▾'
+                }}
+              </button>
+              <button
+                v-if="inSettings"
+                type="button"
+                class="pwa-btn pwa-btn-muted"
+                @click="dismissInstallHint('everywhere')">
+                不再提示
+              </button>
+              <button
+                v-else
+                type="button"
+                class="pwa-close"
+                aria-label="关闭添加提示（仍可在设置页查看）"
+                title="暂时关闭（仍可在设置页重新查看）"
+                @click="dismissInstallHint('outside-settings')">
+                <svg
+                  viewBox="0 0 14 14"
+                  width="12"
+                  height="12"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  aria-hidden="true">
+                  <path d="M3 3l8 8M11 3l-8 8" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div
+            :id="stepsId"
+            :class="['q-drawer', 'pwa-steps-drawer', {open: expanded}]"
+            :inert="!expanded">
+            <div class="q-drawer-inner">
+              <div class="pwa-steps">
+                <ol class="pwa-step-list">
+                  <li v-for="(step, idx) in guide.steps" :key="step">
+                    <i class="pwa-step-num" aria-hidden="true">{{ idx + 1 }}</i>
+                    <span>{{ step }}</span>
+                  </li>
+                </ol>
+                <p class="pwa-footnote">
+                  无需下载安装包、不占额外空间，装好后与普通桌面图标一样随时可移出。
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-    </dialog>
-  </div>
+    </div>
+  </Transition>
 </template>
 
 <style scoped>
-.install-notice {
-  margin-block-end: 10px;
+.pwa-shell {
   container-type: inline-size;
 }
-.install-notice :deep(.q-notice-close) {
-  width: 34px;
-  height: 34px;
+.pwa-card {
+  --pwa-tint: var(--accent);
+  margin-block-end: 10px;
+  padding: 9px 11px;
+  border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, var(--pwa-tint) 28%, var(--line));
+  background: linear-gradient(
+    112deg,
+    color-mix(in srgb, var(--pwa-tint) 7.5%, var(--surface)),
+    var(--surface) 62%
+  );
+  box-shadow: var(--qr-card-shadow);
 }
-.install-row,
-.install-actions {
-  display: flex;
+:global(:root[data-theme='dark'] .pwa-card) {
+  border-color: color-mix(in srgb, var(--pwa-tint) 34%, var(--line));
+  background: linear-gradient(
+    112deg,
+    color-mix(in srgb, var(--pwa-tint) 11%, var(--surface)),
+    var(--surface) 65%
+  );
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']) .pwa-card) {
+    border-color: color-mix(in srgb, var(--pwa-tint) 34%, var(--line));
+    background: linear-gradient(
+      112deg,
+      color-mix(in srgb, var(--pwa-tint) 11%, var(--surface)),
+      var(--surface) 65%
+    );
+  }
+}
+
+.pwa-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 8px 11px;
+  min-width: 0;
 }
-.install-row {
-  justify-content: space-between;
+
+.pwa-app-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--pwa-tint);
+  background: color-mix(in srgb, var(--pwa-tint) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--pwa-tint) 28%, var(--line));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
-.install-copy {
+:global(:root[data-theme='dark'] .pwa-app-icon) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']) .pwa-app-icon) {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+}
+
+.pwa-copy {
+  min-width: 0;
   display: grid;
   gap: 2px;
-  color: var(--ink2);
 }
-.install-copy strong {
+.pwa-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  min-width: 0;
+}
+.pwa-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
   color: var(--ink);
 }
-.install-actions {
-  gap: 4px;
+.pwa-device-tag {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  color: color-mix(in srgb, var(--pwa-tint) 78%, var(--ink));
+  background: color-mix(in srgb, var(--pwa-tint) 11%, var(--surface2));
+  white-space: nowrap;
 }
-.install-actions button {
-  min-height: 36px;
-  padding: 2px 10px;
+.pwa-summary {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+
+.pwa-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.pwa-btn {
+  min-height: 34px;
+  padding: 4px 11px;
+  border-radius: var(--r-sm);
   border: 1px solid var(--line2);
-  border-radius: 6px;
   background: var(--surface);
-  color: var(--ink2);
+  color: var(--ink);
   font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.16s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
 }
-.install-actions button:hover,
-.install-actions .install-now {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
+.pwa-btn:hover {
+  border-color: var(--pwa-tint);
+  color: var(--pwa-tint);
 }
-.install-actions .install-link {
-  border: 0;
-  padding: 2px 4px;
+.pwa-btn.on {
+  border-color: color-mix(in srgb, var(--pwa-tint) 58%, var(--line2));
+  background: color-mix(in srgb, var(--pwa-tint) 10%, var(--surface));
+  color: var(--ink);
+}
+.pwa-btn-primary {
+  border-color: var(--pwa-tint);
+  background: var(--pwa-tint);
+  color: var(--accent-ink);
+}
+.pwa-btn-primary:hover {
+  border-color: color-mix(in srgb, var(--pwa-tint) 86%, var(--ink));
+  background: color-mix(in srgb, var(--pwa-tint) 90%, var(--ink));
+  color: var(--accent-ink);
+}
+.pwa-btn-muted {
+  color: var(--ink2);
   background: transparent;
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  font: inherit;
+}
+.pwa-close {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--r-inner);
+  background: transparent;
+  color: var(--ink3);
   cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease,
+    transform 0.15s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
 }
-.install-dialog {
-  max-width: 420px;
+.pwa-close:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
 }
-.install-dialog p + p {
+.pwa-btn:active,
+.pwa-close:active {
+  transform: scale(0.95);
+  transition-duration: 0.055s;
+}
+
+/* 展开步骤面板：内联平滑展开，无需独立外挂弹窗 */
+.pwa-steps {
+  display: grid;
+  gap: 7px;
   margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed color-mix(in srgb, var(--pwa-tint) 25%, var(--line2));
 }
-.install-steps {
-  margin-top: 4px;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--ink2);
-  font-size: 13px;
-  line-height: 1.6;
+.pwa-step-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
 }
-.install-steps ol {
-  margin: 4px 0 0;
-  padding-inline-start: 1.6em;
+.pwa-step-list li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 7px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink);
 }
-@container (max-width: 440px) {
-  .install-row {
-    gap: 3px 6px;
+.pwa-step-num {
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--pwa-tint) 16%, var(--surface2));
+  color: color-mix(in srgb, var(--pwa-tint) 82%, var(--ink));
+  font: 700 11px/1 var(--fn);
+  font-style: normal;
+}
+.pwa-footnote {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ink3);
+}
+
+/* 窄屏竖屏手机：右上角固定关闭钮，主操作按钮落位整齐不挤压标题 */
+@media (min-height: 601px) {
+  @container (max-width: 580px) {
+    .pwa-card {
+      padding: 8px 10px;
+      margin-block-end: 7px;
+    }
+    .pwa-head {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 6px 9px;
+    }
+    .pwa-app-icon {
+      width: 34px;
+      height: 34px;
+      align-self: start;
+    }
+    .pwa-actions {
+      grid-column: 1 / -1;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .pwa-head:has(.pwa-close) {
+      position: relative;
+    }
+    .pwa-head:has(.pwa-close) .pwa-copy {
+      padding-inline-end: 30px;
+    }
+    .pwa-close {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+    }
   }
-  .install-actions button {
-    padding-inline: 7px;
-  }
 }
+
+/* 矮窗（安卓横屏小窗 <= 600px）：压成紧凑单行，把纵向空间让给列表 */
 @media (max-height: 600px) {
-  .install-notice {
+  .pwa-card {
     margin-block-end: 5px;
+    padding: 5px 9px;
   }
-  .install-notice :deep(.q-notice) {
-    padding-block: 2px;
+  .pwa-app-icon {
+    width: 30px;
+    height: 30px;
   }
-  .install-actions button {
-    min-height: 34px;
+  .pwa-summary,
+  .pwa-device-tag {
+    display: none;
   }
+  .pwa-steps {
+    margin-top: 6px;
+    padding-top: 6px;
+    gap: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-btn,
+  .pwa-close {
+    transition: none !important;
+  }
+}
+:global(:root[data-motion='reduce'] .pwa-btn),
+:global(:root[data-motion='reduce'] .pwa-close) {
+  transition: none !important;
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue';
+import {computed, onActivated, onDeactivated, onMounted, ref} from 'vue';
 import {
   GLOSSARY_ENTRIES,
   GLOSSARY_KIND_LABELS,
@@ -12,6 +12,17 @@ import SelectInput from '../components/SelectInput.vue';
 
 const query = ref('');
 const selectedKind = ref('');
+const canTeleportBar = ref(false);
+function syncTeleportTarget(): void {
+  canTeleportBar.value =
+    typeof document !== 'undefined' &&
+    !!document.getElementById('tool-subbar-slot');
+}
+onMounted(syncTeleportTarget);
+onActivated(syncTeleportTarget);
+onDeactivated(() => {
+  canTeleportBar.value = false;
+});
 const kinds = Object.entries(GLOSSARY_KIND_LABELS).map(([value, label]) => ({
   value,
   label,
@@ -41,17 +52,24 @@ function resetFilters(): void {
     class="glossary-tools"
     aria-label="术语词典"
     data-glossary-dictionary>
-    <div class="glossary-filters">
-      <SearchInput
-        v-model="query"
-        placeholder="搜术语、别名或释义"
-        aria-label="搜索术语" />
-      <SelectInput
-        v-model="selectedKind"
-        :options="kindOptions"
-        highlight-active
-        aria-label="术语分类" />
-    </div>
+    <Teleport to="#tool-subbar-slot" :disabled="!canTeleportBar" defer>
+      <div
+        :class="[
+          'glossary-filters',
+          {'is-docked subbar-cascade': canTeleportBar},
+        ]">
+        <SearchInput
+          v-model="query"
+          placeholder="搜术语、别名或释义"
+          aria-label="搜索术语" />
+        <SelectInput
+          v-model="selectedKind"
+          :options="kindOptions"
+          idle-label="分类"
+          highlight-active
+          aria-label="术语分类" />
+      </div>
+    </Teleport>
     <section
       v-for="group in groups"
       :key="group.value"
@@ -92,6 +110,10 @@ function resetFilters(): void {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
+}
+.glossary-filters.is-docked {
+  padding-top: 5px;
+  border-top: 1px dashed color-mix(in srgb, var(--line2) 48%, var(--line));
 }
 .glossary-filters .q-search {
   min-width: 0;

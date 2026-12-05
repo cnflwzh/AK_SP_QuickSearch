@@ -3,7 +3,7 @@ import {computed, defineAsyncComponent, ref, watch} from 'vue';
 import {NUMBER_TOOLS, type NumberTool} from '../../../data/index.ts';
 import {queryText} from '../../router/location.ts';
 import {routeQuery, updateQuery} from '../../router/navigation.ts';
-import RunBanner from '../components/RunBanner.vue';
+import StickyToolbar from '../components/StickyToolbar.vue';
 import SubTabs, {
   subTabPanelAttrs,
   type SubTabDirection,
@@ -83,26 +83,50 @@ watch(advisorPreviewEnabled, (enabled) => {
 </script>
 
 <template>
-  <RunBanner v-if="activeTool === 'match-reference'" />
-  <div class="numbers-tools workbench-controls">
-    <!-- 工具标题沿用现有 h4 样式，由 aria-level 表达页面与卡片的标题层级。 -->
-    <div class="bar numbers-subtabs">
-      <SubTabs
-        v-model="selectedTool"
-        :items="toolItems"
-        :level="2"
-        panel-id="number-tool-panel"
-        aria-label="小工具"
-        attr="number-tool"
-        @change="onToolChange" />
-    </div>
-    <!-- 仅工具切换产生过渡；临时输入和详情弹窗更新不重建面板。 -->
-    <div v-bind="subTabPanelAttrs('number-tool-panel', activeTool)">
-      <Transition :name="panelTransition" mode="out-in">
-        <KeepAlive :max="7">
-          <component :is="panels[activeTool]" :key="activeTool" />
-        </KeepAlive>
-      </Transition>
+  <div class="workbench-controls tools-shell">
+    <StickyToolbar v-slot="{scrollToAnchor}" aria-label="小工具导航与筛选">
+      <div class="bar numbers-subtabs">
+        <SubTabs
+          v-model="selectedTool"
+          :items="toolItems"
+          :level="2"
+          inline
+          overflow="scroll"
+          panel-id="number-tool-panel"
+          aria-label="小工具"
+          attr="number-tool"
+          @change="
+            (id, dir) => {
+              onToolChange(id, dir);
+              scrollToAnchor();
+            }
+          " />
+        <div id="tool-inline-bar-slot" class="tool-inline-slot" />
+      </div>
+      <div id="tool-subbar-slot" class="tool-subbar-slot" />
+    </StickyToolbar>
+    <div class="numbers-tools">
+      <!-- 仅工具切换产生过渡；临时输入和详情弹窗更新不重建面板。 -->
+      <div v-bind="subTabPanelAttrs('number-tool-panel', activeTool)">
+        <Transition :name="panelTransition" mode="out-in">
+          <KeepAlive :max="7">
+            <component :is="panels[activeTool]" :key="activeTool" />
+          </KeepAlive>
+        </Transition>
+      </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.numbers-subtabs {
+  align-items: center;
+  gap: 7px;
+}
+.tool-inline-slot {
+  display: contents;
+}
+.tool-subbar-slot:empty {
+  display: none;
+}
+</style>

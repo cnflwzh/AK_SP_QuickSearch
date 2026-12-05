@@ -18,6 +18,10 @@ import EmptyState from './EmptyState.vue';
 import CovenantCounterGrid from './CovenantCounterGrid.vue';
 import GlossaryText from './GlossaryText.vue';
 
+defineProps<{
+  toolbarTarget?: string;
+}>();
+
 const search = ref('');
 const payout = ref<'' | 'single' | 'multi'>('');
 const feature = ref<'' | 'fly' | 'ground' | 'elem' | 'revive'>('');
@@ -48,6 +52,11 @@ const payoutTabs: readonly SubTabItem<'' | 'single' | 'multi'>[] = [
   {id: '', label: '全部', count: BOUNTIES.length},
   {id: 'single', label: '单次', count: singleCount},
   {id: 'multi', label: '多轮', count: multiCount},
+];
+const payoutOptions: readonly SelectOption<'' | 'single' | 'multi'>[] = [
+  {value: '', label: '全部场次'},
+  {value: 'single', label: `单次 (${singleCount})`},
+  {value: 'multi', label: `多轮 (${multiCount})`},
 ];
 
 const featureOptions: readonly SelectOption<
@@ -170,34 +179,49 @@ function resetFilters(): void {
 
 <template>
   <section class="bty-shell" aria-label="悬赏敌人情报与资金收益">
-    <div class="bar bty-bar" data-key="bounty-filters">
-      <SearchInput
-        v-model="search"
-        class="bty-search"
-        placeholder="搜悬赏敌人、拼音或机制（如 隐匿 / 晕眩 / 飞行）…"
-        aria-label="搜索悬赏敌人" />
-      <SubTabs
-        v-model="payout"
-        :items="payoutTabs"
-        :level="3"
-        inline
-        aria-label="悬赏敌人出现场次"
-        attr="bounty-payout"
-        @change="(_, dir) => (listDir = dir)" />
-      <SelectInput
-        v-model="feature"
-        :options="featureOptions"
-        highlight-active
-        aria-label="敌人类型筛选" />
-      <SelectInput
-        v-model="sort"
-        :options="sortOptions"
-        highlight-active
-        aria-label="资金排序" />
-      <span class="cnt">
-        已收录 {{ bounties.length }}/{{ BOUNTIES.length }} 项 · 资金按只归击倒者
-      </span>
-    </div>
+    <Teleport :to="toolbarTarget || 'body'" :disabled="!toolbarTarget" defer>
+      <div class="bar bty-bar subbar-cascade" data-key="bounty-filters">
+        <SearchInput
+          v-model="search"
+          class="bty-search"
+          placeholder="搜悬赏敌人、拼音或机制…"
+          aria-label="搜索悬赏敌人" />
+        <SubTabs
+          v-model="payout"
+          class="bty-pc-payout"
+          :items="payoutTabs"
+          :level="3"
+          inline
+          aria-label="悬赏敌人出现场次"
+          attr="bounty-payout"
+          @change="(_, dir) => (listDir = dir)" />
+        <SelectInput
+          v-model="payout"
+          class="bty-mobile-payout"
+          :options="payoutOptions"
+          idle-label="场次"
+          compact
+          highlight-active
+          aria-label="悬赏敌人出现场次" />
+        <SelectInput
+          v-model="feature"
+          class="bty-compact-sel"
+          :options="featureOptions"
+          idle-label="类型"
+          highlight-active
+          aria-label="敌人类型筛选" />
+        <SelectInput
+          v-model="sort"
+          class="bty-compact-sel"
+          :options="sortOptions"
+          idle-label="排序"
+          highlight-active
+          aria-label="资金排序" />
+        <span class="cnt bty-cnt">
+          {{ bounties.length }}/{{ BOUNTIES.length }} 项 · 按只归击倒者
+        </span>
+      </div>
+    </Teleport>
 
     <div
       v-if="bounties.length"
@@ -248,7 +272,9 @@ function resetFilters(): void {
               </i>
             </div>
           </div>
-          <strong class="bty-funds" :title="`每只击倒者获得 ${bounty.funds} 资金`">
+          <strong
+            class="bty-funds"
+            :title="`每只击倒者获得 ${bounty.funds} 资金`">
             +{{ bounty.funds }}
             <small>资</small>
           </strong>
@@ -302,27 +328,33 @@ function resetFilters(): void {
           </span>
         </div>
 
-        <div
-          v-if="expandedName === bounty.name && bounty.roles?.length"
-          class="bty-drawer panel-reveal">
-          <div v-if="bounty.roles.length > 1" class="bty-drawer-roles">
-            <button
-              type="button"
-              :class="['bty-role-btn', {on: expandedRole === ''}]"
-              @click="expandedRole = ''">
-              全部职能
-            </button>
-            <button
-              v-for="role in bounty.roles"
-              :key="role"
-              type="button"
-              :class="['bty-role-btn', {on: expandedRole === role}]"
-              @click="expandedRole = expandedRole === role ? '' : role">
-              {{ role }}
-            </button>
+        <Transition name="q-expand">
+          <div
+            v-if="expandedName === bounty.name && bounty.roles?.length"
+            class="q-expand-shell">
+            <div class="q-expand-inner">
+              <div class="bty-drawer">
+                <div v-if="bounty.roles.length > 1" class="bty-drawer-roles">
+                  <button
+                    type="button"
+                    :class="['bty-role-btn', {on: expandedRole === ''}]"
+                    @click="expandedRole = ''">
+                    全部职能
+                  </button>
+                  <button
+                    v-for="role in bounty.roles"
+                    :key="role"
+                    type="button"
+                    :class="['bty-role-btn', {on: expandedRole === role}]"
+                    @click="expandedRole = expandedRole === role ? '' : role">
+                    {{ role }}
+                  </button>
+                </div>
+                <CovenantCounterGrid :roles="activeRolesFor(bounty)" compact />
+              </div>
+            </div>
           </div>
-          <CovenantCounterGrid :roles="activeRolesFor(bounty)" compact />
-        </div>
+        </Transition>
       </article>
     </div>
 
@@ -343,10 +375,47 @@ function resetFilters(): void {
 }
 .bty-bar {
   align-items: center;
+  padding-top: 5px;
+  border-top: 1px dashed color-mix(in srgb, var(--line2) 48%, var(--line));
+}
+.bty-mobile-payout {
+  display: none;
+}
+@media (max-height: 600px) {
+  .bty-cnt {
+    display: none;
+  }
 }
 .bty-search {
   flex: 1 1 210px;
   min-width: 170px;
+}
+@container quickref-view (max-width: 680px) {
+  .bty-bar {
+    flex-wrap: nowrap;
+    gap: 5px;
+    padding-top: 3px;
+  }
+  .bty-pc-payout,
+  .bty-cnt {
+    display: none !important;
+  }
+  .bty-mobile-payout {
+    display: inline-flex;
+    flex: none;
+  }
+  .bty-search {
+    flex: 1 1 90px;
+    min-width: 0;
+  }
+  .bty-compact-sel :deep(.q-select-trigger) {
+    min-height: 34px;
+    padding: 3px 22px 3px 8px;
+    font-size: 12px;
+  }
+  .bty-compact-sel :deep(.q-select-chevron) {
+    right: 6px;
+  }
 }
 .bty-grid {
   display: grid;
@@ -361,7 +430,7 @@ function resetFilters(): void {
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-left: 3.5px solid var(--line2);
-  border-radius: 9px;
+  border-radius: var(--r-md);
   background: var(--surface);
   min-width: 0;
   transition:
@@ -393,7 +462,7 @@ function resetFilters(): void {
 .bty-head img {
   width: 42px;
   height: 42px;
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   border: 1px solid var(--line);
   background: #172321;
   object-fit: cover;
@@ -442,7 +511,7 @@ function resetFilters(): void {
   font-size: 10.5px;
   line-height: 1.35;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   white-space: nowrap;
 }
 .bty-spec {
@@ -484,7 +553,7 @@ function resetFilters(): void {
   align-items: baseline;
   gap: 1px;
   padding: 5px 8px;
-  border-radius: 7px;
+  border-radius: var(--r-inner);
   background: var(--surface2);
 }
 .bty-funds small {
@@ -570,7 +639,12 @@ function resetFilters(): void {
   transition:
     border-color 0.14s ease,
     background-color 0.14s ease,
-    color 0.14s ease;
+    color 0.14s ease,
+    transform 0.15s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.bty-role-btn:active {
+  transform: scale(0.955);
+  transition-duration: 0.055s;
 }
 .bty-role-btn:hover {
   border-color: var(--accent);
@@ -586,7 +660,7 @@ function resetFilters(): void {
   min-height: 28px;
   padding: 1px 9px;
   border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--line2));
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   background: color-mix(in srgb, var(--teal) 8%, var(--surface));
   color: var(--teal);
   font: inherit;
@@ -597,7 +671,12 @@ function resetFilters(): void {
   transition:
     border-color 0.14s ease,
     background-color 0.14s ease,
-    color 0.14s ease;
+    color 0.14s ease,
+    transform 0.15s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.bty-expand-btn:active {
+  transform: scale(0.96);
+  transition-duration: 0.055s;
 }
 .bty-expand-btn:hover,
 .bty-expand-btn.on {
@@ -645,12 +724,12 @@ function resetFilters(): void {
 }
 
 @media (pointer: coarse) {
-  .bty-role-btn, .bty-expand-btn { min-height: 34px; }
+  .bty-role-btn,
+  .bty-expand-btn {
+    min-height: 34px;
+  }
 }
 @container quickref-view (max-width: 540px) {
-  .bty-search {
-    flex-basis: 100%;
-  }
   .bty-role-btn,
   .bty-expand-btn {
     min-height: 34px;

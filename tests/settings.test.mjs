@@ -94,6 +94,7 @@ test('normalizeSettings deduplicates tab order, restores missing tabs, and block
     theme: 'dark',
     cardDensity: 'compact',
     fontScale: 'large',
+    cornerRadius: 'balanced',
     reducedMotion: true,
     tabOrder: ['nu', 'op', 'nu', 'bad', 'se'],
     hiddenTabs: [...CONTENT_TAB_IDS],
@@ -114,6 +115,7 @@ test('normalizeSettings deduplicates tab order, restores missing tabs, and block
   assert.equal(normalized.theme, 'dark');
   assert.equal(normalized.cardDensity, 'compact');
   assert.equal(normalized.fontScale, 'large');
+  assert.equal(normalized.cornerRadius, 'balanced');
   assert.equal(normalized.reducedMotion, true);
   assert.deepEqual(normalized.tabOrder, [
     'nu',

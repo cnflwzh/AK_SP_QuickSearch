@@ -38,6 +38,7 @@ const items: readonly TrainingMeta[] = TRAINING.map((item) => ({
 
 const activeName = ref<string>(items[0]?.name ?? '');
 const roleFilter = ref<'' | CombatRole>('');
+const switchedTraining = ref(false);
 
 watch(
   () => state.focusTraining,
@@ -54,6 +55,7 @@ watch(
 
 watch(activeName, () => {
   roleFilter.value = '';
+  switchedTraining.value = true;
 });
 
 const activeItem = computed(
@@ -104,7 +106,7 @@ const activeRoleNotes = computed(() =>
     <article
       v-if="activeItem"
       :key="activeItem.name"
-      class="nc tr-detail"
+      :class="['nc', 'tr-detail', {'subtab-panel': switchedTraining}]"
       :style="{'--tr-c': activeItem.tone}">
       <header class="tr-detail-head">
         <div class="tr-detail-title">
@@ -210,16 +212,19 @@ const activeRoleNotes = computed(() =>
   align-items: start;
 }
 
-/* 左侧 9 类紧凑导航：一屏完整可见 */
+/* 左侧 9 类紧凑导航：一屏完整可见，并与顶栏及敌人分类吸顶条同步位移 */
 .tr-nav {
   display: grid;
   gap: 4px;
   padding: 6px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   background: var(--surface);
   position: sticky;
-  top: calc(var(--qbar-height, 100px) + 8px);
+  top: calc(var(--top-chrome-height, 44px) + 54px);
+  transform: translate3d(0, var(--dock-shift, 0px), 0);
+  transition: transform var(--dock-dur, 0.22s)
+    var(--dock-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 .tr-item {
   display: flex;
@@ -228,7 +233,7 @@ const activeRoleNotes = computed(() =>
   min-height: 40px;
   padding: 5px 8px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--r-inner);
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -236,7 +241,12 @@ const activeRoleNotes = computed(() =>
   cursor: pointer;
   transition:
     background-color 0.14s ease,
-    border-color 0.14s ease;
+    border-color 0.14s ease,
+    transform 0.15s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.tr-item:active {
+  transform: scale(0.975);
+  transition-duration: 0.055s;
 }
 .tr-item:hover {
   background: var(--surface2);
@@ -287,7 +297,7 @@ const activeRoleNotes = computed(() =>
   font-size: 10.5px;
   line-height: 1.35;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--r-2xs);
   background: color-mix(in srgb, var(--tr-c, var(--teal)) 11%, var(--surface2));
   color: var(--tr-text);
   font-weight: 600;
@@ -323,7 +333,7 @@ const activeRoleNotes = computed(() =>
 }
 .tr-badge {
   padding: 2px 10px;
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   background: color-mix(in srgb, var(--tr-c, var(--teal)) 75%, black);
   color: #fff;
   font-size: 14px;
@@ -366,7 +376,7 @@ const activeRoleNotes = computed(() =>
   align-content: start;
   gap: 4px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--surface2);
 }
@@ -408,7 +418,7 @@ const activeRoleNotes = computed(() =>
   display: grid;
   gap: 7px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--surface2);
   border: 1px solid var(--line);
 }
@@ -476,6 +486,7 @@ const activeRoleNotes = computed(() =>
   }
   .tr-nav {
     position: static;
+    transform: none !important;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
     padding: 5px;
@@ -515,6 +526,7 @@ const activeRoleNotes = computed(() =>
   }
   .tr-nav {
     position: static;
+    transform: none !important;
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -561,11 +573,13 @@ const activeRoleNotes = computed(() =>
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tr-nav,
   .tr-item,
   .tr-role-btn {
-    transition: none;
+    transition: none !important;
   }
 }
+:global(:root[data-motion='reduce'] .tr-nav),
 :global(:root[data-motion='reduce'] .tr-item),
 :global(:root[data-motion='reduce'] .tr-role-btn) {
   transition: none !important;

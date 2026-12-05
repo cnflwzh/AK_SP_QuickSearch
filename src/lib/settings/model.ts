@@ -28,12 +28,14 @@ export type CustomizableToolId = (typeof CUSTOMIZABLE_TOOL_IDS)[number];
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type CardDensity = 'auto' | 'comfortable' | 'compact';
 export type FontScale = 'normal' | 'large';
+export type CornerRadiusStyle = 'apple' | 'balanced' | 'sharp';
 export type DefaultTabSetting = 'last' | ContentTabId;
 
 export interface UserSettings {
   theme: ThemePreference;
   cardDensity: CardDensity;
   fontScale: FontScale;
+  cornerRadius: CornerRadiusStyle;
   reducedMotion: boolean;
   developerMode: boolean;
   debugLayoutDetails: boolean;
@@ -88,6 +90,7 @@ export function createDefaultSettings(): UserSettings {
     theme: 'system',
     cardDensity: 'auto',
     fontScale: 'normal',
+    cornerRadius: 'apple',
     reducedMotion: false,
     developerMode: false,
     debugLayoutDetails: false,
@@ -176,6 +179,11 @@ export function normalizeSettings(raw: unknown): UserSettings {
       defaults.cardDensity,
     ),
     fontScale: readEnum(raw.fontScale, ['normal', 'large'], defaults.fontScale),
+    cornerRadius: readEnum(
+      raw.cornerRadius,
+      ['apple', 'balanced', 'sharp'],
+      defaults.cornerRadius,
+    ),
     reducedMotion: readBool(raw, 'reducedMotion', defaults.reducedMotion),
     developerMode: readBool(raw, 'developerMode', defaults.developerMode),
     debugLayoutDetails: readBool(

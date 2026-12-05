@@ -47,7 +47,7 @@
 | `src/quickref/state.ts` | 部分筛选与当前实体 | 集中维护当前 Tab、盟约、流派、领袖、难度、筛选条件，并通过 `provide/inject`（`useQuickrefActions`）向子组件暴露跨页动作 |
 | `src/quickref/planStore.ts` | 自建/修改流派、本局流派、本局领袖、本局禁池 | 维护内置流派与用户方案合并视图，派生 `runStat`、`inRunAny`、`runBans`、`runEquipRecommended` 等全站联动状态；页面退出时通过 `flushSave` 刷盘 |
 | `src/lib/box/` | 跨赛季自持练度、各赛季助战借用 | 自持练度从 `0`（精 0）到 `3`（精二 60）。本季已借用显示 `-2`，未持有显示 `-1`。`initBoxStorageSync()` 监听其他标签页的更新。 |
-| `src/lib/settings/` | 主题、卡片密度、字号、减弱动效、模块开关、栏目排序、隐藏工具 | 响应式同步至 `<html>` 属性（`data-theme`、`data-font`、`data-motion="reduce"`、`data-hide-footer`），支持完整 JSON 配置（可附带流派与练度）导出与导入 |
+| `src/lib/settings/` | 主题、圆角风格、卡片密度、字号、减弱动效、模块开关、栏目排序、隐藏工具 | 响应式同步至 `<html>` 属性（`data-theme`、`data-radius`、`data-font`、`data-motion="reduce"`、`data-hide-footer`），支持一键 JSON 存档备份与恢复（自动兼容旧版 v1–v4 及跨赛季存档）、主站与镜像站窗口间同步（`mirrorSite.ts`）以及旧域名存档迁移（`domainMigration.ts`、`migrationTools.ts`） |
 | `src/quickref/recentStore.ts` | 最近查看历史 | 记录用户近期打开过的干员、装备、策略、盟约与领袖，聚焦搜索框时展示 |
 | `src/quickref/numbers/useNumberToolsState.ts` | 小工具会话输入 | 在子工具和页面切换期间保持层数、调度等级与回合难度等输入状态 |
 
@@ -62,7 +62,7 @@
   - `import.ts`：解析 MAA 导出 JSON、一图流 `.xlsx` 练度表（经 `read-excel-file`）与纯干员名单文本，输出结构化预览
   - `store.ts`：响应式 Box 存储、助战借用数量上限校验（读取 `data/index.ts` 的 `BORROW_LIMIT`）与备份导入导出
 - **`src/lib/plans/`**：
-  - 方案规范化、招募/精锐费用计算、盟约人数与层数统计、阵容实战职能诊断（`diagnostics.ts`）、禁池自动替补替换、分享短码编解码（`fflate` 压缩）与 Canvas 一图流生成（`image.ts` + `qrcode-generator`）
+  - 方案规范化、招募/精锐费用计算、盟约人数与层数统计、阵容实战职能诊断（`diagnostics.ts`）、禁池自动替补替换、森空岛攻略解析与增量链接（`skland.ts`、`sklandShare.ts`）、分享短码编解码（`fflate` 压缩）与战术流派档案一图流海报生成（`image.ts` + `canvasPoster.ts` + `qrcode-generator`）
 - **`src/lib/recommendation/`**：
   - 静态流派补位推荐与「局内抓取」实时抓取建议引擎（`live/runAdvisor.ts`、`advisorRules.ts`）
 - **`src/lib/numbers/`**：
@@ -80,7 +80,7 @@
 
 ### PWA 安装引导白名单
 
-速查、设置、教程和赛季对比共用 `src/lib/runtime/installGuide.ts` 的正向匹配结果，开发者诊断也显示该结果。只有已收录的浏览器与平台组合才显示横幅。原生安装事件只启用「立即安装」按钮。核对安装方式时需同时查看平台安装文档和兼容数据库。[MDN 安装支持](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable#browser_support) · [Can I use 安装事件兼容表](https://caniuse.com/mdn-api_window_beforeinstallprompt_event)
+速查、设置、教程和赛季对比共用 `src/lib/runtime/installGuide.ts` 的正向匹配结果，开发者诊断也显示该结果。只有已收录的浏览器与平台组合才显示「添加到桌面」引导卡片（`PwaInstallNotice.vue`）。原生安装事件启用卡片上的「立即添加」按钮，未触发原生事件时展示「查看方法」页内步骤抽屉。核对安装方式时需同时查看平台安装文档和兼容数据库。[MDN 安装支持](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable#browser_support) · [Can I use 安装事件兼容表](https://caniuse.com/mdn-api_window_beforeinstallprompt_event)
 
 | 平台 | 可显示引导的浏览器 |
 |---|---|

@@ -25,8 +25,7 @@ export interface SelectOptionGroup<V extends string | number = string> {
 }
 
 export type SelectEntry<V extends string | number = string> =
-  | SelectOption<V>
-  | SelectOptionGroup<V>;
+  SelectOption<V> | SelectOptionGroup<V>;
 
 interface FlatOption<V extends string | number> extends SelectOption<V> {
   readonly index: number;
@@ -62,6 +61,8 @@ const props = withDefaults(
     placeholder?: string;
     /** 当前值在触发框里的简短标签，菜单仍使用选项的完整名称。 */
     triggerLabel?: string;
+    /** 处于默认未筛选值时显示的紧凑短标签（选中具体项后自动显示选中项名称）。 */
+    idleLabel?: string;
   }>(),
   {
     disabled: false,
@@ -87,7 +88,9 @@ const menuShown = ref(false);
 let highlightedOption: HTMLButtonElement | null = null;
 const teleportTarget = ref<HTMLElement | string>('body');
 const coarseMedia =
-  typeof window !== 'undefined' ? window.matchMedia?.('(pointer: coarse)') : null;
+  typeof window !== 'undefined'
+    ? window.matchMedia?.('(pointer: coarse)')
+    : null;
 const isCoarse = ref(coarseMedia?.matches ?? false);
 const supportsPopover =
   typeof HTMLElement !== 'undefined' &&
@@ -138,23 +141,27 @@ const selectedOption = computed<FlatOption<T> | undefined>(() =>
   selectedIndex.value >= 0 ? flatOptions.value[selectedIndex.value] : undefined,
 );
 
+const isDefaultSelection = computed(() => {
+  if (props.defaultValue !== undefined) {
+    return model.value === props.defaultValue;
+  }
+  return typeof model.value === 'number'
+    ? model.value === 0
+    : model.value === '';
+});
+
+const isActiveFilter = computed(
+  () => props.highlightActive && !isDefaultSelection.value,
+);
+
 const displayLabel = computed(
   () =>
     props.triggerLabel ??
+    (isDefaultSelection.value ? props.idleLabel : undefined) ??
     selectedOption.value?.label ??
     props.placeholder ??
     String(model.value),
 );
-
-const isActiveFilter = computed(() => {
-  if (!props.highlightActive) return false;
-  if (props.defaultValue !== undefined) {
-    return model.value !== props.defaultValue;
-  }
-  return typeof model.value === 'number'
-    ? model.value !== 0
-    : model.value !== '';
-});
 
 function clearPendingTimers(): void {
   if (openFrame) {
@@ -254,8 +261,9 @@ function highlightSelection(): void {
 // 键盘滚动会让静止指针下的选项变化，只有移动指针时才切换到鼠标下的项。
 function highlightUnderPointer(event: PointerEvent): void {
   if (!open.value || !(event.target instanceof Element)) return;
-  const option =
-    event.target.closest<HTMLButtonElement>('button[data-opt-index]');
+  const option = event.target.closest<HTMLButtonElement>(
+    'button[data-opt-index]',
+  );
   if (option && !option.disabled) highlight(option);
 }
 
@@ -581,9 +589,7 @@ defineExpose({focus});
           {{ placeholder ?? '请选择' }}
         </option>
         <template v-for="(entry, eIdx) in renderEntries" :key="eIdx">
-          <optgroup
-            v-if="entry.kind === 'group'"
-            :label="entry.label">
+          <optgroup v-if="entry.kind === 'group'" :label="entry.label">
             <option
               v-for="opt in entry.options"
               :key="opt.index"
@@ -751,7 +757,7 @@ defineExpose({focus});
   min-height: 36px;
   padding: 6px 9px 6px 11px;
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--ink);
   font-family: var(--fb);
@@ -765,7 +771,12 @@ defineExpose({focus});
     border-color 0.15s ease,
     background-color 0.15s ease,
     box-shadow 0.15s ease,
-    color 0.15s ease;
+    color 0.15s ease,
+    transform 0.16s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.q-select-trigger:active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: 0.06s;
 }
 
 .q-select.is-compact .q-select-trigger {
@@ -866,7 +877,7 @@ defineExpose({focus});
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--line2);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   background: var(--surface);
   color: var(--ink);
   font-family: var(--fb);
@@ -876,14 +887,16 @@ defineExpose({focus});
   scrollbar-width: thin;
   scrollbar-color: var(--line2) transparent;
   opacity: 0;
-  transform: translateY(-4px) scale(0.985);
+  transform-origin: top center;
+  transform: translateY(-6px) scale(0.975);
   transition:
-    opacity 0.14s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.14s ease,
+    transform 0.2s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 .q-select-menu[data-placement='top'] {
-  transform: translateY(4px) scale(0.985);
+  transform-origin: bottom center;
+  transform: translateY(6px) scale(0.975);
 }
 
 .q-select-menu.is-shown {
@@ -923,7 +936,7 @@ defineExpose({focus});
   min-height: 34px;
   padding: 6px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   background: transparent;
   color: var(--ink);
   font-family: var(--fb);
@@ -985,7 +998,10 @@ defineExpose({focus});
 :global(:root[data-theme='dark'] .q-select-trigger) {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
 }
-:global(:root[data-theme='dark'] .q-select-opt[data-highlighted]:not(.is-dis):not(.is-sel)) {
+:global(
+  :root[data-theme='dark']
+    .q-select-opt[data-highlighted]:not(.is-dis):not(.is-sel)
+) {
   background: rgba(255, 255, 255, 0.07);
 }
 @media (prefers-color-scheme: dark) {
@@ -1000,7 +1016,8 @@ defineExpose({focus});
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
   }
   :global(
-    :root:not([data-theme='light']) .q-select-opt[data-highlighted]:not(.is-dis):not(.is-sel)
+    :root:not([data-theme='light'])
+      .q-select-opt[data-highlighted]:not(.is-dis):not(.is-sel)
   ) {
     background: rgba(255, 255, 255, 0.07);
   }

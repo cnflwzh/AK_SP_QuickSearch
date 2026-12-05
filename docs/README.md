@@ -45,15 +45,17 @@
 │   ├── README.md                 开发总览、脚本与部署
 │   ├── architecture.md           路由、状态存储、核心逻辑模块与测试架构
 │   ├── ui-components.md          公共基础组件 API、导航层级、小窗与动效规范
-│   └── data-guide.md             赛季数据结构、实体字段、图片与拼音生成
+│   ├── data-guide.md             赛季数据结构、实体字段、图片与拼音生成
+│   └── season-update.md          国服赛季公告跟进、数据提取核对与自动发布流程
 │
 ├── data/                         游戏数据与赛季定义（业务代码只从 data/index.ts 导入）
 │   ├── types.ts                  全部实体与赛季定义 TypeScript 类型
 │   ├── season.ts                 当前启用赛季切换点
 │   ├── seasons/
-│   │   ├── registry.ts           多赛季注册表
+│   │   ├── catalog.ts            轻量已注册赛季清单
+│   │   ├── registry.ts           多赛季完整对象注册表
 │   │   └── s1/                   序列Ⅰ「卫戍协议·规程」数据模块
-│   ├── credits.ts                由当前赛季衍生「关于」弹窗内容
+│   ├── credits.ts                面向玩家的站点更新说明（SITE_UPDATES）与「关于」弹窗派生数据
 │   ├── pinyin.ts                 自动生成的名称拼音索引（勿手改）
 │   └── index.ts                  唯一对外出口与衍生索引
 │

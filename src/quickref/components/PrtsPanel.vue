@@ -93,7 +93,8 @@ onBeforeUnmount(() => toolbarObserver?.disconnect());
   border-left: 1px solid var(--line2);
   background: var(--surface);
   box-shadow: -8px 0 24px #00000012;
-  animation: wiki-panel-in 0.18s ease-out;
+  animation: wiki-panel-in 0.24s
+    var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
 }
 .prts-panel-header {
   position: absolute;
@@ -114,7 +115,7 @@ onBeforeUnmount(() => toolbarObserver?.disconnect());
 .prts-panel-header a,
 .prts-panel-header button {
   border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 8px;
+  border-radius: var(--r-inner);
   background: color-mix(in srgb, var(--surface) 96%, transparent);
   box-shadow: 0 2px 8px #0000000d;
 }
@@ -187,11 +188,11 @@ onBeforeUnmount(() => toolbarObserver?.disconnect());
 @keyframes wiki-panel-in {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translate3d(20px, 0, 0);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 @media (pointer: coarse) {
@@ -209,7 +210,10 @@ onBeforeUnmount(() => toolbarObserver?.disconnect());
 }
 @media (prefers-reduced-motion: reduce) {
   .prts-panel {
-    animation: none;
+    animation: none !important;
   }
+}
+:global(:root[data-motion='reduce'] .prts-panel) {
+  animation: none !important;
 }
 </style>

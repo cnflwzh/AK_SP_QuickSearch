@@ -17,6 +17,7 @@ export {
 export type {
   CardDensity,
   ContentTabId,
+  CornerRadiusStyle,
   CustomizableToolId,
   DefaultTabSetting,
   FontScale,

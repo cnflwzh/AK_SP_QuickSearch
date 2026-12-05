@@ -32,7 +32,43 @@
   --fd: "ZCOOL QingKe HuangYou","Noto Sans SC",sans-serif;
   --fn: "Saira Condensed","Noto Sans SC",sans-serif;
   --fb: "Noto Sans SC",system-ui,sans-serif;
+  /* 苹果同心圆角层级（R_outer = R_inner + inset）：抽屉 -> 弹窗 -> 容器 -> 卡片 -> 控件 -> 内嵌头像/滑块 -> 微标签 */
+  --r-2xl: 20px;
+  --r-xl: 16px;
+  --r-lg: 14px;
+  --r-md: 12px;
+  --r-sm: 10px;
+  --r-inner: 7px;
+  --r-xs: 5px;
+  --r-2xs: 3px;
+  --r-pill: 999px;
+  /* 全局动效曲线：果断起速 + 顺滑落位 + 干脆退场 */
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-snappy: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   color-scheme: light;
+}
+
+:root[data-radius="balanced"] {
+  --r-2xl: 16px;
+  --r-xl: 12px;
+  --r-lg: 10px;
+  --r-md: 9px;
+  --r-sm: 7px;
+  --r-inner: 5px;
+  --r-xs: 4px;
+  --r-2xs: 2.5px;
+}
+
+:root[data-radius="sharp"] {
+  --r-2xl: 10px;
+  --r-xl: 8px;
+  --r-lg: 6px;
+  --r-md: 5px;
+  --r-sm: 4px;
+  --r-inner: 2.5px;
+  --r-xs: 2px;
+  --r-2xs: 2px;
 }
 
 @media (prefers-color-scheme:dark) {
@@ -365,7 +401,7 @@ svg text {
   align-items: center;
   gap: 6px;
   padding: 2px 8px 2px 2px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--surface2);
   border: 1px solid var(--line);
   font-size: 13px;
@@ -381,7 +417,7 @@ svg text {
   font-weight: 600;
   min-width: 22px;
   text-align: center;
-  border-radius: 3px;
+  border-radius: var(--r-2xs);
   padding: 0 4px;
   font-size: 12px;
 }
@@ -427,7 +463,7 @@ svg text {
   width: 30px;
   height: 30px;
   flex: none;
-  border-radius: 3px;
+  border-radius: var(--r-2xs);
   overflow: hidden;
   background: var(--tc);
   box-shadow: inset 0 -2px 0 var(--tc);
@@ -456,7 +492,7 @@ svg text {
   width: 30px;
   height: 30px;
   flex: none;
-  border-radius: 4px;
+  border-radius: var(--r-2xs);
   background: radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--tc) 55%,#fff 10%),var(--tc));
   overflow: hidden;
 }
@@ -505,7 +541,7 @@ svg text {
   --cv-emblem-size: 38px;
   width: var(--cv-emblem-size);
   height: var(--cv-emblem-size);
-  border-radius: 8px;
+  border-radius: var(--r-inner);
   flex: none;
   display: grid;
   place-items: center;
@@ -556,7 +592,7 @@ svg text {
   gap: 6px;
   font-size: 13px;
   padding: 2px 8px 2px 2px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   border: 1px dashed var(--line2);
   white-space: nowrap;
 }
@@ -567,7 +603,7 @@ svg text {
   font-size: 12px;
   color: #fff;
   background: var(--tier-label-bg, var(--tc, var(--t1)));
-  border-radius: 3px;
+  border-radius: var(--r-2xs);
   padding: 0 4px;
   min-width: 20px;
   text-align: center;
@@ -579,7 +615,7 @@ svg text {
   gap: 6px;
   font-size: 13px;
   padding: 2px 8px 2px 2px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--teal-soft);
   border: 1px solid color-mix(in srgb,var(--teal) 35%,transparent);
   white-space: nowrap;
@@ -588,7 +624,7 @@ svg text {
 .st img {
   width: 26px;
   height: 26px;
-  border-radius: 3px;
+  border-radius: var(--r-2xs);
   display: block;
   background: #192230;
   flex: none;
@@ -599,7 +635,7 @@ svg text {
   font-size: 12px;
   background: var(--teal);
   color: var(--surface);
-  border-radius: 3px;
+  border-radius: var(--r-2xs);
   padding: 0 5px;
 }
 
@@ -607,7 +643,7 @@ svg text {
   display: inline-block;
   font-size: 12px;
   padding: 1px 7px;
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   background: var(--surface2);
   border: 1px solid var(--line);
   color: var(--ink2);
@@ -646,14 +682,14 @@ svg text {
   background: var(--surface2);
   border: 1px solid var(--line);
   padding: 3px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
 }
 
 .seg button {
   border: 0;
   background: transparent;
   padding: 4px 10px;
-  border-radius: 4px;
+  border-radius: var(--r-inner);
   cursor: pointer;
   font-size: 13px;
   color: var(--ink2);
@@ -668,12 +704,22 @@ svg text {
   border: 1px solid var(--line2);
   background: var(--surface2);
   padding: 6px 12px;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   cursor: pointer;
   font-size: 13px;
   display: inline-flex;
   gap: 6px;
   align-items: center;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.16s var(--ease-spring);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.965);
+  transition-duration: 0.06s;
 }
 
 .btn:hover {
@@ -698,7 +744,7 @@ svg text {
 :where(select:not(.q-select-native), input[type=search]:not(.q-search-input)) {
   background: var(--surface);
   border: 1px solid var(--line2);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   padding: 6px 10px;
   font-size: 13px;
   min-width: 0;
@@ -776,7 +822,7 @@ input[type=range] {
   margin-bottom: 16px;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--surface);
 }
 
@@ -789,7 +835,7 @@ input[type=range] {
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
 }
 .skip-link:not(:focus) {
   width: 1px;
@@ -916,7 +962,7 @@ dialog.about {
   max-height: min(88vh, 820px);
   background: var(--surface);
   color: var(--ink);
-  border-radius: 12px;
+  border-radius: var(--r-xl);
   box-shadow: 0 30px 80px -20px rgba(0,0,0,.55);
   overflow: hidden;
 }
@@ -924,19 +970,26 @@ dialog.about {
 dialog.about[open] {
   display: flex;
   flex-direction: column;
-  animation: abin .25s both;
+  animation: abin 0.22s var(--ease-spring) both;
 }
 
 @keyframes abin {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(.98);
+    transform: translate3d(0, 12px, 0) scale(0.98);
+  }
+}
+
+@keyframes abfade {
+  from {
+    opacity: 0;
   }
 }
 
 dialog.about::backdrop {
-  background: rgba(11, 15, 22, 0.6);
-  backdrop-filter: blur(2px);
+  background: rgba(11, 15, 22, 0.56);
+  backdrop-filter: blur(4px);
+  animation: abfade 0.18s ease-out both;
 }
 
 .ab-h {
@@ -962,7 +1015,7 @@ dialog.about::backdrop {
   color: var(--ink2);
   width: 34px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   font-size: 14px;
   cursor: pointer;
   flex: none;
@@ -1016,7 +1069,7 @@ dialog.about::backdrop {
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-inline-start: 3px solid var(--teal);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: var(--surface2);
 }
 
@@ -1032,7 +1085,7 @@ dialog.about::backdrop {
   font-style: normal;
   font: 700 11.5px/16px var(--fn);
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--r-2xs);
   color: var(--teal);
   background: var(--teal-soft);
 }
@@ -1053,7 +1106,7 @@ dialog.about::backdrop {
 .ab-b p.ab-tip {
   margin: 10px 0 0;
   padding: 7px 10px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
   font-size: 12.5px;
@@ -1064,7 +1117,7 @@ dialog.about::backdrop {
 .ab-fold {
   margin: 0 0 8px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--r-md);
   overflow: clip;
 }
 .ab-fold > summary {
@@ -1136,9 +1189,14 @@ dialog.about::backdrop {
   border-radius: 50%;
   background: var(--ink3);
 }
+:root[data-motion='reduce'] dialog.about[open],
+:root[data-motion='reduce'] dialog.about::backdrop {
+  animation: none;
+}
 :root[data-motion='reduce'] .ab-fold > summary::after { transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  dialog.about[open] { animation: none; }
+  dialog.about[open],
+  dialog.about::backdrop { animation: none; }
   .ab-fold > summary::after { transition: none; }
 }
 
@@ -1157,7 +1215,7 @@ dialog.about::backdrop {
   font-size: 12px;
   color: var(--accent-ink);
   background: var(--accent);
-  border-radius: 4px;
+  border-radius: var(--r-2xs);
   padding: 0 6px;
   line-height: 18px;
 }
@@ -1208,7 +1266,7 @@ dialog.about::backdrop {
 
 .ab-up {
   background: var(--surface2);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   padding: 10px 12px 4px;
   margin: 8px 0 0;
 }
@@ -1265,7 +1323,7 @@ dialog.about::backdrop {
 
 .ab-ok {
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: var(--accent);
   color: var(--accent-ink);
   font: inherit;
@@ -1299,7 +1357,7 @@ dialog.about::backdrop {
     width: 100%;
     max-width: 100%;
     max-height: 92vh;
-    border-radius: 14px 14px 0 0;
+    border-radius: var(--r-2xl) var(--r-2xl) 0 0;
   }
 }
 
@@ -1376,7 +1434,7 @@ dialog.about::backdrop {
   background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--line2);
-  border-radius: 10px;
+  border-radius: var(--r-xl);
   box-shadow: 0 16px 40px -12px rgba(0,0,0,.45);
   font-size: 12.5px;
   line-height: 1.55;
@@ -1409,7 +1467,7 @@ dialog.about::backdrop {
 .pk-pic {
   width: 44px;
   height: 44px;
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   background: var(--tc, var(--surface2));
   object-fit: cover;
   flex: none;
@@ -1606,7 +1664,7 @@ dialog.about::backdrop {
   font-size: 11px;
   line-height: 1.6;
   padding: 0 6px;
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   color: var(--c);
   background: color-mix(in srgb, var(--c) 13%, transparent);
   border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
@@ -1656,7 +1714,7 @@ em.ls {
   flex-direction: column;
   align-items: center;
   padding: 2px 0;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--surface2);
   line-height: 1.3;
 }

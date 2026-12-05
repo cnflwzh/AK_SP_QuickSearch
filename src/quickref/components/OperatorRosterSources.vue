@@ -32,6 +32,7 @@ import SubTabs, {
   type SubTabDirection,
   type SubTabItem,
 } from './SubTabs.vue';
+import StickyToolbar from './StickyToolbar.vue';
 import SearchInput from './SearchInput.vue';
 import SelectInput, {type SelectOption} from './SelectInput.vue';
 import SectionHeading from './SectionHeading.vue';
@@ -46,8 +47,9 @@ const props = withDefaults(
     tabLevel?: 2 | 3;
     focusName?: string;
     panelId: string;
+    sticky?: boolean;
   }>(),
-  {tabLevel: 2},
+  {tabLevel: 2, sticky: true},
 );
 const emit = defineEmits<{
   paint: [avatar: string];
@@ -63,10 +65,20 @@ const SELECTABLE_SCOPE_TABS: readonly SubTabItem<SelectableScope>[] = [
   {id: 'operator', label: '自有六星'},
   {id: 'system', label: '系统原型'},
 ];
+const SELECTABLE_SCOPE_OPTIONS: readonly SelectOption<SelectableScope>[] = [
+  {value: 'all', label: '全部来源'},
+  {value: 'operator', label: '自有六星'},
+  {value: 'system', label: '系统原型'},
+];
 const SUBSTITUTE_SCOPE_TABS: readonly SubTabItem<SubstituteScope>[] = [
   {id: 'all', label: '全部'},
   {id: 'system', label: '6★ 特派原型'},
   {id: 'reserve', label: '4★ 预备干员'},
+];
+const SUBSTITUTE_SCOPE_OPTIONS: readonly SelectOption<SubstituteScope>[] = [
+  {value: 'all', label: '全部替补'},
+  {value: 'system', label: '6★ 特派原型'},
+  {value: 'reserve', label: '4★ 预备干员'},
 ];
 
 const query = ref('');
@@ -116,7 +128,9 @@ function formatTierSpan(slots: readonly Operator[]): string {
 }
 
 // 固定干员页只显示数量，实际打开替补列表时再按等阶整理槽位。
-const coveredNames = new Set(OPERATORS.map((op) => op.backupOperator).filter(Boolean));
+const coveredNames = new Set(
+  OPERATORS.map((op) => op.backupOperator).filter(Boolean),
+);
 const substituteOperators = ADDITIONAL_OPERATORS.filter(
   (op) => op.source !== 'operator' && coveredNames.has(op.name),
 );
@@ -133,9 +147,14 @@ const substitutes = computed<readonly SubstituteEntry[]>(() => {
     return {...op, slots, tierSpan: formatTierSpan(slots)};
   });
 });
-const eliteSubstitutesCount = substituteOperators.filter((op) => op.source === 'system').length;
-const reserveSubstitutesCount = substituteOperators.length - eliteSubstitutesCount;
-const totalCoveredSlots = computed(() => substitutes.value.reduce((sum, op) => sum + op.slots.length, 0));
+const eliteSubstitutesCount = substituteOperators.filter(
+  (op) => op.source === 'system',
+).length;
+const reserveSubstitutesCount =
+  substituteOperators.length - eliteSubstitutesCount;
+const totalCoveredSlots = computed(() =>
+  substitutes.value.reduce((sum, op) => sum + op.slots.length, 0),
+);
 
 const sourceTabs = computed(() => [
   {
@@ -337,23 +356,149 @@ defineExpose({visibleOwnable, rosterFilters});
 </script>
 
 <template>
-  <div v-if="ADDITIONAL_OPERATORS.length" class="rs-wrap">
-    <SubTabs
-      v-model="source"
-      :items="sourceTabs"
-      :level="tabLevel"
-      aria-label="干员来源"
-      :panel-id="panelId"
-      attr="roster-source"
-      @change="onSourceChange" />
+  <div class="rs-wrap">
+    <component
+      :is="sticky ? StickyToolbar : 'div'"
+      :class="{
+        'rs-static-toolbar': !sticky,
+      }"
+      :aria-label="sticky ? '干员名单切换与筛选' : undefined">
+      <template #default="slotProps">
+        <div v-if="ADDITIONAL_OPERATORS.length" class="rs-top-row">
+          <SubTabs
+            v-model="source"
+            :items="sourceTabs"
+            :level="tabLevel"
+            :inline="!!$slots['source-extra']"
+            aria-label="干员来源"
+            :panel-id="panelId"
+            attr="roster-source"
+            @change="
+              (id, dir) => {
+                onSourceChange(id, dir);
+                slotProps?.scrollToAnchor?.();
+              }
+            " />
+          <div v-if="$slots['source-extra']" class="rs-source-extra">
+            <slot
+              name="source-extra"
+              :scroll-to-anchor="slotProps?.scrollToAnchor" />
+          </div>
+        </div>
+
+        <slot
+          v-if="source === 'fixed' || !ADDITIONAL_OPERATORS.length"
+          name="fixed-toolbar"
+          :scroll-to-anchor="slotProps?.scrollToAnchor" />
+
+        <div v-else ref="rosterFilters" class="rs-bar rs-bar-sticky">
+          <SubTabs
+            v-if="source === 'selectable'"
+            v-model="selectableScope"
+            class="rs-pc-scope"
+            :items="SELECTABLE_SCOPE_TABS"
+            :level="3"
+            inline
+            aria-label="自选干员分类"
+            attr="rs-choice-scope"
+            @change="() => slotProps?.scrollToAnchor?.()" />
+          <SubTabs
+            v-else
+            v-model="substituteScope"
+            class="rs-pc-scope"
+            :items="SUBSTITUTE_SCOPE_TABS"
+            :level="3"
+            inline
+            aria-label="替补干员分类"
+            attr="rs-sub-scope"
+            @change="() => slotProps?.scrollToAnchor?.()" />
+          <SearchInput
+            v-model="query"
+            class="rs-search"
+            :aria-label="
+              source === 'selectable' ? '搜索自选干员' : '搜索替补关系'
+            "
+            :placeholder="
+              source === 'selectable'
+                ? '搜干员名 / 拼音 / 盟约…'
+                : '搜原型名 / 原干员 / 盟约…'
+            " />
+          <SelectInput
+            v-if="source === 'selectable'"
+            v-model="selectableScope"
+            class="rs-mobile-scope"
+            :options="SELECTABLE_SCOPE_OPTIONS"
+            default-value="all"
+            idle-label="来源"
+            compact
+            highlight-active
+            aria-label="自选干员分类"
+            @change="() => slotProps?.scrollToAnchor?.()" />
+          <SelectInput
+            v-else
+            v-model="substituteScope"
+            class="rs-mobile-scope"
+            :options="SUBSTITUTE_SCOPE_OPTIONS"
+            default-value="all"
+            idle-label="类型"
+            compact
+            highlight-active
+            aria-label="替补干员分类"
+            @change="() => slotProps?.scrollToAnchor?.()" />
+          <SelectInput
+            v-model="covenant"
+            class="rs-cov-select"
+            :options="filterCovenantOptions"
+            idle-label="盟约"
+            highlight-active
+            aria-label="筛选名单盟约"
+            @change="() => slotProps?.scrollToAnchor?.()" />
+          <button
+            v-if="source === 'substitute' && filteredSubstitutes.length"
+            type="button"
+            class="rs-btn"
+            :aria-pressed="allSubstitutesExpanded"
+            @click="toggleAllSubstitutes">
+            {{ allSubstitutesExpanded ? '全部收起' : '全部展开' }}
+          </button>
+          <button
+            v-if="hasActiveFilter"
+            type="button"
+            class="rs-btn"
+            @click="
+              resetLocalFilters();
+              slotProps?.scrollToAnchor?.();
+            ">
+            重置
+          </button>
+          <span class="rs-cnt">
+            共
+            <b>
+              {{
+                source === 'selectable'
+                  ? filteredChoices.length
+                  : filteredSubstitutes.length
+              }}
+            </b>
+            名
+          </span>
+        </div>
+
+        <slot
+          name="toolbar-drawer"
+          :scroll-to-anchor="slotProps?.scrollToAnchor" />
+      </template>
+    </component>
+
+    <slot v-if="source === 'fixed' || !ADDITIONAL_OPERATORS.length" />
 
     <section
-      v-if="source !== 'fixed'"
+      v-else
       :key="source"
       class="rs-panel subtab-panel"
       :data-dir="panelDir || undefined"
       v-bind="subTabPanelAttrs(panelId, source)">
-      <header ref="rosterFilters" class="nc rs-hero">
+      <header class="nc rs-hero">
         <div class="rs-hero-main">
           <div class="rs-hero-title">
             <h3>
@@ -398,67 +543,6 @@ defineExpose({visibleOwnable, rosterFilters});
             未持有且未借用非特许 6★
             时，局内由对应原型替补上场，继承原干员的等阶、盟约与特质；点击任意原干员可查看完整详情。
           </p>
-        </div>
-
-        <div class="rs-bar">
-          <SubTabs
-            v-if="source === 'selectable'"
-            v-model="selectableScope"
-            :items="SELECTABLE_SCOPE_TABS"
-            :level="3"
-            inline
-            aria-label="自选干员分类"
-            attr="rs-choice-scope" />
-          <SubTabs
-            v-else
-            v-model="substituteScope"
-            :items="SUBSTITUTE_SCOPE_TABS"
-            :level="3"
-            inline
-            aria-label="替补干员分类"
-            attr="rs-sub-scope" />
-          <SearchInput
-            v-model="query"
-            class="rs-search"
-            :aria-label="
-              source === 'selectable' ? '搜索自选干员' : '搜索替补关系'
-            "
-            :placeholder="
-              source === 'selectable'
-                ? '搜干员名 / 拼音 / 盟约…'
-                : '搜原型名 / 原干员 / 盟约…'
-            " />
-          <SelectInput
-            v-model="covenant"
-            :options="filterCovenantOptions"
-            highlight-active
-            aria-label="筛选名单盟约" />
-          <button
-            v-if="source === 'substitute' && filteredSubstitutes.length"
-            type="button"
-            class="rs-btn"
-            :aria-pressed="allSubstitutesExpanded"
-            @click="toggleAllSubstitutes">
-            {{ allSubstitutesExpanded ? '全部收起' : '全部展开' }}
-          </button>
-          <button
-            v-if="hasActiveFilter"
-            type="button"
-            class="rs-btn"
-            @click="resetLocalFilters">
-            重置
-          </button>
-          <span class="rs-cnt">
-            共
-            <b>
-              {{
-                source === 'selectable'
-                  ? filteredChoices.length
-                  : filteredSubstitutes.length
-              }}
-            </b>
-            名
-          </span>
         </div>
       </header>
 
@@ -636,7 +720,7 @@ defineExpose({visibleOwnable, rosterFilters});
 
               <div
                 v-if="expandedSubstitutes.has(op.avatar)"
-                class="rs-sub-slots">
+                class="rs-sub-slots subbar-cascade">
                 <NavigationLink
                   v-for="slot in op.slots"
                   :key="slot.avatar"
@@ -696,11 +780,26 @@ defineExpose({visibleOwnable, rosterFilters});
   --rs-system: #0891b2;
   --rs-system-ink: #ffffff;
   --rs-missing: #64748b;
-  container: extra-roster / inline-size;
-  display: grid;
-  gap: 10px;
-  margin-bottom: 10px;
   min-width: 0;
+}
+.rs-static-toolbar {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.rs-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.rs-source-extra {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 :global(:root[data-theme='dark'] .rs-wrap) {
   --rs-r3: #fbbf24;
@@ -727,14 +826,15 @@ defineExpose({visibleOwnable, rosterFilters});
 
 /* ---------- 面板头部与筛选栏 ---------- */
 .rs-panel {
+  container: extra-roster / inline-size;
   display: grid;
   gap: 12px;
   min-width: 0;
 }
 .rs-hero {
   display: grid;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 10px 13px;
 }
 .rs-hero-main {
   display: grid;
@@ -787,7 +887,7 @@ defineExpose({visibleOwnable, rosterFilters});
   align-items: center;
   gap: 6px;
   padding: 3px 8px 3px 4px;
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   border: 1px solid color-mix(in srgb, var(--tc, var(--line2)) 45%, var(--line));
   background: var(--surface2);
   font-size: 12px;
@@ -815,9 +915,9 @@ defineExpose({visibleOwnable, rosterFilters});
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding-top: 9px;
-  border-top: 1px dashed var(--line);
+  gap: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in srgb, var(--line2) 48%, var(--line));
 }
 .rs-search {
   flex: 1 1 170px;
@@ -830,13 +930,21 @@ defineExpose({visibleOwnable, rosterFilters});
   min-height: 34px;
   padding: 4px 10px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--ink2);
   font: inherit;
   font-size: 12.5px;
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    border-color 0.14s ease,
+    color 0.14s ease,
+    transform 0.15s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.rs-btn:active {
+  transform: scale(0.96);
+  transition-duration: 0.055s;
 }
 .rs-btn:hover {
   border-color: var(--accent);
@@ -875,13 +983,17 @@ defineExpose({visibleOwnable, rosterFilters});
   align-items: stretch;
   border: 1px solid var(--line);
   border-left: 3px solid var(--card-accent);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--surface);
   overflow: hidden;
   transition:
-    border-color 0.14s,
-    background-color 0.14s,
-    transform 0.12s;
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.16s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.rs-choice-card:active {
+  transform: scale(0.985);
+  transition-duration: 0.055s;
 }
 @media (hover: hover) {
   .rs-choice-card:hover {
@@ -950,7 +1062,7 @@ button.rs-choice-main {
   flex: 0 0 42px;
   width: 42px;
   height: 42px;
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   overflow: hidden;
   border: 1.5px solid color-mix(in srgb, var(--card-accent) 60%, var(--line));
   background: var(--surface2);
@@ -1008,7 +1120,7 @@ button.rs-choice-main {
   align-items: center;
   flex: none;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1.35;
@@ -1052,7 +1164,7 @@ button.rs-choice-main {
   --card-accent: var(--rs-system);
   border: 1px solid var(--line);
   border-left: 3px solid var(--card-accent);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--surface);
   overflow: hidden;
   transition: border-color 0.14s;
@@ -1130,7 +1242,7 @@ button.rs-choice-main {
 }
 .rs-chevron {
   color: var(--ink3);
-  transition: transform 0.16s ease;
+  transition: transform 0.2s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
 }
 .rs-sub-card[open] .rs-chevron {
   transform: rotate(180deg);
@@ -1153,13 +1265,17 @@ button.rs-choice-main {
   padding: 6px 8px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--tc, var(--teal));
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--ink);
   text-decoration: none;
   transition:
-    border-color 0.14s,
-    transform 0.12s;
+    border-color 0.15s ease,
+    transform 0.16s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.rs-slot-card:active {
+  transform: scale(0.98);
+  transition-duration: 0.055s;
 }
 .rs-slot-card:hover {
   border-color: var(--accent);
@@ -1171,7 +1287,7 @@ button.rs-choice-main {
   flex: 0 0 36px;
   width: 36px;
   height: 36px;
-  border-radius: 5px;
+  border-radius: var(--r-xs);
   overflow: hidden;
   background: var(--tc, var(--surface2));
 }
@@ -1213,6 +1329,60 @@ button.rs-choice-main {
 .rs-slot-covs :deep(.cv) {
   font-size: 10.5px;
   padding: 0 5px;
+}
+
+.rs-mobile-scope {
+  display: none;
+}
+@container quickref-view (max-width: 680px) {
+  .rs-top-row {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .rs-top-row > :deep(.subtabs) {
+    min-width: 0;
+  }
+  .rs-top-row > :deep(.subtabs .subtabs-btn) {
+    padding-inline: 7px;
+  }
+  .rs-source-extra {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .rs-bar-sticky {
+    flex-wrap: nowrap;
+    gap: 5px;
+    padding-top: 3px;
+  }
+  .rs-pc-scope,
+  .rs-cnt {
+    display: none !important;
+  }
+  .rs-mobile-scope {
+    display: inline-flex;
+    flex: none;
+  }
+  .rs-bar-sticky .rs-search {
+    flex: 1 1 80px;
+    min-width: 0;
+  }
+  .rs-bar-sticky :deep(.q-select) {
+    min-width: 0;
+    flex: none;
+  }
+  .rs-bar-sticky .rs-cov-select :deep(.q-select-trigger) {
+    min-height: 34px;
+    padding: 3px 22px 3px 8px;
+    font-size: 12px;
+  }
+  .rs-bar-sticky .rs-cov-select :deep(.q-select-chevron) {
+    right: 6px;
+  }
+  .rs-bar-sticky .rs-btn {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
 }
 
 /* ---------- 容器查询与横屏小窗适配 ---------- */
@@ -1270,5 +1440,19 @@ button.rs-choice-main {
   .rs-sub-summary {
     padding: 6px 10px;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-btn,
+  .rs-choice-card,
+  .rs-chevron,
+  .rs-slot-card {
+    transition: none !important;
+  }
+}
+:global(:root[data-motion='reduce'] .rs-btn),
+:global(:root[data-motion='reduce'] .rs-choice-card),
+:global(:root[data-motion='reduce'] .rs-chevron),
+:global(:root[data-motion='reduce'] .rs-slot-card) {
+  transition: none !important;
 }
 </style>

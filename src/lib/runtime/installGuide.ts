@@ -1,6 +1,7 @@
 /** 命中安装白名单后显示的设备名、标题和操作步骤。 */
 export interface InstallGuide {
   title: string;
+  summary: string;
   device: string;
   steps: string[];
 }
@@ -12,71 +13,85 @@ type BrowserIdentity = Pick<Navigator, 'userAgent' | 'maxTouchPoints'> & {
   };
 };
 
-const homeTitle = '将卫戍速查添加到主屏幕';
-const desktopTitle = '在电脑上安装卫戍速查';
+const homeTitle = '添加「卫戍速查」到桌面';
+const homeSummary =
+  '全屏无地址栏遮挡，开悬浮小窗或分屏对局查牌视野更大，已浏览资料离线秒开。';
+const desktopTitle = '将「卫戍速查」安装为桌面小窗应用';
+const desktopSummary =
+  '独立窗口无浏览器顶栏干扰，紧贴模拟器或端游分屏查牌更清爽，本地缓存秒开。';
 const guides = {
   chrome: {
     title: desktopTitle,
+    summary: desktopSummary,
     device: '桌面版 Chrome',
     steps: [
-      '点击地址栏右侧的安装图标，或打开「⋮ → 投放、保存和分享 → 将网页安装为应用」。',
-      '在弹出的窗口中点击「安装」。',
+      '点击地址栏右侧的「安装」图标，或打开右上角「⋮ → 投放、保存和分享 → 将网页安装为应用」。',
+      '在弹出窗口中点击「安装」，之后可固定到任务栏随时呼出。',
     ],
   },
   edge: {
     title: desktopTitle,
+    summary: desktopSummary,
     device: '桌面版 Edge',
     steps: [
-      '点击地址栏右侧的应用安装图标，或在「… → 更多工具 → 应用」中选择安装此站点。',
-      '确认名称后点击「安装」。',
+      '点击地址栏右侧的应用安装图标，或打开右上角「… → 应用 → 将此站点作为应用安装」。',
+      '确认后点击「安装」，即可作为独立小窗运行或固定到任务栏。',
     ],
   },
   firefoxWindows: {
-    title: '将卫戍速查固定到任务栏',
+    title: '将「卫戍速查」固定到任务栏',
+    summary:
+      '独立窗口无多余标签栏干扰，对局时点任务栏图标即可一键呼出分屏速查。',
     device: 'Windows · Firefox',
     steps: [
-      '在普通窗口点击地址栏的网页应用按钮。',
-      '在固定到任务栏的提示中选择「是」。',
+      '点击地址栏右侧的「添加到任务栏」网页应用图标。',
+      '在提示框中确认固定，之后可从任务栏直接启动独立窗口。',
     ],
   },
   chromeAndroid: {
     title: homeTitle,
+    summary: homeSummary,
     device: 'Android · Chrome',
     steps: [
-      '打开 ⋮ 菜单，选择「添加到主屏幕」或「安装应用」。',
-      '如果出现「安装」选项，点它并按系统提示确认。',
+      '点右上角「⋮」菜单，选择「添加到主屏幕」或「安装应用」。',
+      '按提示点「安装 / 添加」，即可在桌面生成独立图标。',
     ],
   },
   edgeAndroid: {
     title: homeTitle,
+    summary: homeSummary,
     device: 'Android · Edge',
     steps: [
-      '打开 Edge 菜单，选择「添加到手机」或「添加到主屏幕」。',
-      '按系统提示将图标添加到桌面。',
+      '打开浏览器菜单，选择「添加到手机」或「添加到主屏幕」。',
+      '按系统提示确认，即可在桌面生成独立图标。',
     ],
   },
   firefoxAndroid: {
     title: homeTitle,
+    summary: homeSummary,
     device: 'Android · Firefox',
     steps: [
-      '打开 ⋮ 菜单，点击「安装」。',
-      '在「添加到主屏幕」面板中确认，或将图标拖到想放的位置。',
+      '点右上角「⋮」菜单，选择「安装」或「添加到主屏幕」。',
+      '在确认面板中点「添加」，或将图标拖放到桌面。',
     ],
   },
   samsung: {
     title: homeTitle,
+    summary: homeSummary,
     device: 'Android · 三星浏览器',
     steps: [
-      '点击地址栏的安装图标，或在浏览器菜单中选择「添加页面至 → 主屏幕」。',
-      '按提示确认添加。',
+      '点地址栏安装图标，或打开菜单选择「添加页面至 → 主屏幕」。',
+      '按提示确认即可生成桌面图标。',
     ],
   },
   safariMac: {
-    title: '将卫戍速查添加到程序坞',
+    title: '将「卫戍速查」添加到程序坞',
+    summary:
+      '独立小窗贴边配合游戏分屏使用，省去浏览器工具栏遮挡，常用资料离线秒开。',
     device: 'Mac · Safari',
     steps: [
-      '在屏幕顶部选择「文件 → 添加到程序坞」，也可以从 Safari 的共享菜单进入。',
-      '确认名称后点「添加」。',
+      '在顶部菜单栏点击「文件 → 添加到程序坞…」（也可从工具栏「共享」按钮进入）。',
+      '确认名称后点击「添加」，即可从程序坞一键启动。',
     ],
   },
 } satisfies Record<string, InstallGuide>;
@@ -134,12 +149,13 @@ function appleGuide(
   }
   return {
     title: homeTitle,
+    summary: homeSummary,
     device: (ipad ? 'iPad' : 'iPhone') + ' · ' + browser,
     steps: [
       safari
-        ? '轻点 Safari 工具栏的共享按钮（方框向上箭头）。紧凑布局下可先打开页面菜单。'
-        : '打开浏览器的共享菜单，调出系统分享面板。',
-      '选择「添加到主屏幕」。如果菜单已折叠，先点「查看更多」。如果有「作为网页 App 打开」开关，打开后点「添加」。',
+        ? '轻点底部或顶部工具栏的「共享」按钮（方框向上箭头；紧凑栏可先点「⋯」）。'
+        : '轻点地址栏旁或菜单中的「共享」按钮，唤出系统分享面板。',
+      '下滑选择「添加到主屏幕」（若未显示请先点「查看更多」），点右上角「添加」即可。',
     ],
   };
 }

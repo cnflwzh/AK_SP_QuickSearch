@@ -254,7 +254,9 @@ function resetTemplate(): void {
 }
 
 /* ---------- 屏幕预览与按需高清导出 ---------- */
-const {poster, setPreview, clearPreview} = usePosterPreview<{doc: ApologyDocument}>();
+const {poster, setPreview, clearPreview} = usePosterPreview<{
+  doc: ApologyDocument;
+}>();
 const previewAttempt = ref(0);
 const imageError = ref('');
 const exportJob = shallowRef<AbortController>();
@@ -1094,8 +1096,11 @@ async function exportPoster(action: 'copy' | 'save'): Promise<void> {
 
 .nt-apology-preview {
   position: sticky;
-  top: calc(var(--qbar-height, 0px) + 8px);
+  top: calc(var(--top-chrome-height, 44px) + 56px);
   min-width: 0;
+  transform: translate3d(0, var(--dock-shift, 0px), 0);
+  transition: transform var(--dock-dur, 0.22s)
+    var(--dock-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .nt-apology-preview-card {

@@ -4,7 +4,7 @@
 .numbers-tools .nt-heading h4 { margin: 0; }
 .numbers-tools button { cursor: pointer; }
 .numbers-tools button:disabled { opacity: .4; cursor: not-allowed; }
-.numbers-tools input[type=number] { min-width: 0; width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line2); border-radius: 6px; background: var(--surface); font: 600 18px var(--fn); }
+.numbers-tools input[type=number] { min-width: 0; width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--surface); font: 600 18px var(--fn); }
 .numbers-tools input[type=search] { width: 100%; }
 .numbers-tools input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .numbers-tools caption { text-align: left; font-weight: 500; color: var(--ink2); padding: 8px 0; }
@@ -22,11 +22,25 @@
 .nt-threshold-list { grid-row: 1; }
 .nt-cycle-list { grid-row: 2; }
 .nt-headcount-list { grid-row: 3; }
-.nt-layer-detail {
-  grid-column: 2; grid-row: 1 / 4; position: sticky; top: calc(var(--qbar-height, 96px) + 12px);
-  max-height: calc(100dvh - var(--qbar-height, 96px) - 24px); overflow-y: auto;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--qr-card-shadow);
+.nt-inline-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; max-width: 100%; }
+.nt-inline-controls > .q-select { margin-left: auto; }
+.nt-bar-sep { width: 1px; height: 18px; background: var(--line2); opacity: .65; flex: none; }
+@media (max-width: 720px) {
+  .nt-bar-sep { display: none; }
+  .nt-inline-controls { width: 100%; flex-wrap: nowrap; gap: 5px; }
+  .nt-inline-controls > .subtabs { flex: 1 1 auto; min-width: 0; }
 }
+.nt-layer-detail {
+  grid-column: 2; grid-row: 1 / 4; position: sticky; top: calc(var(--top-chrome-height, 44px) + 56px);
+  max-height: calc(100dvh - var(--top-chrome-visible, 44px) - 70px); overflow-y: auto;
+  border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--qr-card-shadow);
+  transform: translate3d(0, var(--dock-shift, 0px), 0);
+  transition: transform var(--dock-dur, 0.22s) var(--dock-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+@media (prefers-reduced-motion: reduce) {
+  .nt-layer-detail { transition: none !important; }
+}
+:root[data-motion="reduce"] .nt-layer-detail { transition: none !important; }
 .nt-headcount-list .nt-heading { flex-wrap: wrap; }
 .numbers-tools .nt-headcount-list > p { margin-bottom: 8px; }
 .numbers-tools .nt-threshold-list { padding: 0; overflow: clip; }
@@ -44,7 +58,7 @@
 .numbers-tools .nt-calculator { min-width: 0; margin: 0; align-content: start; border: 0; background: transparent; animation: number-reveal .18s ease-out; }
 .nt-calculator .nt-heading { margin: 0; }
 .nt-calc-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.nt-calc-title .cv-emblem { --cv-emblem-size: 30px; padding: 4px; border-radius: 6px; }
+.nt-calc-title .cv-emblem { --cv-emblem-size: 30px; padding: 4px; border-radius: var(--r-inner); }
 .nt-calculator h4 { font-family: inherit; font-size: 16px; font-weight: 700; color: var(--c); }
 .nt-layer-input { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .nt-layer-input .layer-value { white-space: nowrap; }
@@ -56,7 +70,7 @@
 .nt-value > small { font-size: 11px; color: var(--ink3); }
 .nt-value > .nt-condition { color: var(--accent); }
 .nt-milestones { display: grid; gap: 6px; }
-.nt-milestones > div { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface2); color: var(--ink2); font-size: 12.5px; }
+.nt-milestones > div { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-inner); background: var(--surface2); color: var(--ink2); font-size: 12.5px; }
 .nt-milestones > div.reached { border-color: color-mix(in srgb, var(--teal) 40%, var(--line)); background: var(--teal-soft); }
 .nt-milestones .reached > small { color: var(--teal); }
 .nt-point { font: 600 20px var(--fn); color: var(--accent); white-space: nowrap; }
@@ -124,7 +138,7 @@
 .nt-dealer-mistake-row {
   display: grid; grid-template-columns: minmax(82px, auto) minmax(0, 1fr) auto auto 34px;
   align-items: center; gap: 8px; padding: 4px 6px 4px 12px;
-  border-radius: 7px; border: 1px solid var(--line); background: var(--surface2); font-size: 12px;
+  border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface2); font-size: 12px;
   transition: border-color .12s ease;
 }
 .nt-dealer-mistake-row:hover { border-color: var(--line2); }
@@ -133,7 +147,7 @@
 .nt-dealer-mistake-meta { color: var(--ink2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nt-dealer-mistake-count { font: 700 11.5px var(--fn); color: var(--red); white-space: nowrap; }
 .nt-dealer-mistake-streak { font: 700 11px var(--fn); color: var(--teal); padding: 2px 6px; border-radius: 999px; background: color-mix(in srgb, var(--teal) 13%, var(--surface)); white-space: nowrap; }
-.nt-dealer-mistake-del { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ink3); font-size: 16px; line-height: 1; display: grid; place-items: center; }
+.nt-dealer-mistake-del { width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--r-inner); background: transparent; color: var(--ink3); font-size: 16px; line-height: 1; display: grid; place-items: center; }
 .nt-dealer-mistake-del:hover { color: var(--red); background: color-mix(in srgb, var(--red) 12%, var(--surface)); }
 .nt-dealer-mistakes-empty { font-size: 12.5px; line-height: 1.55; color: var(--ink2); }
 
@@ -146,17 +160,17 @@
 
 .nt-dealer-board { display: grid; gap: 10px; padding: 10px 14px; border-left: 3px solid var(--teal); background: color-mix(in srgb, var(--teal) 4%, var(--surface)); }
 .nt-dealer-board-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.nt-dealer-board-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; font-size: 12px; color: var(--ink2); padding: 2px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--line); }
+.nt-dealer-board-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; font-size: 12px; color: var(--ink2); padding: 2px 9px; border-radius: var(--r-inner); background: var(--surface2); border: 1px solid var(--line); }
 .nt-dealer-board-pill b { font: 700 13.5px var(--fn); color: var(--ink); }
 .nt-dealer-board-pill.funds { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 12%, var(--surface2)); color: var(--accent); }
 .nt-dealer-board-pill.funds b { color: var(--accent); }
-.nt-dealer-board-strat { min-height: 34px; padding: 2px 9px; border-radius: 6px; border: 1px solid color-mix(in srgb, #2563eb 38%, var(--line)); background: color-mix(in srgb, #2563eb 8%, var(--surface2)); color: var(--ink); font-size: 12px; cursor: pointer; transition: border-color .12s, color .12s; }
+.nt-dealer-board-strat { min-height: 34px; padding: 2px 9px; border-radius: var(--r-inner); border: 1px solid color-mix(in srgb, #2563eb 38%, var(--line)); background: color-mix(in srgb, #2563eb 8%, var(--surface2)); color: var(--ink); font-size: 12px; cursor: pointer; transition: border-color .12s, color .12s; }
 .nt-dealer-board-strat:hover { border-color: #2563eb; color: color-mix(in srgb, #2563eb 45%, var(--ink)); }
 .nt-dealer-board-covs { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-left: auto; }
 .nt-dealer-board-cov {
   --c: var(--teal); --cv-ic-size: 12px;
   display: inline-flex; align-items: center; gap: 4px;
-  padding: 2px 7px; border-radius: 5px; font-size: 11.5px; color: var(--ink2);
+  padding: 2px 7px; border-radius: var(--r-xs); font-size: 11.5px; color: var(--ink2);
   background: color-mix(in srgb, var(--c) 10%, var(--surface2));
   border: 1px solid color-mix(in srgb, var(--c) 38%, var(--line));
 }
@@ -167,17 +181,17 @@
 .nt-dealer-board-label { font-size: 11.5px; font-weight: 700; color: var(--ink3); white-space: nowrap; }
 .nt-dealer-unit-chip {
   display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 3px 8px 3px 4px;
-  border-radius: 7px; border: 1px solid var(--line); background: var(--surface);
+  border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface);
   color: var(--ink); font-size: 12px; cursor: pointer; transition: border-color .12s, transform .12s;
 }
 .nt-dealer-unit-chip:hover { border-color: var(--accent); transform: translateY(-1px); }
 .nt-dealer-unit-chip.pair { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
-.nt-dealer-unit-chip img { width: 24px; height: 24px; border-radius: 5px; object-fit: cover; border: 1.5px solid var(--tc, var(--line)); background: var(--surface2); }
-.nt-dealer-unit-copies { font: 700 10.5px/1.2 var(--fn); padding: 1px 5px; border-radius: 4px; background: var(--accent); color: var(--accent-ink); }
+.nt-dealer-unit-chip img { width: 24px; height: 24px; border-radius: var(--r-xs); object-fit: cover; border: 1.5px solid var(--tc, var(--line)); background: var(--surface2); }
+.nt-dealer-unit-copies { font: 700 10.5px/1.2 var(--fn); padding: 1px 5px; border-radius: var(--r-2xs); background: var(--accent); color: var(--accent-ink); }
 .nt-dealer-target-badge {
   --c: var(--teal);
   display: inline-flex; align-items: center; gap: 5px; --cv-ic-size: 15px;
-  padding: 2px 9px; border-radius: 5px;
+  padding: 2px 9px; border-radius: var(--r-xs);
   font-size: 14px; font-weight: 700; color: var(--c);
   background: color-mix(in srgb, var(--c) 14%, var(--surface2));
   border: 1px solid color-mix(in srgb, var(--c) 45%, var(--line));
@@ -186,9 +200,9 @@
 .nt-dealer-memo-bonus { font-size: 11.5px; line-height: 1.4; color: var(--ink2); }
 .nt-dealer-memo-bonus b { display: inline-block; margin-right: 5px; padding: 0 4px; border-radius: 3px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 10.5px; }
 
-.nt-dealer-boss { display: grid; gap: 8px; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface2); min-width: 0; }
+.nt-dealer-boss { display: grid; gap: 8px; padding: 8px 10px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface2); min-width: 0; }
 .nt-dealer-bubble-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.nt-dealer-face { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 54px; padding: 3px 6px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); font-size: 20px; line-height: 1.1; }
+.nt-dealer-face { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 54px; padding: 3px 6px; border-radius: var(--r-inner); background: var(--surface); border: 1px solid var(--line); font-size: 20px; line-height: 1.1; }
 .nt-dealer-face small { font-size: 10px; color: var(--ink3); white-space: nowrap; }
 .nt-dealer-bubble { font-size: 12px; line-height: 1.45; color: var(--ink2); min-width: 0; }
 .nt-dealer-rage-row { display: flex; align-items: center; gap: 8px; }
@@ -203,7 +217,7 @@
 
 .nt-dealer-shop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .nt-dealer-card {
-  position: relative; min-width: 0; border: 1px solid var(--line2); border-radius: 8px;
+  position: relative; min-width: 0; border: 1px solid var(--line2); border-radius: var(--r-md);
   background: var(--surface); display: flex; flex-direction: column;
   transition: transform .14s ease, border-color .14s ease, background-color .14s ease;
 }
@@ -237,7 +251,7 @@
 .nt-dealer-equip-info:hover { border-color: var(--accent); color: var(--accent); background: var(--surface); }
 
 .nt-dealer-pic { position: relative; width: 52px; height: 52px; flex-shrink: 0; }
-.nt-dealer-pic img { width: 100%; height: 100%; border-radius: 7px; object-fit: cover; background: var(--tc, var(--surface2)); border: 2px solid var(--tc, var(--line)); }
+.nt-dealer-pic img { width: 100%; height: 100%; border-radius: var(--r-inner); object-fit: cover; background: var(--tc, var(--surface2)); border: 2px solid var(--tc, var(--line)); }
 .nt-dealer-card.equip .nt-dealer-pic img,
 .nt-dealer-card.bounty .nt-dealer-pic img { object-fit: contain; padding: 4px; background: var(--surface2); }
 .nt-dealer-card.strategy .nt-dealer-pic img { object-fit: cover; object-position: top center; border-color: color-mix(in srgb, #2563eb 50%, var(--line)); }
@@ -279,7 +293,7 @@
   border-color: color-mix(in srgb, var(--red) 45%, var(--line));
   color: var(--red);
 }
-.nt-dealer-advisor-notes { width: 100%; display: grid; gap: 3px; margin-top: 2px; padding: 5px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface2); text-align: left; font-size: 10.5px; line-height: 1.4; }
+.nt-dealer-advisor-notes { width: 100%; display: grid; gap: 3px; margin-top: 2px; padding: 5px 6px; border-radius: var(--r-inner); border: 1px solid var(--line); background: var(--surface2); text-align: left; font-size: 10.5px; line-height: 1.4; }
 .nt-dealer-advisor-loss { color: var(--red); font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .nt-dealer-advisor-reason { color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .nt-dealer-equip-chip {
@@ -326,7 +340,7 @@
   display: flex;
   justify-content: center;
   padding: 6px;
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   border: 1px solid var(--line);
   background: var(--surface2);
 }
@@ -335,7 +349,7 @@
   width: 100%;
   max-width: 760px;
   height: auto;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   box-shadow: var(--shadow);
 }
 .nt-dealer-report-side {

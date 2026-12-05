@@ -48,11 +48,14 @@ const props = withDefaults(
     attr?: string;
     inline?: boolean;
     overflow?: 'auto' | 'scroll' | 'wrap';
+    /** ghost 省去外层轨道底框，适合二级栏下方的标签筛选条。 */
+    variant?: 'default' | 'ghost';
   }>(),
   {
     level: 2,
     inline: false,
     overflow: 'auto',
+    variant: 'default',
   },
 );
 
@@ -86,7 +89,7 @@ const tabStopIndex = computed(() =>
 
 const layoutSignature = computed(
   () =>
-    `${props.level}:${props.overflow}:${props.inline ? 1 : 0}:` +
+    `${props.level}:${props.variant}:${props.overflow}:${props.inline ? 1 : 0}:` +
     props.items
       .map((item) => `${String(item.id)}|${item.label}|${item.count ?? ''}`)
       .join(','),
@@ -212,6 +215,7 @@ function onKeydown(event: KeyboardEvent): void {
     :class="[
       'subtabs',
       `is-l${level}`,
+      `is-variant-${variant}`,
       inline ? 'is-inline' : 'is-standalone',
       `is-overflow-${overflow}`,
       `is-span-${spanTier}`,
@@ -253,7 +257,10 @@ function onKeydown(event: KeyboardEvent): void {
             },
           ]"
           v-bind="attr ? {[`data-${attr}`]: String(item.id)} : undefined"
-          @click="recordTabClick(item, index); select(item.id)">
+          @click="
+            recordTabClick(item, index);
+            select(item.id);
+          ">
           <slot name="icon" :item="item" />
           <span class="subtabs-label">{{ item.label }}</span>
           <i
@@ -383,8 +390,13 @@ function onKeydown(event: KeyboardEvent): void {
   white-space: nowrap;
   user-select: none;
   transition:
-    color 0.18s ease,
-    background-color 0.16s ease;
+    color 0.16s ease,
+    background-color 0.15s ease,
+    transform 0.18s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.subtabs-btn:active:not(:disabled) {
+  transform: scale(0.955);
+  transition-duration: 0.06s;
 }
 .subtabs-btn:disabled {
   opacity: 0.42;
@@ -413,36 +425,35 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 /* ==========================================================================
-   二级 Tab（level = 2）：主视口内顶层切换栏 —— 更大字号、实心主色滑块、高视觉权重
+   二级 Tab（level = 2）：主视口内顶层切换栏 —— 实心主色滑块，与同行分段器等高对齐
    ========================================================================== */
 .subtabs.is-l2 .subtabs-shell {
-  border-radius: 11px;
-  box-shadow: inset 0 1px 2px rgba(18, 34, 32, 0.04);
+  border-radius: var(--r-md);
+  border-color: color-mix(in srgb, var(--line2) 55%, var(--line));
+  background: var(--surface2);
 }
 .subtabs.is-l2 .subtabs-track {
-  padding: 4px;
-  gap: 4px;
+  padding: 2px;
+  gap: 2px;
 }
 .subtabs.is-l2 .subtabs-pill,
 .subtabs.is-l2 .subtabs-btn.is-fallback {
-  border-radius: 7.5px;
+  border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--accent) 90%, var(--ink));
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.16),
-    0 4px 10px -4px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
 }
 .subtabs.is-l2 .subtabs-pill.animated {
   transition:
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    transform 0.25s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
+    width 0.19s var(--ease-snappy, cubic-bezier(0.25, 1, 0.5, 1)),
+    height 0.19s var(--ease-snappy, cubic-bezier(0.25, 1, 0.5, 1));
 }
 .subtabs.is-l2 .subtabs-btn {
-  min-height: 36px;
-  padding: 5px 14px;
-  gap: 6px;
-  border-radius: 7.5px;
-  font-size: 13.5px;
+  min-height: 30px;
+  padding: 3px 12px;
+  gap: 5px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
   font-weight: 600;
 }
 .subtabs.is-l2 .subtabs-btn.on {
@@ -469,7 +480,7 @@ function onKeydown(event: KeyboardEvent): void {
   --st-l3-active-ink: color-mix(in srgb, var(--accent) 76%, var(--ink));
 }
 .subtabs.is-l3 .subtabs-shell {
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: var(--st-l3-track);
 }
 .subtabs.is-l3 .subtabs-track {
@@ -478,22 +489,22 @@ function onKeydown(event: KeyboardEvent): void {
 }
 .subtabs.is-l3 .subtabs-pill,
 .subtabs.is-l3 .subtabs-btn.is-fallback {
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   background: var(--st-l3-pill-bg);
   border: 1px solid var(--st-l3-pill-border);
   box-shadow: var(--st-l3-pill-shadow);
 }
 .subtabs.is-l3 .subtabs-pill.animated {
   transition:
-    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    transform 0.24s var(--ease-spring, cubic-bezier(0.16, 1, 0.3, 1)),
+    width 0.18s var(--ease-snappy, cubic-bezier(0.25, 1, 0.5, 1)),
+    height 0.18s var(--ease-snappy, cubic-bezier(0.25, 1, 0.5, 1));
 }
 .subtabs.is-l3 .subtabs-btn {
   min-height: 30px;
   padding: 3px 10px;
   gap: 5px;
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   font-size: 12.5px;
   font-weight: 500;
 }
@@ -528,6 +539,66 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
+/* ==========================================================================
+   无框胶囊筛选条（variant = ghost）：去外框底槽，避免多层盒子叠压
+   ========================================================================== */
+.subtabs.is-variant-ghost .subtabs-shell {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 999px;
+}
+.subtabs.is-variant-ghost .subtabs-track {
+  padding: 1px;
+  gap: 4px;
+}
+.subtabs.is-variant-ghost .subtabs-btn {
+  border-radius: 999px;
+  padding-inline: 10px;
+}
+.subtabs.is-variant-ghost .subtabs-btn:not(.on):not(:disabled):hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.subtabs.is-variant-ghost .subtabs-pill,
+.subtabs.is-variant-ghost .subtabs-btn.is-fallback {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 52%, var(--line2));
+  box-shadow: 0 1px 2px rgba(18, 34, 32, 0.06);
+}
+.subtabs.is-variant-ghost .subtabs-btn.on {
+  color: color-mix(in srgb, var(--accent) 82%, var(--ink));
+  font-weight: 700;
+}
+:global(:root[data-theme='dark'] .subtabs.is-variant-ghost .subtabs-pill),
+:global(
+  :root[data-theme='dark'] .subtabs.is-variant-ghost .subtabs-btn.is-fallback
+) {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface2));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line2));
+}
+:global(:root[data-theme='dark'] .subtabs.is-variant-ghost .subtabs-btn.on) {
+  color: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  :global(
+    :root:not([data-theme='light']) .subtabs.is-variant-ghost .subtabs-pill
+  ),
+  :global(
+    :root:not([data-theme='light'])
+      .subtabs.is-variant-ghost
+      .subtabs-btn.is-fallback
+  ) {
+    background: color-mix(in srgb, var(--accent) 18%, var(--surface2));
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line2));
+  }
+  :global(
+    :root:not([data-theme='light']) .subtabs.is-variant-ghost .subtabs-btn.on
+  ) {
+    color: var(--accent);
+  }
+}
+
 /* 触屏设备：保证三级按钮同样满足 >= 34px 触控高度，但视觉体量仍小于二级 */
 @media (any-pointer: coarse) {
   .subtabs.is-l2 .subtabs-btn {
@@ -542,41 +613,57 @@ function onKeydown(event: KeyboardEvent): void {
    响应式尺寸与防孤项换行逻辑（优先容器查询，适配 Wiki 分栏 / 折叠屏 / 小窗）
    ========================================================================== */
 
-/* 中等宽度（如 625×670 方形小窗、640×400 横屏小窗、半屏分栏）：收紧内边距尽量保单行 */
-@container subtabs (max-width: 640px) {
+/* 中等与窄屏宽度（手机竖屏、方形小窗、横屏小窗、半屏分栏）：收紧内边距压缩纵向占比 */
+@container subtabs (max-width: 680px) {
   .subtabs.is-l2 .subtabs-track {
-    padding: 3px;
+    padding: 2px;
     gap: 2px;
   }
   .subtabs.is-l2 .subtabs-btn {
-    min-height: 36px;
-    padding: 4px 9px;
-    font-size: 13px;
-    gap: 5px;
+    min-height: 34px;
+    padding: 3px 8.5px;
+    font-size: 12.5px;
+    gap: 4px;
+  }
+  .subtabs.is-l2 .subtabs-count {
+    font-size: 11px;
+    padding: 1px 5px;
+  }
+  .subtabs.is-l3 .subtabs-track {
+    padding: 2px;
+    gap: 2px;
   }
   .subtabs.is-l3 .subtabs-btn {
     min-height: 34px;
-    padding: 3px 8px;
+    padding: 2px 7.5px;
     font-size: 12px;
-    gap: 4px;
+    gap: 3.5px;
   }
 }
-@container quickref-view (max-width: 640px) {
+@container quickref-view (max-width: 680px) {
   .subtabs.is-inline.is-l2 .subtabs-track {
-    padding: 3px;
+    padding: 2px;
     gap: 2px;
   }
   .subtabs.is-inline.is-l2 .subtabs-btn {
-    min-height: 36px;
-    padding: 4px 9px;
-    font-size: 13px;
-    gap: 5px;
+    min-height: 34px;
+    padding: 3px 8.5px;
+    font-size: 12.5px;
+    gap: 4px;
+  }
+  .subtabs.is-inline.is-l2 .subtabs-count {
+    font-size: 11px;
+    padding: 1px 5px;
+  }
+  .subtabs.is-inline.is-l3 .subtabs-track {
+    padding: 2px;
+    gap: 2px;
   }
   .subtabs.is-inline.is-l3 .subtabs-btn {
     min-height: 34px;
-    padding: 3px 8px;
+    padding: 2px 7.5px;
     font-size: 12px;
-    gap: 4px;
+    gap: 3.5px;
   }
 }
 
@@ -713,11 +800,8 @@ function onKeydown(event: KeyboardEvent): void {
 
 /* 矮窗口（安卓横屏小窗 640×400 / 860×380）：永远保持紧凑单行（溢出横向滚动），留足纵向空间 */
 @media (max-height: 600px) {
-  .subtabs.is-l2 .subtabs-shell {
-    border-radius: 9px;
-  }
   .subtabs.is-l2 .subtabs-track {
-    padding: 3px;
+    padding: 2px;
     gap: 2px;
   }
   .subtabs.is-l2 .subtabs-btn {
@@ -725,22 +809,14 @@ function onKeydown(event: KeyboardEvent): void {
     padding: 3px 10px;
     font-size: 12.5px;
     gap: 4px;
-    border-radius: 6.5px;
-  }
-  .subtabs.is-l2 .subtabs-pill,
-  .subtabs.is-l2 .subtabs-btn.is-fallback {
-    border-radius: 6.5px;
   }
   .subtabs.is-l2 .subtabs-count {
     font-size: 11px;
     padding: 1px 5px;
   }
 
-  .subtabs.is-l3 .subtabs-shell {
-    border-radius: 7px;
-  }
   .subtabs.is-l3 .subtabs-track {
-    padding: 2px;
+    padding: 2.5px;
     gap: 2px;
   }
   .subtabs.is-l3 .subtabs-btn {
@@ -748,11 +824,6 @@ function onKeydown(event: KeyboardEvent): void {
     padding: 2px 8px;
     font-size: 12px;
     gap: 3px;
-    border-radius: 5px;
-  }
-  .subtabs.is-l3 .subtabs-pill,
-  .subtabs.is-l3 .subtabs-btn.is-fallback {
-    border-radius: 5px;
   }
 }
 
