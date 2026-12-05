@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import {computed} from 'vue';
-import {TIER_LABELS, type Operator} from '../../../data/index.ts';
+import {
+  resolveOperatorSkill,
+  TIER_LABELS,
+  type Operator,
+} from '../../../data/index.ts';
 import {
   BOX_RANK_BORROWED,
   BOX_RANK_META,
   isBorrowableSixStar,
   type BoxRank,
 } from '../../lib/box/model.ts';
-import {avatarSrc} from '../../lib/ui/assets.ts';
+import {avatarSrc, skillIconSrc} from '../../lib/ui/assets.ts';
+import {settings} from '../../lib/settings/index.ts';
 import {color} from '../format.ts';
 import {useQuickrefActions} from '../state.ts';
 
@@ -54,6 +59,17 @@ const tone = computed(() => {
   return props.op.stars === 6 ? 'rank-preset6' : 'rank-preset';
 });
 
+const skillRec = computed(() => resolveOperatorSkill(props.op.name));
+const showSkillTag = computed(
+  () =>
+    settings.showSkillRecommendations &&
+    Boolean(skillRec.value && skillRec.value.profile.skills.length > 1) &&
+    tone.value !== 'rank-unborrowed',
+);
+const needsSkillSwap = computed(
+  () => props.rank >= 0 && Boolean(skillRec.value?.differsFromDefault),
+);
+
 const title = computed(() => {
   const {op, brush} = props;
   let action = '点击查看干员详情';
@@ -61,14 +77,20 @@ const title = computed(() => {
     action = dimmed.value
       ? '该干员无需借用'
       : `点击标为「${BOX_RANK_META[brush].label}」`;
-  return `${op.name}（${TIER_LABELS[op.tier]}阶 ${op.stars}★）：${primaryTag.value} · ${subText.value}｜${action}`;
+  const skillText =
+    showSkillTag.value && skillRec.value
+      ? ` · 推荐${skillRec.value.meta.index}技能「${skillRec.value.meta.name}」${needsSkillSwap.value ? '（与系统默认不同，建议调配切换）' : ''}`
+      : '';
+  return `${op.name}（${TIER_LABELS[op.tier]}阶 ${op.stars}★）：${primaryTag.value} · ${subText.value}${skillText}｜${action}`;
 });
 </script>
 
 <template>
   <article
     :class="['bx-card', tone, {dimmed, 'is-edit': brush !== undefined}]"
-    :data-t="op.tier">
+    :data-t="op.tier"
+    :data-op="brush === undefined ? op.name : undefined"
+    :data-op-sub="tone === 'rank-unborrowed' ? '1' : undefined">
     <button
       type="button"
       class="bx-card-main"
@@ -97,6 +119,18 @@ const title = computed(() => {
         </span>
         <span class="bx-status-row">
           <span class="bx-tag">{{ primaryTag }}</span>
+          <span
+            v-if="showSkillTag && skillRec"
+            :class="['bx-sk-tag', {swap: needsSkillSwap}]">
+            <img
+              :src="skillIconSrc(skillRec.meta.icon)"
+              alt=""
+              width="13"
+              height="13"
+              loading="lazy"
+              decoding="async" />
+            <b>{{ skillRec.meta.index }}技</b>
+          </span>
         </span>
         <small class="bx-sub-text">{{ subText }}</small>
       </span>
@@ -278,8 +312,36 @@ const title = computed(() => {
 }
 .bx-status-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+}
+.bx-sk-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px 1px 2px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink2);
+  font: 700 10px/1.25 var(--fn);
+  white-space: nowrap;
+}
+.bx-sk-tag img {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: var(--r-2xs);
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.bx-sk-tag b {
+  font-weight: 700;
+}
+.bx-sk-tag.swap {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
 }
 .bx-tag {
   display: inline-block;

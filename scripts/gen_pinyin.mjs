@@ -25,6 +25,7 @@ import {
   TRAINING,
   ENEMY_GLOSSARY,
   COMBAT_ROLE_LABELS,
+  OPERATOR_SKILLS,
   PINYIN_OVERRIDES,
 } from '../data/index.ts';
 
@@ -53,6 +54,9 @@ const names = [
   ...new Set([
     ...OPERATORS.map((o) => o.name),
     ...ADDITIONAL_OPERATORS.map((o) => o.name),
+    ...Object.values(OPERATOR_SKILLS).flatMap((p) =>
+      p.skills.map((s) => s.name),
+    ),
     ...ALL_COVENANTS,
     ...EQUIPMENT.map((e) => e.name),
     ...STRATEGIES.map((s) => s.name),

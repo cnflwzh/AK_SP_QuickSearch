@@ -250,6 +250,7 @@ onDeactivated(() => dialog.value?.close());
   background: var(--surface2);
   border-right: 1px solid var(--line);
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .categories button {
   flex: none;

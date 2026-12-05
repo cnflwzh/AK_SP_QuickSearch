@@ -16,6 +16,7 @@ import {
   MAX_ALT,
   MAX_NOTE,
   MAX_LAYERS,
+  cleanOpSkill,
   cleanStrategyAlternates,
   editablePlanKey,
   readPlanIcon,
@@ -78,6 +79,8 @@ function readLineup(
       names.has(slot.name) ||
       typeof slot.elite !== 'boolean' ||
       typeof slot.core !== 'boolean' ||
+      (slot.skill !== undefined &&
+        cleanOpSkill(slot.name, slot.skill) !== slot.skill) ||
       !Array.isArray(slot.eq) ||
       slot.eq.length > MAX_EQ ||
       !slot.eq.every((name) => isKnown(EQUIP, name)) ||
@@ -90,10 +93,12 @@ function readLineup(
     )
       return invalid();
     names.add(slot.name);
+    const skill = cleanOpSkill(slot.name, slot.skill);
     return {
       name: slot.name,
       elite: slot.elite,
       core: slot.core,
+      ...(skill ? {skill} : {}),
       eq: [...slot.eq],
       alt: [...slot.alt],
     };
@@ -198,7 +203,10 @@ export function needsExtendedPlanBackup(plan: Plan): boolean {
     plan.note.length > 240 ||
     plan.skland !== undefined ||
     plan.strategyAlternates !== undefined ||
-    plan.stages !== undefined
+    plan.stages !== undefined ||
+    [plan, ...(plan.stages ?? [])].some((section) =>
+      section.ops.some((slot) => slot.skill !== undefined),
+    )
   );
 }
 
@@ -266,7 +274,12 @@ export function parsePlanBackup(text: string): PlanBackup {
   }
   if (!isRecord(value) || value.format !== BACKUP_FORMAT)
     throw new Error('这不是卫戍速查的流派备份文件。');
-  if (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4)
+  if (
+    value.version !== 1 &&
+    value.version !== 2 &&
+    value.version !== 3 &&
+    value.version !== 4
+  )
     throw new Error('此备份版本暂不支持，请更新页面后重试。');
   if (
     !Array.isArray(value.plans) ||
@@ -275,7 +288,9 @@ export function parsePlanBackup(text: string): PlanBackup {
   ) {
     throw new Error('备份文件数据不完整，请重新导出。');
   }
-  checkBackupSeason(value.version === 4 ? value.season ?? null : value.season);
+  checkBackupSeason(
+    value.version === 4 ? (value.season ?? null) : value.season,
+  );
   return {
     format: BACKUP_FORMAT,
     season: SEASON_META.id,

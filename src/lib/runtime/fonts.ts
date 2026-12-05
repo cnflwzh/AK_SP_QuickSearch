@@ -1,19 +1,22 @@
 const FONT_CACHE = 'wsq-font-local-v1';
-// A cold face gets a short chance to beat the fallback. Cached faces finish decoding
-// separately, so an offline or returning reader can still see the chosen typography.
-const COLD_FONT_WAIT_MS = 150;
+// 首屏在启动遮罩下等待字形分片就绪的上限；命中本地缓存时通常在数毫秒内直接放行。
+const COLD_FONT_WAIT_MS = 450;
 const FAMILIES = [
   'Noto Sans SC',
   'ZCOOL QingKe HuangYou',
   'Saira Condensed',
 ] as const;
 type Family = (typeof FAMILIES)[number];
+// 标题与数字体量小、节点少，支持切页与导入流派时动态按需补齐新字形分片，彻底杜绝半行缺字混排。
+const DYNAMIC_FAMILIES = new Set<Family>([
+  'ZCOOL QingKe HuangYou',
+  'Saira Condensed',
+]);
 type Samples = Map<Family, number[]>;
 
-// A system-installed Noto may have the same name as the bundled one. Keep the
-// document's chosen fallback stable even when the declaration sheet arrives late.
+// 使用独立屏幕字体族名隔离系统同名 Noto，保证跨设备字重与度量一致。
 const screenFamily = (family: Family) => 'WSQ Screen ' + family;
-function selectScreenFamilies() {
+function selectScreenFamilies(): void {
   const style = document.documentElement.style;
   const body = '"' + screenFamily('Noto Sans SC') + '",system-ui,sans-serif';
   style.setProperty('--fb', body);
@@ -27,20 +30,100 @@ function selectScreenFamilies() {
   );
 }
 
-interface Source {
-  family: Family;
-  url: string;
-  descriptors: FontFaceDescriptors;
+export type UnicodeSpan = readonly [low: number, high: number];
+
+interface ParsedRule {
+  readonly index: number;
+  readonly key: string;
+  readonly family: Family;
+  readonly url: string;
+  readonly ranges: readonly UnicodeSpan[];
+  readonly descriptors: FontFaceDescriptors;
 }
 
-/** Sample the mounted viewport under its visibility mask, including the values of controls. */
+export function parseUnicodeRanges(rangeText: string): UnicodeSpan[] {
+  const spans: UnicodeSpan[] = [];
+  for (const part of rangeText.split(',')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const body = trimmed.replace(/^U\+/i, '');
+    const [start, end] = body.split('-');
+    if (!start) continue;
+    const low = parseInt(start.replaceAll('?', '0'), 16);
+    const high = parseInt((end || start).replaceAll('?', 'F'), 16);
+    if (Number.isFinite(low) && Number.isFinite(high) && low <= high) {
+      spans.push([low, high]);
+    }
+  }
+  return spans.length ? spans : [[0, 0x10ffff]];
+}
+
+/** 已排序码点二分匹配分片覆盖范围。 */
+export function spansCoverSortedCodes(
+  spans: readonly UnicodeSpan[],
+  codes: readonly number[],
+): boolean {
+  if (!codes.length) return false;
+  for (const [low, high] of spans) {
+    let left = 0;
+    let right = codes.length;
+    while (left < right) {
+      const mid = (left + right) >>> 1;
+      if (codes[mid]! < low) left = mid + 1;
+      else right = mid;
+    }
+    if (left < codes.length && codes[left]! <= high) return true;
+  }
+  return false;
+}
+
+function parseFontSheet(sheet: CSSStyleSheet, baseUrl: string): ParsedRule[] {
+  const rules: ParsedRule[] = [];
+  let idx = 0;
+  for (const rule of sheet.cssRules) {
+    if (!(rule instanceof CSSFontFaceRule)) continue;
+    const style = rule.style;
+    const family = style
+      .getPropertyValue('font-family')
+      .replace(/["']/g, '')
+      .trim() as Family;
+    if (!FAMILIES.includes(family)) continue;
+    const file = style
+      .getPropertyValue('src')
+      .match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+    if (!file) continue;
+    const sourceUrl = new URL(file, baseUrl);
+    if (sourceUrl.origin !== location.origin) continue;
+    const unicodeRange =
+      style.getPropertyValue('unicode-range').trim() || 'U+0-10FFFF';
+    const weight = style.getPropertyValue('font-weight').trim() || 'normal';
+    const fontStyle = style.getPropertyValue('font-style').trim() || 'normal';
+    const isDynamic = DYNAMIC_FAMILIES.has(family);
+    rules.push({
+      index: idx++,
+      key: `${family}@@${sourceUrl.href}@@${unicodeRange}`,
+      family,
+      url: sourceUrl.href,
+      ranges: parseUnicodeRanges(unicodeRange),
+      descriptors: {
+        weight,
+        style: fontStyle,
+        unicodeRange,
+        display: isDynamic ? 'swap' : 'optional',
+      },
+    });
+  }
+  return rules;
+}
+
+/** 采样首屏视口及紧邻下方缓冲区的全部可见字符。 */
 function currentCharacters(): Samples {
   const points = new Map(FAMILIES.map((family) => [family, new Set<number>()]));
   const range = document.createRange();
   const width = document.documentElement.clientWidth;
-  // Include the next line(s) in case font metrics move them into view before reveal.
-  const bottom = document.documentElement.clientHeight + 96;
+  const bottom = document.documentElement.clientHeight + 120;
   const collect = (element: Element, value: string, box: Range | Element) => {
+    if (!value) return;
     const rect = box.getBoundingClientRect();
     if (
       !rect.width ||
@@ -75,8 +158,6 @@ function currentCharacters(): Samples {
   >('input,textarea'))
     collect(input, input.value || input.placeholder, input);
   for (const select of document.querySelectorAll('select')) {
-    // A collapsed native select paints its current label, even though the option's
-    // text has no separate layout box. List boxes can display several options.
     const options =
       select.multiple || select.size > 1
         ? select.options
@@ -95,97 +176,307 @@ function currentCharacters(): Samples {
   );
 }
 
-/** Does this font shard cover any character sampled before the loading screen is removed? */
-function coversSample(range: string, codes: readonly number[]): boolean {
-  return range.split(',').some((part) => {
-    const [start, end] = part.trim().slice(2).split('-');
-    const low = parseInt(start.replaceAll('?', '0'), 16);
-    const high = parseInt((end || start).replaceAll('?', 'F'), 16);
-    // The sampled codepoints are sorted. Find the first one at or above this range.
-    let left = 0,
-      right = codes.length;
-    while (left < right) {
-      const mid = (left + right) >>> 1;
-      if (codes[mid] < low) left = mid + 1;
-      else right = mid;
-    }
-    return left < codes.length && codes[left] <= high;
-  });
-}
-
-function requiredSources(
-  sheet: CSSStyleSheet,
-  url: string,
-  chars: Samples,
-): Source[] {
-  return [...sheet.cssRules].flatMap((rule) => {
-    if (!(rule instanceof CSSFontFaceRule)) return [];
-    const style = rule.style;
-    const family = style
-      .getPropertyValue('font-family')
-      .replace(/["']/g, '') as Family;
-    const sample = chars.get(family);
-    const file = style
-      .getPropertyValue('src')
-      .match(/url\(["']?([^"')]+)["']?\)/)?.[1];
-    if (!sample?.length || !file) return [];
-    const sourceUrl = new URL(file, url);
-    if (sourceUrl.origin !== location.origin) return [];
-    const unicodeRange =
-      style.getPropertyValue('unicode-range') || 'U+0-10FFFF';
-    if (!coversSample(unicodeRange, sample)) return [];
-    return [
-      {
-        family,
-        url: sourceUrl.href,
-        descriptors: {
-          weight: style.getPropertyValue('font-weight') || 'normal',
-          style: style.getPropertyValue('font-style') || 'normal',
-          unicodeRange,
-          display: 'optional' as const,
-        },
-      },
-    ];
-  });
-}
-
-/** Reuse a locally cached sheet even when the stylesheet request has not completed. */
-async function cachedSheet(url: string): Promise<CSSStyleSheet | null> {
+async function readSheetTextSheet(url: string): Promise<CSSStyleSheet | null> {
   try {
-    const cached = await caches.match(url);
+    const cached =
+      typeof caches !== 'undefined' ? await caches.match(url) : undefined;
     if (cached?.ok) {
       const sheet = new CSSStyleSheet({baseURL: url});
       sheet.replaceSync(await cached.text());
       return sheet;
     }
   } catch {
-    /* Restricted storage still permits normal stylesheet loading. */
+    /* 存储受限时继续走网络请求。 */
+  }
+  try {
+    const response = await fetch(url, {cache: 'force-cache'});
+    if (
+      response.ok &&
+      !response.headers.get('Content-Type')?.includes('text/html')
+    ) {
+      const sheet = new CSSStyleSheet({baseURL: url});
+      sheet.replaceSync(await response.text());
+      return sheet;
+    }
+  } catch {
+    /* 回退等待 link.sheet。 */
   }
   return null;
 }
 
-async function downloadFont(url: string, cache?: Cache): Promise<Response> {
-  // A worker that takes control during this request cannot cache it retroactively.
-  const pageCache = !navigator.serviceWorker?.controller ? cache : undefined;
-  const response = await fetch(url, {cache: 'force-cache'});
+// ---------- 模块级共享状态：预热清单、分片去重缓存与动态标题补字 ----------
+let manifestPromise: Promise<ParsedRule[]> | null = null;
+let fontCachePromise: Promise<Cache | undefined> | null = null;
+const byteDownloads = new Map<
+  string,
+  Promise<{bytes: ArrayBuffer; cached: boolean}>
+>();
+const decodedFaces = new Map<string, Promise<FontFace | null>>();
+const registeredRuleKeys = new Set<string>();
+const checkedDynamicCodes = new Map<Family, Set<number>>(
+  [...DYNAMIC_FAMILIES].map((family) => [family, new Set<number>()]),
+);
+let observerDispose: (() => void) | null = null;
+
+function openFontCache(): Promise<Cache | undefined> {
+  if (!fontCachePromise) {
+    fontCachePromise =
+      typeof caches !== 'undefined'
+        ? caches.open(FONT_CACHE).catch(() => undefined)
+        : Promise.resolve(undefined);
+  }
+  return fontCachePromise;
+}
+
+/** 在页面样式与路由挂载期间并行拉取并解析字体分片表，省去挂载后的串行等待。 */
+export function preloadFontManifest(): Promise<ParsedRule[]> {
+  if (manifestPromise) return manifestPromise;
+  manifestPromise = (async () => {
+    if (typeof document === 'undefined') return [];
+    const link = document.querySelector<HTMLLinkElement>('#site-fonts');
+    if (!link) return [];
+    if (link.sheet) {
+      link.media = 'all';
+      return parseFontSheet(link.sheet, link.href);
+    }
+    const fetched = await readSheetTextSheet(link.href);
+    link.media = 'all';
+    if (fetched) return parseFontSheet(fetched, link.href);
+    const fallbackSheet = await new Promise<CSSStyleSheet | null>((resolve) => {
+      if (link.sheet) {
+        resolve(link.sheet);
+        return;
+      }
+      link.addEventListener('load', () => resolve(link.sheet), {once: true});
+      link.addEventListener('error', () => resolve(null), {once: true});
+    });
+    return fallbackSheet ? parseFontSheet(fallbackSheet, link.href) : [];
+  })();
+  return manifestPromise;
+}
+
+function loadFontBytes(url: string): Promise<{
+  bytes: ArrayBuffer;
+  cached: boolean;
+}> {
+  let existing = byteDownloads.get(url);
+  if (!existing) {
+    existing = (async () => {
+      const cache = await openFontCache();
+      const hit = await cache
+        ?.match(url, {ignoreVary: true})
+        .catch(() => undefined);
+      if (hit?.ok) {
+        return {bytes: await hit.arrayBuffer(), cached: true};
+      }
+      const response = await fetch(url, {cache: 'force-cache'});
+      if (
+        !response.ok ||
+        response.headers.get('Content-Type')?.includes('text/html')
+      ) {
+        throw new Error('Font download failed');
+      }
+      // 无论 Service Worker 是否已接管当前页，均写入持久字体缓存，确保二次刷新与切页零延迟命中。
+      if (cache) {
+        void cache.put(url, response.clone()).catch(() => {});
+      }
+      return {bytes: await response.arrayBuffer(), cached: false};
+    })().catch(async (err) => {
+      byteDownloads.delete(url);
+      const cache = await openFontCache();
+      await cache?.delete(url).catch(() => {});
+      throw err;
+    });
+    byteDownloads.set(url, existing);
+  }
+  return existing;
+}
+
+function decodeRuleFace(rule: ParsedRule): Promise<FontFace | null> {
+  let existing = decodedFaces.get(rule.key);
+  if (!existing) {
+    existing = (async () => {
+      try {
+        const {bytes} = await loadFontBytes(rule.url);
+        return await new FontFace(
+          screenFamily(rule.family),
+          bytes,
+          rule.descriptors,
+        ).load();
+      } catch {
+        decodedFaces.delete(rule.key);
+        return null;
+      }
+    })();
+    decodedFaces.set(rule.key, existing);
+  }
+  return existing;
+}
+
+function registerFaceOnce(rule: ParsedRule, face: FontFace | null): void {
+  if (!face || registeredRuleKeys.has(rule.key) || !document.fonts) return;
+  registeredRuleKeys.add(rule.key);
+  document.fonts.add(face);
+}
+
+function matchingRules(
+  allRules: readonly ParsedRule[],
+  chars: Samples,
+): ParsedRule[] {
+  return allRules.filter((rule) => {
+    const sample = chars.get(rule.family);
+    return (
+      !!sample?.length &&
+      !registeredRuleKeys.has(rule.key) &&
+      spansCoverSortedCodes(rule.ranges, sample)
+    );
+  });
+}
+
+function collectDynamicDisplaySamples(roots: Iterable<Node>): Samples {
+  const pending = new Map<Family, Set<number>>(
+    [...DYNAMIC_FAMILIES].map((family) => [family, new Set<number>()]),
+  );
+
+  const inspectElementText = (element: Element, text: string) => {
+    if (!text) return;
+    if (element.closest('script,style,noscript,#load-screen')) return;
+    const stack = getComputedStyle(element).fontFamily;
+    for (const family of DYNAMIC_FAMILIES) {
+      if (!stack.includes(family)) continue;
+      const seen = checkedDynamicCodes.get(family)!;
+      const bucket = pending.get(family)!;
+      for (const ch of text) {
+        const code = ch.codePointAt(0)!;
+        if (!seen.has(code)) {
+          seen.add(code);
+          bucket.add(code);
+        }
+      }
+    }
+  };
+
+  for (const root of roots) {
+    if (!root.isConnected) continue;
+    if (root.nodeType === Node.TEXT_NODE) {
+      const parent = root.parentElement;
+      if (parent && root.nodeValue?.trim()) {
+        inspectElementText(parent, root.nodeValue);
+      }
+      continue;
+    }
+    if (!(root instanceof Element)) continue;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (parent && node.nodeValue?.trim()) {
+        inspectElementText(parent, node.nodeValue);
+      }
+    }
+    if (
+      root instanceof HTMLInputElement ||
+      root instanceof HTMLTextAreaElement
+    ) {
+      inspectElementText(root, root.value || root.placeholder);
+    }
+    for (const input of root.querySelectorAll<
+      HTMLInputElement | HTMLTextAreaElement
+    >('input,textarea')) {
+      inspectElementText(input, input.value || input.placeholder);
+    }
+  }
+
+  return new Map(
+    [...pending].map(([family, codes]) => [
+      family,
+      [...codes].sort((a, b) => a - b),
+    ]),
+  );
+}
+
+function startDynamicDisplayFontObserver(
+  allRules: readonly ParsedRule[],
+): void {
   if (
-    !response.ok ||
-    response.headers.get('Content-Type')?.includes('text/html')
-  )
-    throw new Error('Font download failed');
-  if (pageCache) void pageCache.put(url, response.clone()).catch(() => {});
-  return response;
+    observerDispose ||
+    !allRules.length ||
+    typeof MutationObserver === 'undefined' ||
+    !document.body
+  ) {
+    return;
+  }
+
+  const dirtyNodes = new Set<Node>();
+  let rafId = 0;
+
+  const flush = () => {
+    rafId = 0;
+    if (!dirtyNodes.size) return;
+    const batch = [...dirtyNodes];
+    dirtyNodes.clear();
+    const samples = collectDynamicDisplaySamples(batch);
+    const needed = matchingRules(allRules, samples);
+    for (const rule of needed) {
+      void decodeRuleFace(rule).then((face) => registerFaceOnce(rule, face));
+    }
+  };
+
+  const schedule = () => {
+    if (!rafId) rafId = window.requestAnimationFrame(flush);
+  };
+
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === 'characterData') {
+        dirtyNodes.add(record.target);
+      } else {
+        for (const added of record.addedNodes) {
+          if (
+            added.nodeType === Node.ELEMENT_NODE ||
+            added.nodeType === Node.TEXT_NODE
+          ) {
+            dirtyNodes.add(added);
+          }
+        }
+      }
+    }
+    if (dirtyNodes.size) schedule();
+  });
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+
+  // 首帧空闲时顺带补齐首屏视口下方已挂载章节标题中的展示字形（如图解教程下方的长章节标题）
+  dirtyNodes.add(document.body);
+  schedule();
+
+  // 监听标题输入框（如自建流派重命名）实时输入的新汉字
+  const onInput = (event: Event) => {
+    if (event.target instanceof Element) {
+      dirtyNodes.add(event.target);
+      schedule();
+    }
+  };
+  document.addEventListener('input', onInput, {passive: true});
+
+  observerDispose = () => {
+    observer.disconnect();
+    document.removeEventListener('input', onInput);
+    if (rafId) window.cancelAnimationFrame(rafId);
+  };
 }
 
 /**
- * Select fonts once beneath the loading screen. Cached faces finish local decoding even
- * beyond the network budget. Cold downloads can still populate the next visit's cache.
- * Register only decoded faces before reveal: registering even an offscreen unicode range
- * afterwards invalidates text layout throughout long catalogues during scrolling.
+ * 在启动遮罩揭开前统一结算首屏字体：
+ * 1. 正文字体（Noto Sans SC）原子化提交：预算内或本地缓存全部就绪则一次性挂载，避免长图鉴滚动中重排；
+ * 2. 展示标题与数字字体（ZCOOL / Saira）永不丢弃慢分片，并在揭罩后持续监听路由切页、导入攻略与流派重命名，
+ *    首次访问即可完整加载「池」「洛」「变」「暴」「炸」等任意标题分片，无需二次刷新。
  */
 export async function settleInitialFonts(): Promise<void> {
-  const link = document.querySelector<HTMLLinkElement>('#site-fonts');
-  if (!link || !document.fonts) return;
+  if (typeof document === 'undefined' || !document.fonts) return;
   let expired = false;
   let timer = 0;
   const deadline = new Promise<null>((resolve) => {
@@ -194,98 +485,102 @@ export async function settleInitialFonts(): Promise<void> {
       resolve(null);
     }, COLD_FONT_WAIT_MS);
   });
+
   try {
     selectScreenFamilies();
+    void openFontCache();
+    const manifestTask = preloadFontManifest();
     const initial = currentCharacters();
-    const stylesheet = link.sheet
-      ? Promise.resolve(link.sheet)
-      : new Promise<CSSStyleSheet | null>((resolve) => {
-          link.addEventListener('load', () => resolve(link.sheet), {
-            once: true,
-          });
-          link.addEventListener('error', () => resolve(null), {once: true});
-        });
-    // A slow local CacheStorage read, like a slow cached font decode, is independent
-    // of the network deadline. Offline reloads must see the same font selection.
-    const sheet =
-      link.sheet ||
-      (await cachedSheet(link.href)) ||
-      (await Promise.race([stylesheet, deadline]));
-    let cache: Cache | undefined;
-    try {
-      cache = await caches.open(FONT_CACHE);
-    } catch {
-      /* HTTP cache only. */
+
+    // 记录首屏已采样的展示字体码点
+    for (const family of DYNAMIC_FAMILIES) {
+      const seen = checkedDynamicCodes.get(family)!;
+      for (const code of initial.get(family) ?? []) seen.add(code);
     }
-    if (!sheet) {
-      // A late sheet still serves explicit font consumers (e.g. canvas exports).
-      // Warm the next visit from the original sample without measuring the visible page again.
-      void stylesheet
-        .then(async (late) => {
-          if (!late) return;
-          link.media = 'all';
-          const required = requiredSources(late, link.href, initial);
-          const urls = new Set(required.map((source) => source.url));
-          await Promise.allSettled(
-            [...urls].map(async (url) => {
-              const hit = await cache
-                ?.match(url, {ignoreVary: true})
-                .catch(() => undefined);
-              if (!hit?.ok) await downloadFont(url, cache);
-            }),
-          );
+
+    const allRules = await Promise.race([manifestTask, deadline]);
+    if (!allRules) {
+      // 极端慢网下分片表晚于遮罩预算到达：后台继续补齐展示标题分片并预热正文字体缓存
+      void manifestTask
+        .then((lateRules) => {
+          if (!lateRules.length) return;
+          for (const rule of matchingRules(lateRules, initial)) {
+            if (DYNAMIC_FAMILIES.has(rule.family)) {
+              void decodeRuleFace(rule).then((face) =>
+                registerFaceOnce(rule, face),
+              );
+            } else {
+              void loadFontBytes(rule.url).catch(() => {});
+            }
+          }
+          startDynamicDisplayFontObserver(lateRules);
         })
         .catch(() => {});
       return;
     }
-    const required = requiredSources(sheet, link.href, initial);
-    link.media = 'all';
-    const urls = [...new Set(required.map((source) => source.url))];
-    const hits = new Set<string>();
-    const lookups: Promise<Response | undefined>[] = [];
-    const downloads = new Map<string, Promise<ArrayBuffer>>();
-    for (const url of urls) {
-      const lookup =
-        cache?.match(url, {ignoreVary: true}).catch(() => undefined) ??
-        Promise.resolve(undefined);
-      lookups.push(lookup);
-      // Each shard can start decoding or downloading as soon as its own lookup returns.
-      downloads.set(
-        url,
-        lookup.then(async (hit) => {
-          if (hit?.ok) {
-            hits.add(url);
-            return hit.arrayBuffer();
-          }
-          return (await downloadFont(url, cache)).arrayBuffer();
-        }),
-      );
-    }
-    // Preserve CSS declaration order even when shards finish decoding out of order.
-    const ready: (FontFace | undefined)[] = [];
-    const loads = required.map(async (source, index) => {
+
+    const required = matchingRules(allRules, initial);
+    const bodyEntries: {
+      rule: ParsedRule;
+      cached: boolean;
+      face: FontFace | null;
+      settled: boolean;
+    }[] = [];
+    const tasks = required.map(async (rule) => {
+      if (DYNAMIC_FAMILIES.has(rule.family)) {
+        const face = await decodeRuleFace(rule);
+        // 标题/数字分片即使略微晚于首屏预算完成，也照常注册补齐，杜绝同一标题内半截回退字体
+        registerFaceOnce(rule, face);
+        return;
+      }
+      const entry = {
+        rule,
+        cached: false,
+        face: null as FontFace | null,
+        settled: false,
+      };
+      bodyEntries.push(entry);
       try {
-        const bytes = await downloads.get(source.url)!;
-        if (expired && !hits.has(source.url)) return;
-        const face = await new FontFace(
-          screenFamily(source.family),
-          bytes,
-          source.descriptors,
-        ).load();
-        if (!expired || hits.has(source.url)) ready[index] = face;
+        const {cached} = await loadFontBytes(rule.url);
+        entry.cached = cached;
+        if (expired && !cached) return;
+        entry.face = await decodeRuleFace(rule);
+        entry.settled = !!entry.face;
       } catch {
-        if (hits.has(source.url))
-          await cache?.delete(source.url).catch(() => {});
+        /* 单片失败不阻塞首屏揭罩 */
       }
     });
-    await Promise.race([Promise.all(loads), deadline]);
-    await Promise.all(lookups);
-    await Promise.all(loads.filter((_, i) => hits.has(required[i].url)));
-    for (const face of ready) {
-      if (face) document.fonts.add(face);
+
+    await Promise.race([Promise.all(tasks), deadline]);
+    // 已命中本地缓存的正文字体分片即使超出网络预算也等待本地解码完成，确保离线刷新排版一致
+    await Promise.all(
+      bodyEntries.map(async (entry) => {
+        if (entry.settled) return;
+        const cache = await openFontCache();
+        const hit = await cache
+          ?.match(entry.rule.url, {ignoreVary: true})
+          .catch(() => undefined);
+        if (hit?.ok) {
+          entry.cached = true;
+          entry.face = await decodeRuleFace(entry.rule);
+          entry.settled = !!entry.face;
+        }
+      }),
+    );
+
+    // 正文字体原子提交：仅当首屏所需的全部分片均已解码（防止半行不同字体），才按声明顺序一次性挂载
+    const allBodyReady = bodyEntries.every(
+      (entry) => entry.settled && (!expired || entry.cached),
+    );
+    if (allBodyReady) {
+      for (const entry of bodyEntries) {
+        registerFaceOnce(entry.rule, entry.face);
+      }
     }
+
+    startDynamicDisplayFontObserver(allRules);
   } catch {
-    // Optional font APIs or storage failures must never strand the startup screen.
+    // 字体 API 或存储异常绝不能卡死启动遮罩
   } finally {
     clearTimeout(timer);
     document.documentElement.dataset.fonts = 'settled';

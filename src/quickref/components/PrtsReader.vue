@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed, nextTick, onBeforeUnmount, ref, watch} from 'vue';
+import {operatorWikiPage} from '../../../data/index.ts';
 import {operatorWikiUrl} from '../../lib/prts/prts.ts';
 import {
   createPrtsReaderDocument,
@@ -8,21 +9,26 @@ import {
 } from '../../lib/prts/prtsArticle.ts';
 import readerStyles from '../wikiReader.css?raw';
 
-const props = defineProps<{
-  operatorName: string;
-  /** 标题栏实测高度加阅读间距，单位为 CSS 像素。 */
-  topInset: number;
-}>();
+const props = withDefaults(
+  defineProps<{
+    operatorName: string;
+    section?: string;
+    sectionSeq?: number;
+    /** 标题栏实测高度加阅读间距，单位为 CSS 像素。 */
+    topInset: number;
+  }>(),
+  {section: '特性', sectionSeq: 0},
+);
 const frame = ref<HTMLIFrameElement | null>(null);
 const sourceDocument = ref<PrtsReaderDocument | null>(null);
 const state = ref<'loading' | 'ready' | 'original'>('loading');
-const originalUrl = computed(
-  () => `${operatorWikiUrl(props.operatorName)}#${encodeURIComponent('特性')}`,
+const originalUrl = computed(() =>
+  operatorWikiUrl(props.operatorName, props.section || '特性'),
 );
 let request: AbortController | undefined;
 let frameEvents: AbortController | undefined;
 let layoutFrame = 0;
-let pinnedSection: string | null = '特性';
+let pinnedSection: string | null = props.section || '特性';
 
 /** 旋转或展开折叠屏后保持刚选中的章节；用户主动阅读滚动后不再纠正位置。 */
 function alignPinnedSection(): void {
@@ -110,9 +116,10 @@ function onDocumentChange(event: Event): void {
 
 function onFrameLoaded(): void {
   const document = frame.value?.contentDocument;
+  const pageTitle = operatorWikiPage(props.operatorName);
   if (
     !sourceDocument.value ||
-    document?.documentElement.dataset.prtsArticle !== props.operatorName ||
+    document?.documentElement.dataset.prtsArticle !== pageTitle ||
     !document.getElementById('mw-content-text')
   )
     return;
@@ -124,7 +131,10 @@ function onFrameLoaded(): void {
   if (sourceDocument.value.templateCss) {
     const templateStyle = document.createElement('style');
     templateStyle.textContent = sourceDocument.value.templateCss;
-    document.head.insertBefore(templateStyle, document.head.querySelector('style'));
+    document.head.insertBefore(
+      templateStyle,
+      document.head.querySelector('style'),
+    );
   }
   document.documentElement.style.setProperty(
     '--reader-top',
@@ -208,10 +218,22 @@ function onFrameLoaded(): void {
   );
   cancelAnimationFrame(layoutFrame);
   layoutFrame = requestAnimationFrame(() => {
-    scrollToSection(document, '特性');
+    scrollToSection(document, pinnedSection || props.section || '特性');
     state.value = 'ready';
   });
 }
+
+watch(
+  () => props.sectionSeq,
+  () => {
+    const target = props.section || '特性';
+    pinnedSection = target;
+    const document = frame.value?.contentDocument;
+    if (state.value === 'ready' && document) {
+      scrollToSection(document, target);
+    }
+  },
+);
 
 watch(
   () => props.operatorName,
@@ -223,9 +245,12 @@ watch(
     cancelAnimationFrame(layoutFrame);
     sourceDocument.value = null;
     state.value = 'loading';
-    pinnedSection = '特性';
+    pinnedSection = props.section || '特性';
     try {
-      const article = await fetchPrtsArticle(name, controller.signal);
+      const article = await fetchPrtsArticle(
+        operatorWikiPage(name),
+        controller.signal,
+      );
       controller.signal.throwIfAborted();
       sourceDocument.value = createPrtsReaderDocument(
         article,

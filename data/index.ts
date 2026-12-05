@@ -5,6 +5,7 @@
 import {CURRENT_SEASON} from './season.ts';
 export {LEGACY_SEASON_ID, REGISTERED_SEASON_IDS} from './seasons/catalog.ts';
 import type {
+  AdditionalOperator,
   Bounty,
   Build,
   BuildField,
@@ -28,8 +29,11 @@ import type {
   MovementBranches,
   Operator,
   OperatorSellMechanics,
+  OperatorSkillMeta,
+  OperatorSkillProfile,
   OwnOperatorBonus,
   SeasonMeta,
+  SkillNumber,
   SoloLevel,
   Strategy,
   TierStats,
@@ -44,8 +48,10 @@ const byName = <T extends {readonly name: string}>(
   Object.fromEntries(list.map((item) => [item.name, item]));
 
 // 公共查询允许外部名称，排除原型键并把缺失显式返回给调用方。
-const own = <T>(table: Readonly<Record<string, T>>, key: string): T | undefined =>
-  Object.hasOwn(table, key) ? table[key] : undefined;
+const own = <T>(
+  table: Readonly<Record<string, T>>,
+  key: string,
+): T | undefined => (Object.hasOwn(table, key) ? table[key] : undefined);
 
 export const SEASON_META: SeasonMeta = CURRENT_SEASON.meta;
 export const PINYIN_OVERRIDES: Readonly<Record<string, readonly string[]>> =
@@ -56,12 +62,17 @@ export const SHARE_OPERATOR_IDS: readonly number[] =
 export const OPERATORS: readonly Operator[] = CURRENT_SEASON.operators;
 /** 自选与替补按身份单列，固定商店与阵容推荐只使用 OPERATORS。 */
 export const ADDITIONAL_OPERATORS = CURRENT_SEASON.additionalOperators ?? [];
+export const ADDITIONAL_OPERATOR: Readonly<Record<string, AdditionalOperator>> =
+  byName(ADDITIONAL_OPERATORS);
+export const OPERATOR_SKILLS: Readonly<Record<string, OperatorSkillProfile>> =
+  CURRENT_SEASON.operatorSkills ?? {};
 export const SELECTION_LIMITS = CURRENT_SEASON.selectionLimits ?? [];
 export const OPERATOR_TYPES: readonly string[] =
   CURRENT_SEASON.rules.operatorTypes.map((item) => item.label);
-export const OPERATOR_TYPE_IDS: Readonly<Record<string, string>> = Object.fromEntries(
-  CURRENT_SEASON.rules.operatorTypes.map((item) => [item.id, item.label]),
-);
+export const OPERATOR_TYPE_IDS: Readonly<Record<string, string>> =
+  Object.fromEntries(
+    CURRENT_SEASON.rules.operatorTypes.map((item) => [item.id, item.label]),
+  );
 export const RECRUIT_EXAMPLES = CURRENT_SEASON.rules.recruitExamples;
 export const OPERATOR_TRIGGERS: readonly (readonly [
   label: string,
@@ -134,7 +145,9 @@ export const DEPLOYMENT_BONUS_EQUIP: Equipment | undefined = EQUIPMENT.find(
 
 export const STRATEGY_CATEGORIES: readonly string[] =
   CURRENT_SEASON.strategyCategories.map((item) => item.label);
-export const STRATEGY_CATEGORY_IDS = CURRENT_SEASON.strategyCategories.map((item) => item.id);
+export const STRATEGY_CATEGORY_IDS = CURRENT_SEASON.strategyCategories.map(
+  (item) => item.id,
+);
 export const STRATEGIES: readonly Strategy[] = CURRENT_SEASON.strategies;
 
 export const COVENANTS: Readonly<Record<string, Covenant>> =
@@ -157,7 +170,8 @@ export const COVENANT_IDS: Readonly<Record<string, string>> =
   Object.fromEntries(
     Object.entries(COVENANTS).map(([name, cov]) => [cov.id, name]),
   );
-export const DEFAULT_COVENANT_ID = own(COVENANTS, SEASON_META.defaultCovenant)?.id ?? '';
+export const DEFAULT_COVENANT_ID =
+  own(COVENANTS, SEASON_META.defaultCovenant)?.id ?? '';
 
 export const isCoreCovenant = (name: string): boolean =>
   own(COVENANTS, name)?.kind === 'core';
@@ -293,8 +307,12 @@ export const LEADER: Readonly<Record<string, Leader>> = byName(LEADERS);
 export function operatorPrice(
   operator: Pick<Operator, 'name' | 'tier'> & {readonly price?: number},
 ): number {
-  const price = operator.price ?? own(OPERATOR, operator.name)?.price ?? SEASON_META.tierBasePrices[operator.tier];
-  if (price === undefined) throw new RangeError('未配置干员等阶的基础购买价：' + operator.tier);
+  const price =
+    operator.price ??
+    own(OPERATOR, operator.name)?.price ??
+    SEASON_META.tierBasePrices[operator.tier];
+  if (price === undefined)
+    throw new RangeError('未配置干员等阶的基础购买价：' + operator.tier);
   return price;
 }
 
@@ -303,8 +321,13 @@ export function operatorEliteCopies(
   nameOrOp: string | Pick<Operator, 'name' | 'eliteCopies'>,
 ): number {
   const name = typeof nameOrOp === 'string' ? nameOrOp : nameOrOp.name;
-  const override = typeof nameOrOp === 'string' ? undefined : nameOrOp.eliteCopies;
-  return override ?? own(OPERATOR, name)?.eliteCopies ?? SEASON_META.defaultEliteCopies;
+  const override =
+    typeof nameOrOp === 'string' ? undefined : nameOrOp.eliteCopies;
+  return (
+    override ??
+    own(OPERATOR, name)?.eliteCopies ??
+    SEASON_META.defaultEliteCopies
+  );
 }
 
 /** 干员特殊售出机制配置；普通干员返回 undefined（默认售出价 1）。 */
@@ -312,7 +335,8 @@ export function operatorSellMechanics(
   nameOrOp: string | Pick<Operator, 'name' | 'sellMechanics'>,
 ): OperatorSellMechanics | undefined {
   const name = typeof nameOrOp === 'string' ? nameOrOp : nameOrOp.name;
-  const override = typeof nameOrOp === 'string' ? undefined : nameOrOp.sellMechanics;
+  const override =
+    typeof nameOrOp === 'string' ? undefined : nameOrOp.sellMechanics;
   return override ?? own(OPERATOR, name)?.sellMechanics;
 }
 
@@ -354,9 +378,8 @@ export const lineupCovenantCount = (
   lineup: readonly string[],
   covenant: string,
 ): number =>
-  [...new Set(lineup)].filter(
-    (name) =>
-      own(OPERATOR, name)?.covenants.includes(covenant),
+  [...new Set(lineup)].filter((name) =>
+    own(OPERATOR, name)?.covenants.includes(covenant),
   ).length;
 
 /** 全部流派名：核心盟约流派 + 混搭流派 */
@@ -368,7 +391,9 @@ export const BUILD_NAMES: readonly string[] = [
 /** 按名称取流派；核心流派的 name 补为盟约名 */
 export function buildByName(name: string): Build | undefined {
   const core = own(CORE_BUILDS, name);
-  return core ? {name, ...core} : MIXED_BUILDS.find((build) => build.name === name);
+  return core
+    ? {name, ...core}
+    : MIXED_BUILDS.find((build) => build.name === name);
 }
 
 /**
@@ -389,6 +414,133 @@ export function buildsUsing(field: BuildField, name: string): string[] {
   );
   return [...core, ...mixed];
 }
+
+export function isValidSkillNumber(
+  value: unknown,
+  maxSkills = 3,
+): value is SkillNumber {
+  return (
+    (value === 1 || value === 2 || value === 3) &&
+    maxSkills >= 1 &&
+    value <= maxSkills
+  );
+}
+
+/** 按干员名读取技能档案（涵盖固定池、历史归档、自选与替补干员）。 */
+export const operatorSkillProfile = (
+  name: string,
+): OperatorSkillProfile | undefined => own(OPERATOR_SKILLS, name);
+
+/** 返回干员对应 1-based 序号的技能元数据；越界或未知返回 undefined。 */
+export function operatorSkillMeta(
+  name: string,
+  index?: number | null,
+): OperatorSkillMeta | undefined {
+  const profile = operatorSkillProfile(name);
+  if (!profile || !isValidSkillNumber(index, profile.skills.length)) return;
+  return profile.skills[index - 1];
+}
+
+/** 根据技能名称反查干员的技能序号（1–3），供森空岛攻略导入等场景匹配。 */
+export function matchOperatorSkillIndex(
+  opName: string,
+  skillName: string,
+): SkillNumber | undefined {
+  const trimmed = skillName.trim();
+  if (!trimmed) return;
+  const profile = operatorSkillProfile(opName);
+  const found = profile?.skills.find((item) => item.name === trimmed);
+  return found?.index;
+}
+
+export interface BuildSkillOverride {
+  readonly build: string;
+  readonly skill: SkillNumber;
+}
+
+/** 汇总内置流派中为某名干员显式指定的特化技能（排除与通用首选相同的项）。 */
+export function operatorBuildSkillVariants(
+  opName: string,
+): readonly BuildSkillOverride[] {
+  const profile = operatorSkillProfile(opName);
+  if (!profile) return [];
+  const results: BuildSkillOverride[] = [];
+  for (const [name, build] of Object.entries(CORE_BUILDS)) {
+    const skill = build.skills ? own(build.skills, opName) : undefined;
+    if (
+      isValidSkillNumber(skill, profile.skills.length) &&
+      skill !== profile.recommended
+    ) {
+      results.push({build: name, skill});
+    }
+  }
+  for (const build of MIXED_BUILDS) {
+    const skill = build.skills ? own(build.skills, opName) : undefined;
+    if (
+      isValidSkillNumber(skill, profile.skills.length) &&
+      skill !== profile.recommended
+    ) {
+      results.push({build: build.name, skill});
+    }
+  }
+  return results;
+}
+
+export interface ResolvedOperatorSkill {
+  readonly profile: OperatorSkillProfile;
+  readonly meta: OperatorSkillMeta;
+  /** 是否来自槽位指定或流派特化覆写（区别于干员通用首选）。 */
+  readonly isOverride: boolean;
+  /** 推荐/选定技能是否与固定池系统默认技能不同（提示自持玩家去物资调配处切换）。 */
+  readonly differsFromDefault: boolean;
+}
+
+/**
+ * 解析干员在当前上下文（槽位自定 > 内置流派覆写 > 通用推荐）下的生效技能。
+ * asSubstitute 为 true 时返回替补登场锁定的技能。
+ */
+export function resolveOperatorSkill(
+  opName: string,
+  options?: {
+    readonly slotSkill?: number | null;
+    readonly buildName?: string | null;
+    readonly asSubstitute?: boolean;
+  },
+): ResolvedOperatorSkill | undefined {
+  const profile = operatorSkillProfile(opName);
+  if (!profile || !profile.skills.length) return;
+  const max = profile.skills.length;
+  let chosen: SkillNumber = profile.recommended;
+  let isOverride = false;
+  if (options?.asSubstitute) {
+    if (isValidSkillNumber(profile.substituteSkill, max))
+      chosen = profile.substituteSkill;
+  } else if (isValidSkillNumber(options?.slotSkill, max)) {
+    chosen = options!.slotSkill;
+    isOverride = chosen !== profile.recommended;
+  } else if (options?.buildName) {
+    const build = buildByName(options.buildName);
+    const buildSkill = build?.skills ? own(build.skills, opName) : undefined;
+    if (isValidSkillNumber(buildSkill, max)) {
+      chosen = buildSkill;
+      isOverride = chosen !== profile.recommended;
+    }
+  }
+  const meta = profile.skills[chosen - 1] ?? profile.skills[0];
+  if (!meta) return;
+  return {
+    profile,
+    meta,
+    isOverride,
+    differsFromDefault: Boolean(
+      profile.defaultSkill && meta.index !== profile.defaultSkill,
+    ),
+  };
+}
+
+/** 返回干员对应的准确 PRTS Wiki 页面标题（兼容卫戍协议特派原型与预备干员）。 */
+export const operatorWikiPage = (name: string): string =>
+  operatorSkillProfile(name)?.wikiPage ?? name;
 
 /** 小工具的查询入口；ID 用于 URL，文案不参与状态判断。 */
 export const NUMBER_TOOLS = [

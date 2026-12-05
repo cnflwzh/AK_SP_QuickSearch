@@ -1,19 +1,26 @@
 import {createApp} from 'vue';
-import {settleInitialFonts} from './lib/runtime/fonts.ts';
+import {preloadFontManifest, settleInitialFonts} from './lib/runtime/fonts.ts';
 import {prefersReducedMotion} from './lib/ui/dom.ts';
 import {finishInitialNotice} from './lib/ui/initialNotice.ts';
+import {initModalScrollLock} from './lib/ui/modalScrollLock.ts';
 import {initWindowMode} from './lib/ui/windowMode.ts';
 import {initSettingsDom} from './lib/settings/store.ts';
 import {isNewOrigin} from './lib/settings/domainMigration.ts';
 import {initInstallPrompt} from './lib/runtime/installPrompt.ts';
-import {initDiagnosticErrors, recordDiagnosticError} from './lib/runtime/diagnosticErrors.ts';
+import {
+  initDiagnosticErrors,
+  recordDiagnosticError,
+} from './lib/runtime/diagnosticErrors.ts';
 
 const disposeDiagnostics = initDiagnosticErrors();
 import.meta.hot?.dispose(disposeDiagnostics);
 const disposeInstallPrompt = initInstallPrompt();
 import.meta.hot?.dispose(disposeInstallPrompt);
+const disposeModalScrollLock = initModalScrollLock();
+import.meta.hot?.dispose(disposeModalScrollLock);
 initWindowMode();
 initSettingsDom();
+void preloadFontManifest();
 
 if (window.top === window && isNewOrigin(location.origin)) {
   const recovery = document.createElement('a');
@@ -61,22 +68,30 @@ type PageMount = () => void | (() => void) | Promise<void | (() => void)>;
 export async function boot(mount: PageMount): Promise<void> {
   try {
     // 预加载让浏览器先取正文 CSS，内联遮罩仍能先绘制。切换为样式表后再等待解析完成。
-    const styles = [...document.querySelectorAll<HTMLLinkElement>('link[data-site-style]')];
-    await Promise.all(styles.map((link) => new Promise<void>((resolve, reject) => {
-      const failed = () => reject(new Error('Page stylesheet unavailable: ' + link.href));
-      if (link.dataset.failed) return failed();
-      if (link.sheet) return resolve();
-      const onLoad = () => {
-        // 若预加载的 load 事件刚刚排入队列，此时仍可能没有可用的样式表。
-        if (!link.sheet) return;
-        link.removeEventListener('load', onLoad);
-        link.removeEventListener('error', failed);
-        resolve();
-      };
-      link.addEventListener('load', onLoad);
-      link.addEventListener('error', failed, {once: true});
-      link.rel = 'stylesheet';
-    })));
+    const styles = [
+      ...document.querySelectorAll<HTMLLinkElement>('link[data-site-style]'),
+    ];
+    await Promise.all(
+      styles.map(
+        (link) =>
+          new Promise<void>((resolve, reject) => {
+            const failed = () =>
+              reject(new Error('Page stylesheet unavailable: ' + link.href));
+            if (link.dataset.failed) return failed();
+            if (link.sheet) return resolve();
+            const onLoad = () => {
+              // 若预加载的 load 事件刚刚排入队列，此时仍可能没有可用的样式表。
+              if (!link.sheet) return;
+              link.removeEventListener('load', onLoad);
+              link.removeEventListener('error', failed);
+              resolve();
+            };
+            link.addEventListener('load', onLoad);
+            link.addEventListener('error', failed, {once: true});
+            link.rel = 'stylesheet';
+          }),
+      ),
+    );
     if (import.meta.env.DEV && 'serviceWorker' in navigator) {
       // An earlier production preview may have registered a worker on this localhost port.
       try {
@@ -128,17 +143,23 @@ export async function boot(mount: PageMount): Promise<void> {
         .catch((error) => console.warn('Hover previews unavailable', error));
     }
     // 三个页面共用同一个视口浮层；只有启用了 GA4 的生产构建才挂载。
-    if (import.meta.env.PROD && import.meta.env.VITE_GA_MEASUREMENT_ID?.trim()) {
+    if (
+      import.meta.env.PROD &&
+      import.meta.env.VITE_GA_MEASUREMENT_ID?.trim()
+    ) {
       import('./lib/runtime/analytics.ts')
         .then(async ({initializeAnalytics, isAnalyticsEnabled}) => {
           if (!isAnalyticsEnabled()) return;
           initializeAnalytics();
-          const {default: AnalyticsConsentNotice} = await import('./lib/ui/AnalyticsConsentNotice.vue');
+          const {default: AnalyticsConsentNotice} =
+            await import('./lib/ui/AnalyticsConsentNotice.vue');
           const host = document.createElement('div');
           document.body.append(host);
           createApp(AnalyticsConsentNotice).mount(host);
         })
-        .catch((error) => console.warn('Analytics preferences unavailable', error));
+        .catch((error) =>
+          console.warn('Analytics preferences unavailable', error),
+        );
     }
     void loadAbout();
     import('./lib/runtime/deferred.ts')

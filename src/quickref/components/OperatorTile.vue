@@ -2,9 +2,15 @@
 import {computed} from 'vue';
 import NavigationLink from './NavigationLink.vue';
 import {cardLocation} from '../../router/navigation.ts';
-import {isRetiredPlanOperator, TIER_LABELS, type Operator} from '../../../data/index.ts';
+import {
+  isRetiredPlanOperator,
+  resolveOperatorSkill,
+  TIER_LABELS,
+  type Operator,
+} from '../../../data/index.ts';
 import {avatarSrc, equipIconSrc} from '../../lib/ui/assets.ts';
 import type {PlanOp} from '../../lib/plans/core.ts';
+import {settings} from '../../lib/settings/index.ts';
 import {color} from '../format.ts';
 import {useQuickrefActions} from '../state.ts';
 import {inRun, runAltTargets, runSlotMap} from '../planStore.ts';
@@ -14,10 +20,12 @@ const props = withDefaults(
     extraClass?: string;
     /** 流派阵容显示等阶；已按等阶分栏的盟约页由栏标题说明。 */
     showTier?: boolean;
-    /** 传入流派槽位信息时展示精锐、核心与专属配装角标。 */
+    /** 传入流派槽位信息时展示精锐、核心、配装与推荐技能角标。 */
     slotMeta?: PlanOp;
+    /** 所属内置流派名称（用于解析该流派特化技能覆写）。 */
+    buildBase?: string;
   }>(),
-  {extraClass: '', showTier: false, slotMeta: undefined},
+  {extraClass: '', showTier: false, slotMeta: undefined, buildBase: undefined},
 );
 const actions = useQuickrefActions();
 const emit = defineEmits<{'edit-retired': []}>();
@@ -45,13 +53,24 @@ const isElite = computed(
       !!runSlotMap.value.get(props.operator.name)?.elite),
 );
 const eqList = computed(() => props.slotMeta?.eq.slice(0, 2) ?? []);
-const retired = computed(() => !!props.slotMeta && isRetiredPlanOperator(props.operator.name));
+const retired = computed(
+  () => !!props.slotMeta && isRetiredPlanOperator(props.operator.name),
+);
+const tileSkill = computed(() =>
+  props.slotMeta && !retired.value
+    ? resolveOperatorSkill(props.operator.name, {
+        slotSkill: props.slotMeta.skill,
+        buildName: props.buildBase,
+      })
+    : undefined,
+);
 const linkProps = computed(() => {
-  if (retired.value) return {
-    type: 'button',
-    'aria-label': `编辑已离池干员${props.operator.name}的槽位`,
-    onClick: () => emit('edit-retired'),
-  };
+  if (retired.value)
+    return {
+      type: 'button',
+      'aria-label': `编辑已离池干员${props.operator.name}的槽位`,
+      onClick: () => emit('edit-retired'),
+    };
   return {
     to: cardLocation('op', props.operator.name),
     activate: () => actions.openDetail('op', props.operator.name),
@@ -81,7 +100,13 @@ const tileTitle = computed(() =>
     :title="tileTitle"
     :data-key="retired ? undefined : `op:${operator.name}`"
     :data-t="operator.tier"
-    :data-op="retired ? undefined : operator.name">
+    :data-op="retired ? undefined : operator.name"
+    :data-op-skill="
+      (settings.showSkillRecommendations || Boolean(slotMeta?.skill)) &&
+      tileSkill
+        ? tileSkill.meta.index
+        : undefined
+    ">
     <div class="tile-avatar">
       <img
         :src="avatarSrc(operator.name) || blank"
@@ -98,6 +123,16 @@ const tileTitle = computed(() =>
         {{ TIER_LABELS[operator.tier] }}
       </b>
       <em v-if="isElite" class="tile-el">精锐</em>
+      <i
+        v-if="
+          (settings.showSkillRecommendations || Boolean(slotMeta?.skill)) &&
+          tileSkill &&
+          tileSkill.profile.skills.length > 1
+        "
+        :class="['tile-sk', {override: tileSkill.isOverride}]"
+        :title="`推荐携带 ${tileSkill.meta.index}技能「${tileSkill.meta.name}」`">
+        {{ tileSkill.meta.index }}技
+      </i>
       <span v-if="eqList.length" class="tile-eqs">
         <img
           v-for="(eqName, index) in eqList"
@@ -121,7 +156,37 @@ const tileTitle = computed(() =>
 </template>
 
 <style scoped>
-.retired { color: inherit; font: inherit; }
-.retired .tile-avatar > img { filter: grayscale(1); }
-.retired-label { font-size: 11px; color: var(--ink2); }
+.retired {
+  color: inherit;
+  font: inherit;
+}
+.retired .tile-avatar > img {
+  filter: grayscale(1);
+}
+.retired-label {
+  font-size: 11px;
+  color: var(--ink2);
+}
+.tile-sk {
+  position: absolute;
+  left: -2px;
+  top: 1px;
+  z-index: 1;
+  padding: 0 3.5px;
+  border-radius: var(--r-2xs);
+  background: rgba(15, 23, 32, 0.78);
+  color: #ffffff;
+  font: 700 9px/1.35 var(--fn);
+  font-style: normal;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+.tile-sk.override {
+  background: var(--teal);
+}
+.tile.el.core:has(.tile-sk)::after {
+  top: 15px;
+  right: 2px;
+  left: auto;
+}
 </style>

@@ -26,6 +26,39 @@ export type CombatRole =
   | '沉默'
   | '快活';
 
+export type SkillNumber = 1 | 2 | 3;
+
+export interface OperatorSkillMeta {
+  readonly index: SkillNumber;
+  readonly name: string;
+  /** 对应 public/assets/img/skills/<icon>.webp（不含扩展名）。 */
+  readonly icon: string;
+}
+
+export interface OperatorSkillVariant {
+  /** 适用流派、盟约或定位说明，如「配华法琳高频开技叠层」。 */
+  readonly context: string;
+  readonly skill: SkillNumber;
+}
+
+export interface OperatorSkillProfile {
+  readonly skills: readonly OperatorSkillMeta[];
+  /** 固定池棋子在卫戍中的官方默认技能序号（1–3）。 */
+  readonly defaultSkill?: SkillNumber;
+  /** 系统原型/预备干员作为未持有替补出战时锁定的技能序号（1–3）。 */
+  readonly substituteSkill?: SkillNumber;
+  /** 卫戍自动作战下的通用首选技能序号（1–3）。 */
+  readonly recommended: SkillNumber;
+  /** 次选或特定对策备选技能序号（1–3）。 */
+  readonly alt?: SkillNumber;
+  /** 简短推荐理由，支持 <时机> 与 【盟约】 富文本标记。 */
+  readonly note?: string;
+  /** 不同定位或体系下的技能切换说明。 */
+  readonly variants?: readonly OperatorSkillVariant[];
+  /** PRTS 页面标题与站内名称不同时的覆写标题。 */
+  readonly wikiPage?: string;
+}
+
 export interface CombatRoleMeta {
   readonly id: string;
   readonly label: CombatRole;
@@ -72,7 +105,8 @@ export interface EquipmentMechanics {
   readonly deploymentSlotBonus?: number;
 }
 
-export type ElementalCondition = '凋亡' | '灼燃' | '神经' | '侵蚀' | '麻痹' | '狂躁';
+export type ElementalCondition =
+  '凋亡' | '灼燃' | '神经' | '侵蚀' | '麻痹' | '狂躁';
 export type EquipmentRoleTrigger =
   '攻击' | '伤害' | '法伤' | '地面' | '地面攻击';
 
@@ -244,6 +278,8 @@ export interface Covenant {
 export interface BuildDetails {
   /** 主选干员名到同位置备选名单；载入预设时写入规划器的备选栏。 */
   readonly alternatives?: Readonly<Record<string, readonly string[]>>;
+  /** 该流派下与干员通用推荐不同的特化技能配置（干员名 → 1/2/3 技能）。 */
+  readonly skills?: Readonly<Record<string, SkillNumber>>;
   /** 低本过渡时优先留的干员，可包含后期会换下的干员。 */
   readonly openingPicks?: readonly string[];
   /** 两名干员均在场时可尝试的配合。tip 说明操作条件，依赖的盟约缺席时忽略该配合。 */
@@ -768,6 +804,8 @@ export interface EntityReplacement {
 
 export interface SeasonDefinition {
   readonly additionalOperators?: readonly AdditionalOperator[];
+  /** 全可用干员（固定池、历史归档与自选/替补池）的技能元数据与携带推荐。 */
+  readonly operatorSkills?: Readonly<Record<string, OperatorSkillProfile>>;
   readonly selectionLimits?: readonly {
     tier: number;
     slots: number;

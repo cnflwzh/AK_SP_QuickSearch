@@ -137,7 +137,15 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
-/* 旧浏览器常驻滚动槽；支持 stable 的浏览器仍可在短页面隐藏滑块。 */
+/* 任意顶层弹层打开时锁定底层根文档滚动，保留 scrollbar-gutter: stable 防止桌面端横向跳动。 */
+html:has(dialog[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+dialog[open] {
+  overscroll-behavior: contain;
+}
 @supports not (scrollbar-gutter: stable) {
   html { overflow-y: scroll; }
 }
@@ -180,7 +188,7 @@ body {
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 100% 360px, 32px 32px, 32px 32px;
   background-repeat: no-repeat, repeat, repeat;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* layout */
@@ -1630,6 +1638,37 @@ dialog.about::backdrop {
   margin-top: 4px;
   color: var(--ink3);
   font-size: 11px;
+}
+
+.pk-sk {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  line-height: 1.35;
+}
+
+.pk-sk-ic {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--r-2xs, 4px);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  object-fit: cover;
+  flex: none;
+}
+
+.pk-sk-sub,
+.pk-sk-swap {
+  font-style: normal;
+  font-size: 11px;
+}
+
+.pk-sk-sub {
+  color: var(--ink3);
+}
+
+.pk-sk-swap {
+  color: var(--teal);
 }
 
 .glossary-term {

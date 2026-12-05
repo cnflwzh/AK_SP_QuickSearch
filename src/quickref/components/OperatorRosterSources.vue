@@ -10,6 +10,7 @@ import {
   OPERATORS,
   SELECTION_LIMITS,
   TIER_LABELS,
+  resolveOperatorSkill,
   type AdditionalOperator,
   type Operator,
 } from '../../../data/index.ts';
@@ -19,7 +20,8 @@ import {
   type BoxRank,
 } from '../../lib/box/model.ts';
 import {rankOfOperator} from '../../lib/box/store.ts';
-import {avatarSrc} from '../../lib/ui/assets.ts';
+import {avatarSrc, skillIconSrc} from '../../lib/ui/assets.ts';
+import {settings} from '../../lib/settings/index.ts';
 import {nameScore, normalize} from '../../lib/ui/match.ts';
 import {cardLocation} from '../../router/navigation.ts';
 import {color} from '../format.ts';
@@ -185,14 +187,18 @@ const focusedName = computed(() =>
     : '',
 );
 const filteredChoices = computed(() =>
-  choices.filter(
-    (op) =>
+  choices.filter((op) => {
+    const rec = resolveOperatorSkill(op.name);
+    return (
       (!focusedName.value || op.name === focusedName.value) &&
       (selectableScope.value === 'all' ||
         op.source === selectableScope.value) &&
       matchesCovenants(op.covenants) &&
-      (matchesName(op.name) || op.covenants.some(matchesName)),
-  ),
+      (matchesName(op.name) ||
+        op.covenants.some(matchesName) ||
+        !!rec?.profile.skills.some((sk) => matchesName(sk.name)))
+    );
+  }),
 );
 
 const choiceGroups = computed(() => {
@@ -571,16 +577,25 @@ defineExpose({visibleOwnable, rosterFilters});
                 choiceCardTone(op),
                 {paintable: brush !== undefined && op.source === 'operator'},
               ]"
+              :data-op="brush === undefined ? op.name : undefined"
               :style="choiceAccentStyle(op)">
               <component
                 :is="
                   brush !== undefined && op.source === 'operator'
                     ? 'button'
-                    : 'div'
+                    : NavigationLink
                 "
                 :type="
                   brush !== undefined && op.source === 'operator'
                     ? 'button'
+                    : undefined
+                "
+                :to="
+                  brush === undefined ? cardLocation('op', op.name) : undefined
+                "
+                :activate="
+                  brush === undefined
+                    ? () => actions.openDetail('op', op.name)
                     : undefined
                 "
                 class="rs-choice-main"
@@ -590,7 +605,7 @@ defineExpose({visibleOwnable, rosterFilters});
                       op.name +
                       '，当前' +
                       BOX_RANK_META[rankOfOperator(op.avatar)].label
-                    : undefined
+                    : `查看${op.name}技能与详情`
                 "
                 @click="
                   brush !== undefined &&
@@ -631,12 +646,36 @@ defineExpose({visibleOwnable, rosterFilters});
                       :name="cov"
                       static />
                   </span>
-                  <PrtsLink
-                    v-if="op.source === 'operator' && brush === undefined"
-                    class="rs-choice-wiki"
-                    :name="op.name" />
+                  <span
+                    v-if="
+                      settings.showSkillRecommendations &&
+                      resolveOperatorSkill(op.name)
+                    "
+                    class="rs-sk-pill"
+                    :title="`推荐携带 ${resolveOperatorSkill(op.name)!.meta.index}技能「${resolveOperatorSkill(op.name)!.meta.name}」`">
+                    <img
+                      v-if="
+                        skillIconSrc(resolveOperatorSkill(op.name)!.meta.icon)
+                      "
+                      :src="
+                        skillIconSrc(resolveOperatorSkill(op.name)!.meta.icon)
+                      "
+                      alt=""
+                      width="14"
+                      height="14"
+                      loading="lazy"
+                      decoding="async" />
+                    <b>{{ resolveOperatorSkill(op.name)!.meta.index }}技</b>
+                    <span class="rs-sk-name">
+                      {{ resolveOperatorSkill(op.name)!.meta.name }}
+                    </span>
+                  </span>
                 </span>
               </component>
+              <PrtsLink
+                v-if="brush === undefined"
+                class="rs-choice-wiki"
+                :name="op.name" />
             </article>
           </div>
         </section>
@@ -666,6 +705,8 @@ defineExpose({visibleOwnable, rosterFilters});
               :open="expandedSubstitutes.has(op.avatar)">
               <summary
                 class="rs-sub-summary"
+                :data-op="op.name"
+                data-op-sub="1"
                 @click.prevent="toggleSubstitute(op.avatar)">
                 <span class="rs-av sm">
                   <img
@@ -684,6 +725,44 @@ defineExpose({visibleOwnable, rosterFilters});
                         op.source === 'system' ? '6★ 特派原型' : '4★ 预备干员'
                       }}
                     </span>
+                    <span
+                      v-if="
+                        settings.showSkillRecommendations &&
+                        resolveOperatorSkill(op.name, {asSubstitute: true})
+                      "
+                      class="rs-sk-pill is-sub"
+                      :title="`作为替补登场时固定携带 ${resolveOperatorSkill(op.name, {asSubstitute: true})!.meta.index}技能「${resolveOperatorSkill(op.name, {asSubstitute: true})!.meta.name}」`">
+                      <img
+                        v-if="
+                          skillIconSrc(
+                            resolveOperatorSkill(op.name, {asSubstitute: true})!
+                              .meta.icon,
+                          )
+                        "
+                        :src="
+                          skillIconSrc(
+                            resolveOperatorSkill(op.name, {asSubstitute: true})!
+                              .meta.icon,
+                          )
+                        "
+                        alt=""
+                        width="14"
+                        height="14"
+                        loading="lazy"
+                        decoding="async" />
+                      <b>
+                        替补{{
+                          resolveOperatorSkill(op.name, {asSubstitute: true})!
+                            .meta.index
+                        }}技
+                      </b>
+                      <span class="rs-sk-name">
+                        {{
+                          resolveOperatorSkill(op.name, {asSubstitute: true})!
+                            .meta.name
+                        }}
+                      </span>
+                    </span>
                     <span class="rs-sub-tiers">{{ op.tierSpan }}</span>
                   </span>
                   <small class="rs-sub-preview">
@@ -698,6 +777,14 @@ defineExpose({visibleOwnable, rosterFilters});
                   </small>
                 </span>
                 <span class="rs-sub-right">
+                  <button
+                    type="button"
+                    class="rs-sub-detail-btn"
+                    :aria-label="`查看${op.name}技能详情`"
+                    title="查看替补干员技能详情"
+                    @click.stop="actions.openDetail('op', op.name)">
+                    技能
+                  </button>
                   <span class="rs-slot-count">
                     <b>{{ op.slots.length }}</b>
                     个替补位
@@ -1109,10 +1196,78 @@ button.rs-choice-main {
   font-size: 11px;
   padding: 0 6px;
 }
+a.rs-choice-main {
+  text-decoration: none;
+  cursor: pointer;
+}
 .rs-choice-wiki {
-  margin-inline-start: auto;
+  align-self: center;
+  margin-inline: 0 5px;
   min-height: 34px;
   font-size: 11px;
+}
+.rs-sk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px 5px 1px 2px;
+  border-radius: var(--r-xs, 4px);
+  border: 1px solid color-mix(in srgb, var(--line2) 85%, transparent);
+  background: var(--surface2);
+  color: var(--ink2);
+  font-size: 11px;
+  line-height: 1.3;
+}
+.rs-sk-pill img {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  object-fit: cover;
+}
+.rs-sk-pill b {
+  flex: none;
+  font: 700 10.5px/1.2 var(--fn);
+  color: var(--ink);
+}
+.rs-sk-pill.is-sub b {
+  color: var(--ink2);
+}
+.rs-sk-name {
+  min-width: 0;
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink2);
+  font-size: 10.5px;
+}
+.rs-sub-detail-btn {
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: var(--r-inner);
+  border: 1px solid color-mix(in srgb, var(--teal) 35%, var(--line2));
+  background: var(--surface);
+  color: var(--teal);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rs-sub-detail-btn:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+@media (max-height: 600px), (max-width: 480px) {
+  .rs-sk-name {
+    display: none;
+  }
+  .rs-sub-detail-btn {
+    min-height: 34px;
+  }
 }
 
 .rs-badge {

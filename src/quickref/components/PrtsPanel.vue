@@ -8,12 +8,19 @@ import {
 } from 'vue';
 import {operatorWikiUrl} from '../../lib/prts/prts.ts';
 
-const props = defineProps<{operatorName: string}>();
+const props = withDefaults(
+  defineProps<{
+    operatorName: string;
+    section?: string;
+    sectionSeq?: number;
+  }>(),
+  {section: '特性', sectionSeq: 0},
+);
 const emit = defineEmits<{close: []}>();
 // 正文解析和清理只在打开 Wiki 后加载，不进入速查首屏的依赖链。
 const PrtsReader = defineAsyncComponent(() => import('./PrtsReader.vue'));
-const url = computed(
-  () => `${operatorWikiUrl(props.operatorName)}#${encodeURIComponent('特性')}`,
+const url = computed(() =>
+  operatorWikiUrl(props.operatorName, props.section || '特性'),
 );
 const heading = ref<HTMLHeadingElement | null>(null);
 const toolbar = ref<HTMLElement | null>(null);
@@ -68,6 +75,8 @@ onBeforeUnmount(() => toolbarObserver?.disconnect());
     <div class="prts-panel-content">
       <PrtsReader
         :operator-name="operatorName"
+        :section="section"
+        :section-seq="sectionSeq"
         :top-inset="toolbarHeight + 12" />
     </div>
   </aside>

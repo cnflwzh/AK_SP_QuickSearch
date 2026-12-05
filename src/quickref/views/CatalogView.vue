@@ -566,106 +566,112 @@ const equipmentGroups = computed(() => {
         </button>
         <span class="cnt">{{ equipment.length }} 件</span>
       </div>
-    </StickyToolbar>
-    <Transition name="q-expand">
-      <div v-if="craftPickerOpen" class="q-expand-shell eq-craft-shell">
-        <div class="q-expand-inner">
-          <section
-            id="eq-craft-picker"
-            class="eq-craft-bar"
-            aria-label="散件合成反查">
-            <SectionHeading title="选散件反查" :level="2" variant="plain">
-              <template #extra>
-                <span class="eq-craft-count">
-                  已选 {{ selectedMaterials.length }} 件
-                </span>
+      <Transition name="q-expand">
+        <div v-if="craftPickerOpen" class="q-expand-shell eq-craft-shell">
+          <div class="q-expand-inner">
+            <section
+              id="eq-craft-picker"
+              class="eq-craft-bar"
+              aria-label="散件合成反查">
+              <SectionHeading title="选散件反查" :level="2" variant="plain">
+                <template #extra>
+                  <span class="eq-craft-count">
+                    已选 {{ selectedMaterials.length }} 件
+                  </span>
+                  <button
+                    type="button"
+                    class="eq-craft-clear"
+                    :disabled="!selectedMaterials.length"
+                    @click="selectedMaterials = []">
+                    清空已选
+                  </button>
+                </template>
+              </SectionHeading>
+              <div class="eq-craft-pills">
                 <button
+                  v-for="mat in SEASON_CRAFT_MATERIALS"
+                  :key="mat"
                   type="button"
-                  class="eq-craft-clear"
-                  :disabled="!selectedMaterials.length"
-                  @click="selectedMaterials = []">
-                  清空已选
+                  :class="[
+                    'eq-craft-pill',
+                    {on: craft.selectedMaterials.has(mat)},
+                  ]"
+                  :aria-pressed="craft.selectedMaterials.has(mat)"
+                  @click="
+                    toggleMaterial(mat);
+                    if (selectedMaterials.length) scrollToAnchor();
+                  ">
+                  <img
+                    v-if="equipIconSrc(mat)"
+                    :src="equipIconSrc(mat)"
+                    alt=""
+                    width="18"
+                    height="18" />
+                  {{ mat }}
                 </button>
-              </template>
-            </SectionHeading>
-            <div class="eq-craft-pills">
-              <button
-                v-for="mat in SEASON_CRAFT_MATERIALS"
-                :key="mat"
-                type="button"
-                :class="[
-                  'eq-craft-pill',
-                  {on: craft.selectedMaterials.has(mat)},
-                ]"
-                :aria-pressed="craft.selectedMaterials.has(mat)"
-                @click="toggleMaterial(mat)">
-                <img
-                  v-if="equipIconSrc(mat)"
-                  :src="equipIconSrc(mat)"
-                  alt=""
-                  width="18"
-                  height="18" />
-                {{ mat }}
-              </button>
-            </div>
-            <div v-if="selectedMaterials.length" class="eq-craft-results">
-              <section
-                v-for="group in craftGroups"
-                :key="group.kind"
-                :class="['eq-craft-group', {ready: group.kind === 'ready'}]">
-                <SectionHeading
-                  :title="group.title"
-                  :count="group.rows.length"
-                  :accent="group.kind === 'ready' ? 'var(--teal)' : undefined"
-                  variant="dot" />
-                <div
-                  v-for="row in group.rows"
-                  :key="JSON.stringify(row.recipe)"
-                  class="eq-craft-row">
-                  <div class="eq-craft-formula">
-                    <template
-                      v-for="(material, index) in row.recipe.slice(0, 2)"
-                      :key="index">
-                      <span v-if="index" aria-hidden="true">＋</span>
+              </div>
+              <div v-if="selectedMaterials.length" class="eq-craft-results">
+                <section
+                  v-for="group in craftGroups"
+                  :key="group.kind"
+                  :class="['eq-craft-group', {ready: group.kind === 'ready'}]">
+                  <SectionHeading
+                    :title="group.title"
+                    :count="group.rows.length"
+                    :accent="group.kind === 'ready' ? 'var(--teal)' : undefined"
+                    variant="dot" />
+                  <div
+                    v-for="row in group.rows"
+                    :key="JSON.stringify(row.recipe)"
+                    class="eq-craft-row">
+                    <div class="eq-craft-formula">
+                      <template
+                        v-for="(material, index) in row.recipe.slice(0, 2)"
+                        :key="index">
+                        <span v-if="index" aria-hidden="true">＋</span>
+                        <button
+                          v-if="material === row.missing"
+                          type="button"
+                          class="eq-craft-item missing"
+                          :aria-label="`缺 ${material}，点击加入已选散件`"
+                          @click="
+                            toggleMaterial(material);
+                            scrollToAnchor();
+                          ">
+                          缺 {{ material }} · 补选
+                        </button>
+                        <button
+                          v-else
+                          type="button"
+                          class="eq-craft-item self"
+                          @click="actions.openDetail('eq', material)">
+                          {{ material }}
+                        </button>
+                      </template>
+                      <span aria-hidden="true">→</span>
                       <button
-                        v-if="material === row.missing"
                         type="button"
-                        class="eq-craft-item missing"
-                        :aria-label="`缺 ${material}，点击加入已选散件`"
-                        @click="toggleMaterial(material)">
-                        缺 {{ material }} · 补选
+                        class="eq-craft-item result"
+                        @click="actions.openDetail('eq', row.result)">
+                        {{ row.result }}
                       </button>
-                      <button
-                        v-else
-                        type="button"
-                        class="eq-craft-item self"
-                        @click="actions.openDetail('eq', material)">
-                        {{ material }}
-                      </button>
-                    </template>
-                    <span aria-hidden="true">→</span>
-                    <button
-                      type="button"
-                      class="eq-craft-item result"
-                      @click="actions.openDetail('eq', row.result)">
-                      {{ row.result }}
-                    </button>
-                    <small
-                      v-if="runEquipRecommended.has(row.result)"
-                      class="eq-craft-recommended">
-                      本局推荐
+                      <small
+                        v-if="runEquipRecommended.has(row.result)"
+                        class="eq-craft-recommended">
+                        本局推荐
+                      </small>
+                    </div>
+                    <small class="eq-craft-effect">
+                      {{ EQUIP[row.result]?.effect }}
                     </small>
                   </div>
-                  <small class="eq-craft-effect">
-                    {{ EQUIP[row.result]?.effect }}
-                  </small>
-                </div>
-              </section>
-            </div>
-          </section>
+                </section>
+              </div>
+            </section>
+          </div>
         </div>
-      </div>
-    </Transition>
+      </Transition>
+    </StickyToolbar>
     <div
       :key="state.eqTier"
       :class="{'subtab-panel': !!eqTierDir}"

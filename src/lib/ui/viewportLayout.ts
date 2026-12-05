@@ -6,7 +6,7 @@ export const DEFAULT_BREAKPOINTS = Object.freeze({
   narrowWidth: 360,
   compactHeaderWidth: 960,
   searchTakeoverWidth: 639,
-  wideGuideWidth: 760,
+  wideGuideWidth: 600,
   squareWidth: 720,
   squareHeight: 840,
   squareRatioPercent: 62.5,
@@ -29,9 +29,20 @@ export const validBreakpoint = (
 export function normalizeBreakpoints(raw: unknown): ViewportBreakpoints {
   const result = {...DEFAULT_BREAKPOINTS} as ViewportBreakpoints;
   if (!raw || typeof raw !== 'object') return result;
+  const record = raw as Record<string, unknown>;
   for (const key of breakpointKeys) {
-    const value = (raw as Record<string, unknown>)[key];
+    const value = record[key];
     if (validBreakpoint(key, value)) result[key] = value;
+  }
+  // 自动平滑迁移未曾手工改动的旧版默认快照（wideGuideWidth 旧默认值为 760，高于 squareWidth 720）
+  if (
+    record.wideGuideWidth === 760 &&
+    breakpointKeys.every(
+      (key) =>
+        key === 'wideGuideWidth' || record[key] === DEFAULT_BREAKPOINTS[key],
+    )
+  ) {
+    result.wideGuideWidth = DEFAULT_BREAKPOINTS.wideGuideWidth;
   }
   return result;
 }
@@ -59,10 +70,11 @@ export function resolveViewportLayout(
     square ||
     (short && width <= config.compactHeaderWidth)
   );
+  const portrait = phone || width * 100 < height * config.squareRatioPercent;
   const showGuide =
     showHeader &&
     height > config.phoneWindowHeight &&
-    (height > width || width > config.wideGuideWidth);
+    (portrait || width > config.wideGuideWidth);
   const search = !short
     ? 'row'
     : width <= config.searchTakeoverWidth

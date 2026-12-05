@@ -42,7 +42,7 @@ export const S1_CREDITS: SeasonCredits = {
       name: 'ArknightsGameResource',
       page: '',
       url: 'https://github.com/yuanyan3060/ArknightsGameResource',
-      used: '自选干员与替补原型头像',
+      used: '自选干员、替补原型头像与干员技能图标',
     },
     {
       name: '可露希尔 Wiki',

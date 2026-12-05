@@ -165,9 +165,6 @@ onBeforeUnmount(() => {
   overscroll-behavior: contain;
   padding: 12px 12px max(16px, var(--safe-area-bottom));
 }
-:global(html:has(dialog.pl-sheet[open])) {
-  overflow: hidden;
-}
 /* 矮窗口（安卓横屏小窗、横屏手机）：面板几乎占满高度，页眉收紧，把空间留给列表。 */
 @media (max-height: 600px) {
   .pl-sheet {

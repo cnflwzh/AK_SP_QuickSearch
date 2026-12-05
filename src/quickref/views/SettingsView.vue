@@ -145,6 +145,10 @@ const MODULE_TOGGLES = [
 
 const HABIT_TOGGLES = [
   {
+    key: 'showSkillRecommendations',
+    title: '展示干员技能推荐与流派携带标记',
+  },
+  {
     key: 'defaultOperatorElite',
     title: '干员列表默认展示「精锐」词条',
   },

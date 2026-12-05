@@ -11,6 +11,7 @@ import {
   TIER_LABELS,
   buildByName,
   isBannableCovenant,
+  resolveOperatorSkill,
   type Operator,
 } from '../../../data/index.ts';
 import {
@@ -1521,6 +1522,7 @@ watch(
                 :key="entry.operator.name"
                 :operator="entry.operator"
                 :slot-meta="entry.slot"
+                :build-base="p.plan.base"
                 show-tier
                 @edit-retired="editBuild(p.key, entry.slot.name)" />
             </div>
@@ -1617,16 +1619,29 @@ watch(
                       </b>
                     </span>
                     <small v-if="item.slot" class="bgrab-sub">
-                      <template v-if="item.slot.elite">精锐</template>
-                      <template v-if="item.slot.elite && item.slot.eq.length">
-                        ·
-                      </template>
-                      <template v-if="item.slot.eq.length">
-                        {{ item.slot.eq.join('/') }}
-                      </template>
-                      <template v-if="!item.slot.elite && !item.slot.eq.length">
-                        主力
-                      </template>
+                      {{
+                        [
+                          ...(item.slot.elite ? ['精锐'] : []),
+                          ...((settings.showSkillRecommendations ||
+                            Boolean(item.slot.skill)) &&
+                          (resolveOperatorSkill(item.operator.name, {
+                            slotSkill: item.slot.skill,
+                            buildName: p.plan.base,
+                          })?.profile.skills.length ?? 0) > 1
+                            ? [
+                                `${
+                                  resolveOperatorSkill(item.operator.name, {
+                                    slotSkill: item.slot.skill,
+                                    buildName: p.plan.base,
+                                  })!.meta.index
+                                }技`,
+                              ]
+                            : []),
+                          ...(item.slot.eq.length
+                            ? [item.slot.eq.join('/')]
+                            : []),
+                        ].join(' · ') || '主力'
+                      }}
                     </small>
                     <small v-else class="bgrab-sub alt">
                       ⇄ 过渡/替{{ item.replaces.join('·') }}
@@ -1780,7 +1795,8 @@ watch(
       <SklandGuideDetails
         v-if="p.plan.skland"
         :key="p.key"
-        :guide="p.plan.skland" />
+        :guide="p.plan.skland"
+        :plan-name="p.plan.name" />
       <details
         v-if="effects.length"
         class="bfx bfx-fold"

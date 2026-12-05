@@ -28,13 +28,14 @@ export const color = (name: string) => covenantColor(name, 'var(--accent)');
 /** 带底色的方形头像（商店、整备区、终盘阵容等） */
 export const avatar = (name: string) => img(avatarSrc(name), 'ava');
 
-export function op(name: string, extraClass = '') {
+export function op(name: string, extraClass = '', skill?: number) {
   const tier = OPERATOR[name]?.tier ?? 0;
   const src = avatarSrc(name);
   const safe = esc(name);
+  const skAttr = skill ? ` data-op-skill="${skill}"` : '';
   return src
-    ? `<span class="op ${extraClass}" data-key="op:${safe}" data-t="${tier}" data-op="${safe}"><span class="av">${img(src)}<i>${TIER_LABELS[tier]}</i></span>${safe}</span>`
-    : `<span class="op ${extraClass}" data-key="op:${safe}" data-t="${tier}" data-op="${safe}"><i>${TIER_LABELS[tier] || '·'}</i>${safe}</span>`;
+    ? `<span class="op ${extraClass}" data-key="op:${safe}" data-t="${tier}" data-op="${safe}"${skAttr}><span class="av">${img(src)}<i>${TIER_LABELS[tier]}</i></span>${safe}</span>`
+    : `<span class="op ${extraClass}" data-key="op:${safe}" data-t="${tier}" data-op="${safe}"${skAttr}><i>${TIER_LABELS[tier] || '·'}</i>${safe}</span>`;
 }
 
 /** label 用于显示与名称不同的文字，如 "维式重锤＋" */

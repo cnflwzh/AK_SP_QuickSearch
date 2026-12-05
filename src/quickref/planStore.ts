@@ -22,6 +22,7 @@ import {
   STRATEGY,
   buildsUsing,
   isBannableCovenant,
+  resolveOperatorSkill,
 } from '../../data/index.ts';
 import {color} from './format.ts';
 import {isBuildUnderReview} from '../../data/rosterUpdates.ts';
@@ -637,6 +638,14 @@ export const runStat = computed(
 export const runBaseBuild = computed(() =>
   run.value?.plan.base ? recommendedBuild(run.value.plan.base) : undefined,
 );
+/** 解析干员在本局阵容或本局预设下的生效技能；无本局覆写时回退到干员通用推荐。 */
+export function resolveRunOperatorSkill(name: string) {
+  const slot = runSlotMap.value.get(name);
+  return resolveOperatorSkill(name, {
+    slotSkill: slot?.skill,
+    buildName: run.value?.plan.base,
+  });
+}
 const runGuide = computed(() => {
   const guide = run.value?.plan.skland;
   return guide && isCurrentGuideSeason(guide) ? guide : undefined;

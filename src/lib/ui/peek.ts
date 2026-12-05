@@ -7,6 +7,7 @@
  * 两个页面共用，只依赖 data/。
  */
 import {
+  ADDITIONAL_OPERATOR,
   OPERATOR,
   EQUIP,
   STRATEGY,
@@ -19,6 +20,7 @@ import {
   TIER_STATS,
   covenantColor,
   isCoreCovenant,
+  resolveOperatorSkill,
   rosterOf,
   type EnemyTerm,
 } from '../../../data/index.ts';
@@ -36,6 +38,7 @@ import {
   equipIconSrc,
   leaderSrc,
   portraitSrc,
+  skillIconSrc,
 } from './assets.ts';
 import {
   abilityLabel,
@@ -59,13 +62,16 @@ const color = (name: string) => covenantColor(name, 'var(--teal)');
 
 /** 效果文本：数字加粗，<时机> 和 【盟约】 上色 */
 const fx = (text: string) =>
-  tokenizeTrait(text).map(part => {
-    const label = esc(part.text);
-    if (part.kind === 'trigger') return `<em class="pk-k">${label}</em>`;
-    if (part.kind === 'covenant') return `<em class="pk-c" style="--c:${esc(color(part.text))}">${label}</em>`;
-    if (part.kind === 'num') return `<b>${label}</b>`;
-    return label;
-  }).join('');
+  tokenizeTrait(text)
+    .map((part) => {
+      const label = esc(part.text);
+      if (part.kind === 'trigger') return `<em class="pk-k">${label}</em>`;
+      if (part.kind === 'covenant')
+        return `<em class="pk-c" style="--c:${esc(color(part.text))}">${label}</em>`;
+      if (part.kind === 'num') return `<b>${label}</b>`;
+      return label;
+    })
+    .join('');
 
 const covenantTag = (name: string) =>
   `<span class="pk-cv" style="--c:${color(name)}">${covenantIconHtml(name)}${esc(name)}</span>`;
@@ -82,7 +88,37 @@ const row = (label: string, text: string, accent = false) => html`
   </div>
 `;
 
-function operatorCard(name: string): string {
+const skillsHidden = () =>
+  typeof document !== 'undefined' &&
+  document.documentElement.dataset.hideSkills === '1';
+
+function skillPeekRow(
+  name: string,
+  slotSkill?: number,
+  asSubstitute = false,
+): string {
+  if (skillsHidden()) return '';
+  const resolved = resolveOperatorSkill(name, {slotSkill, asSubstitute});
+  if (!resolved) return '';
+  const {meta, profile, differsFromDefault} = resolved;
+  const src = skillIconSrc(meta.icon);
+  const icon = src
+    ? `<img class="pk-sk-ic" src="${src}" alt="" width="18" height="18">`
+    : '';
+  const hint = asSubstitute
+    ? ' <i class="pk-sk-sub">(替补固定)</i>'
+    : profile.skills.length === 1
+      ? ' <i class="pk-sk-sub">(唯一技能)</i>'
+      : differsFromDefault
+        ? ` <i class="pk-sk-swap">(默认${profile.defaultSkill}技)</i>`
+        : '';
+  return row(
+    asSubstitute ? '技能' : '荐技',
+    `<span class="pk-sk">${icon}<b>${meta.index}技</b> · ${esc(meta.name)}${hint}</span>`,
+  );
+}
+
+function operatorCard(name: string, slotSkill?: number): string {
   const o = OPERATOR[name];
   const stats = TIER_STATS[o.tier - 1];
   return html`
@@ -99,7 +135,37 @@ function operatorCard(name: string): string {
     </div>
     <div class="pk-tags">${o.covenants.map(covenantTag)}</div>
     ${row('初始', fx(o.trait))} ${row('精锐', fx(o.elite), true)}
+    ${skillPeekRow(name, slotSkill)}
     <div class="pk-foot">${esc(stats.base)} → ${esc(stats.elite)}</div>
+  `;
+}
+
+function additionalOperatorCard(name: string, asSubstitute = false): string {
+  const o = ADDITIONAL_OPERATOR[name];
+  const stars = o.source === 'reserve' ? 4 : 6;
+  const sourceLabel =
+    o.source === 'operator'
+      ? '自选六星'
+      : o.source === 'system'
+        ? asSubstitute
+          ? '6★ 特派替补'
+          : '系统特派原型'
+        : '4★ 预备替补';
+  const resolved = resolveOperatorSkill(name, {asSubstitute});
+  return html`
+    <div class="pk-h" data-t="${stars}">
+      ${picture(avatarSrc(name))}
+      <div>
+        <div class="pk-meta">
+          <span class="pk-stars">${'★'.repeat(stars)}</span>
+          <span>${esc(sourceLabel)}</span>
+        </div>
+        <b class="pk-name">${esc(name)}</b>
+      </div>
+    </div>
+    ${o.covenants.length > 0 && `<div class="pk-tags">${o.covenants.map(covenantTag)}</div>`}
+    ${skillPeekRow(name, undefined, asSubstitute)}
+    ${!skillsHidden() && resolved?.profile.note && row('要点', fx(resolved.profile.note))}
   `;
 }
 
@@ -238,7 +304,23 @@ function resolve(el: HTMLElement): CardContent | null {
     const entry = findGlossaryTerm(d.glossaryTerm);
     return entry ? [() => termCard(entry), entry.term] : null;
   }
-  if (d.op) return OPERATOR[d.op] ? [operatorCard, d.op] : null;
+  if (d.op) {
+    const slotSkill = d.opSkill ? Number(d.opSkill) : undefined;
+    const skFlag = skillsHidden() ? 0 : 1;
+    if (OPERATOR[d.op])
+      return [
+        () => operatorCard(d.op!, slotSkill),
+        `${d.op}:${slotSkill ?? ''}:${skFlag}`,
+      ];
+    if (ADDITIONAL_OPERATOR[d.op]) {
+      const asSub = d.opSub === '1';
+      return [
+        () => additionalOperatorCard(d.op!, asSub),
+        `${d.op}:sub=${asSub ? 1 : 0}:${skFlag}`,
+      ];
+    }
+    return null;
+  }
   if (d.eq) return EQUIP[d.eq] ? [equipmentCard, d.eq] : null;
   if (d.st) return STRATEGY[d.st] ? [strategyCard, d.st] : null;
   if (d.ld) return LEADER[d.ld] ? [leaderCard, d.ld] : null;
@@ -304,7 +386,12 @@ function place(target: HTMLElement, preferAbove: boolean) {
     else left = clamp(r.left, MARGIN, maxLeft); // 实在放不下：贴边显示
   }
 
-  previewBounds = new DOMRect(Math.max(MARGIN, left), Math.max(MARGIN, top), w, h);
+  previewBounds = new DOMRect(
+    Math.max(MARGIN, left),
+    Math.max(MARGIN, top),
+    w,
+    h,
+  );
   card.style.top = previewBounds.top + 'px';
   card.style.left = previewBounds.left + 'px';
 }
@@ -383,15 +470,24 @@ function targetOf(e: Event): [HTMLElement, CardContent] | null {
 /** 展示卡可穿透点击，同时保留鼠标停在文字上阅读的时间。 */
 function pointerOverPreview(e: PointerEvent): boolean {
   const rect = previewBounds;
-  return !!rect && e.clientX >= rect.left && e.clientX < rect.right &&
-    e.clientY >= rect.top && e.clientY < rect.bottom;
+  return (
+    !!rect &&
+    e.clientX >= rect.left &&
+    e.clientX < rect.right &&
+    e.clientY >= rect.top &&
+    e.clientY < rect.bottom
+  );
 }
 
 function trackPreviewHover(e: PointerEvent): void {
   if (e.pointerType !== 'mouse') return;
   const inside = pointerOverPreview(e);
   if (inside) clearTimeout(hideTimer);
-  else if (overPreview && e.target instanceof Node && !current?.contains(e.target)) {
+  else if (
+    overPreview &&
+    e.target instanceof Node &&
+    !current?.contains(e.target)
+  ) {
     if (targetOf(e)) onPointerOver(e);
     else {
       clearTimeout(hideTimer);
@@ -553,7 +649,8 @@ function onPointerMove(e: PointerEvent) {
 }
 
 function onClick(e: MouseEvent) {
-  if (!(swallowClick && e.detail !== 0) && !openInlineDefinition(e, false)) return;
+  if (!(swallowClick && e.detail !== 0) && !openInlineDefinition(e, false))
+    return;
   swallowClick = false;
   e.preventDefault();
   e.stopPropagation();
@@ -582,10 +679,14 @@ export function initPeek(): () => void {
     signal,
   });
   document.addEventListener('pointerup', cancelPress, {signal});
-  document.addEventListener('pointercancel', () => {
-    cancelPress();
-    swallowClick = false;
-  }, {signal});
+  document.addEventListener(
+    'pointercancel',
+    () => {
+      cancelPress();
+      swallowClick = false;
+    },
+    {signal},
+  );
   document.addEventListener('click', onClick, {capture: true, signal});
   document.addEventListener('contextmenu', onContextMenu, {signal});
   document.addEventListener('focusin', onFocusIn, {signal});

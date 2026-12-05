@@ -1,4 +1,5 @@
 import {
+  ADDITIONAL_OPERATORS,
   COVENANT_IDS,
   EQUIPMENT,
   MIXED_BUILD_IDS,
@@ -51,7 +52,10 @@ function registerDetails(
 }
 registerDetails(
   'op',
-  OPERATORS.map((item) => ({name: item.name, id: item.avatar})),
+  [...OPERATORS, ...ADDITIONAL_OPERATORS].map((item) => ({
+    name: item.name,
+    id: item.avatar,
+  })),
 );
 registerDetails(
   'eq',

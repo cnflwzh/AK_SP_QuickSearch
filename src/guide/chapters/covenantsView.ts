@@ -214,7 +214,7 @@ export function strategies(i: number) {
             · ${esc(s.effect)}
           </div>
           <div>
-            <span class="tag ${s.unlock === '初始' ? 't' : ''}">
+            <span class="tag w ${s.unlock === '初始' ? 't' : ''}">
               ${esc(s.unlock)}
             </span>
           </div>

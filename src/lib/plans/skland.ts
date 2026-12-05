@@ -1,4 +1,9 @@
-import {PLAN_OPERATOR, SEASON_META, STRATEGY} from '../../../data/index.ts';
+import {
+  PLAN_OPERATOR,
+  SEASON_META,
+  STRATEGY,
+  matchOperatorSkillIndex,
+} from '../../../data/index.ts';
 import {
   MAX_NOTE,
   MAX_OPS,
@@ -279,7 +284,8 @@ export function guideCandidates(
     const name = operatorNames.get(op.id);
     if (!name || seen.has(name)) return [];
     seen.add(name);
-    return [{...newSlot(name), elite: op.elite}];
+    const skill = matchOperatorSkillIndex(name, op.skill);
+    return [{...newSlot(name), elite: op.elite, ...(skill ? {skill} : {})}];
   });
 }
 /** 提取可编辑阵容，selected 仅筛选成型干员，阶段各自独立；整队装备留在原文快照中。 */

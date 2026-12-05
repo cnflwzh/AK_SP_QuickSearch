@@ -123,17 +123,24 @@ const bonusRules = computed(() => {
   align-items: center;
   gap: 5px;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   font-size: 11.5px;
   background: var(--surface2);
   border: 1px solid var(--line);
 }
 .bx-rules-row.head {
-  padding: 1px 8px;
+  padding: 1px 9px 1px 11px;
   background: transparent;
   border: 0;
   font-size: 10.5px;
   color: var(--ink3);
+}
+.bx-rules-row.head > span:nth-child(2) {
+  text-align: center;
+}
+.bx-rules-row.head > span:nth-child(n + 3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .bx-rules-row.r3 {
   border-color: color-mix(in srgb, var(--bx-r3) 50%, var(--line));
@@ -180,7 +187,7 @@ const bonusRules = computed(() => {
   font-weight: 700;
   text-align: center;
   padding: 1px 4px;
-  border-radius: 4px;
+  border-radius: var(--r-2xs);
   background: var(--surface);
   color: var(--ink3);
   white-space: nowrap;
@@ -211,6 +218,7 @@ const bonusRules = computed(() => {
 }
 .bx-rules-row .num {
   font: 600 11.5px var(--fn);
+  font-variant-numeric: tabular-nums;
   text-align: right;
   color: var(--ink2);
 }

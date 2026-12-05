@@ -176,7 +176,11 @@ defineExpose({
     margin-bottom: 6px;
     padding: 3px 0 5px;
   }
-  :global(.sticky-toolbar.is-tucked.is-stuck:not(:has(.bx-editor-drawer.open))) {
+  :global(
+    .sticky-toolbar.is-tucked.is-stuck:not(
+        :has(.bx-editor-drawer.open, #eq-craft-picker)
+      )
+  ) {
     transform: translate3d(0, calc(-100% + var(--dock-shift, 0px) - 8px), 0);
     opacity: 0;
     pointer-events: none;

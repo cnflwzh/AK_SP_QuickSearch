@@ -1,4 +1,5 @@
 import {
+  ADDITIONAL_OPERATOR,
   COVENANTS,
   EQUIP,
   LEADER,
@@ -21,7 +22,10 @@ export function isValidRecentItem(kind: RecentKind, name: string): boolean {
   if (!name) return false;
   switch (kind) {
     case 'op':
-      return Object.hasOwn(OPERATOR, name);
+      return (
+        Object.hasOwn(OPERATOR, name) ||
+        Object.hasOwn(ADDITIONAL_OPERATOR, name)
+      );
     case 'eq':
       return Object.hasOwn(EQUIP, name);
     case 'st':

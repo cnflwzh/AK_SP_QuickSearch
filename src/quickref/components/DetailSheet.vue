@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, nextTick, onBeforeUnmount, ref, watch} from 'vue';
 import {
+  ADDITIONAL_OPERATOR,
   COMBAT_ROLES,
   OPERATOR,
   EQUIP,
@@ -11,13 +12,23 @@ import {
   TIER_STATS,
   COVENANTS,
   isCoreCovenant,
+  operatorBuildSkillVariants,
+  resolveOperatorSkill,
   rosterOf,
   type CombatRole,
   type Operator,
 } from '../../../data/index.ts';
 import {navigate} from '../../router/navigation.ts';
 import {PAGE_PATHS, ROLE_IDS, idForLabel} from '../../router/location.ts';
-import {avatarSrc, equipIconSrc, portraitSrc} from '../../lib/ui/assets.ts';
+import {
+  avatarSrc,
+  equipIconSrc,
+  portraitSrc,
+  skillIconSrc,
+} from '../../lib/ui/assets.ts';
+import {operatorWikiUrl} from '../../lib/prts/prts.ts';
+import {settings} from '../../lib/settings/index.ts';
+import {useWikiPanel} from '../wikiPanel.ts';
 import {
   color,
   fx,
@@ -33,6 +44,7 @@ import {
   presetsUsing,
   quickTargetPreset,
   quickTargetOps,
+  resolveRunOperatorSkill,
   runAltTargets,
   runEquipMaterials,
   runEquipOwners,
@@ -55,6 +67,7 @@ const props = defineProps<{
   splitView?: boolean;
 }>();
 const actions = useQuickrefActions();
+const wikiPanel = useWikiPanel();
 const dialog = ref<HTMLDialogElement | null>(null);
 const main = ref<HTMLDivElement | null>(null);
 const covenantEffects = ref<HTMLElement | null>(null);
@@ -63,6 +76,45 @@ let returnFocus: HTMLElement | null = null;
 const operator = computed(() =>
   props.selection?.kind === 'op' ? OPERATOR[props.selection.name] : undefined,
 );
+const additionalOperator = computed(() =>
+  props.selection?.kind === 'op' && !operator.value
+    ? ADDITIONAL_OPERATOR[props.selection.name]
+    : undefined,
+);
+const activeOperatorName = computed(
+  () => operator.value?.name ?? additionalOperator.value?.name ?? '',
+);
+const activeCovenants = computed(
+  () => operator.value?.covenants ?? additionalOperator.value?.covenants ?? [],
+);
+const skillResolved = computed(() => {
+  const name = activeOperatorName.value;
+  if (!name) return;
+  if (additionalOperator.value?.source === 'reserve') {
+    return resolveOperatorSkill(name, {asSubstitute: true});
+  }
+  return resolveRunOperatorSkill(name);
+});
+const skillProfile = computed(() => skillResolved.value?.profile);
+const buildSkillVariants = computed(() =>
+  activeOperatorName.value
+    ? operatorBuildSkillVariants(activeOperatorName.value)
+    : [],
+);
+function openSkillWiki(event: MouseEvent): void {
+  if (
+    !activeOperatorName.value ||
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
+  if (wikiPanel?.open(activeOperatorName.value, '技能')) {
+    event.preventDefault();
+  }
+}
 const roleDescMap = new Map(
   COMBAT_ROLES.map((item) => [item.label, item.desc]),
 );
@@ -141,7 +193,7 @@ function onToggleQuickBuild(): void {
 }
 // 分屏优先完整展示干员自身信息，盟约效果仅在普通详情中展开。
 const showCovenantEffects = computed(
-  () => !!operator.value && !props.splitView,
+  () => activeCovenants.value.length > 0 && !props.splitView,
 );
 const equipment = computed(() =>
   props.selection?.kind === 'eq' ? EQUIP[props.selection.name] : undefined,
@@ -271,9 +323,12 @@ onBeforeUnmount(() => dialog.value?.close());
       aria-labelledby="detail-title"
       :class="[
         'sheet',
-        {'operator-sheet': !!operator, 'with-side': showCovenantEffects},
+        {
+          'operator-sheet': !!activeOperatorName,
+          'with-side': showCovenantEffects,
+        },
       ]"
-      :data-viewing="operator?.name ?? ''"
+      :data-viewing="activeOperatorName"
       @click.self="actions.closeDetail()"
       @cancel.prevent="actions.closeDetail()"
       @keydown.esc.stop.prevent="actions.closeDetail()">
@@ -312,6 +367,16 @@ onBeforeUnmount(() => dialog.value?.close());
               <div class="operator-detail-title">
                 <h3 id="detail-title">{{ operator.name }}</h3>
               </div>
+            </div>
+            <button
+              type="button"
+              class="sh-x"
+              data-close
+              aria-label="关闭"
+              @click="actions.closeDetail()">
+              ✕
+            </button>
+            <div class="op-dh-meta">
               <div class="op-dh-covs">
                 <Chip
                   v-for="name in operator.covenants"
@@ -319,16 +384,6 @@ onBeforeUnmount(() => dialog.value?.close());
                   kind="cv"
                   :name="name" />
               </div>
-            </div>
-            <div class="operator-detail-controls">
-              <button
-                type="button"
-                class="sh-x"
-                data-close
-                aria-label="关闭"
-                @click="actions.closeDetail()">
-                ✕
-              </button>
               <div
                 class="operator-detail-actions"
                 role="group"
@@ -347,6 +402,69 @@ onBeforeUnmount(() => dialog.value?.close());
                 </button>
                 <OperatorRequestButton :names="[operator.name]" />
                 <PrtsLink :name="operator.name" />
+              </div>
+            </div>
+          </div>
+          <div
+            v-else-if="additionalOperator"
+            class="sh-h operator-detail-header"
+            :data-t="additionalOperator.source === 'reserve' ? 4 : 6">
+            <img
+              v-if="avatarSrc(additionalOperator.name)"
+              class="pic"
+              :src="avatarSrc(additionalOperator.name)"
+              alt=""
+              width="80"
+              height="80" />
+            <div class="op-dh-info">
+              <div class="op-dh-eyebrow">
+                <span class="stars">
+                  {{
+                    '★'.repeat(additionalOperator.source === 'reserve' ? 4 : 6)
+                  }}
+                </span>
+                <span class="op-dh-type">
+                  {{
+                    additionalOperator.source === 'operator'
+                      ? '自选六星'
+                      : additionalOperator.source === 'system'
+                        ? '特派原型（可自选 / 替补）'
+                        : '预备干员（仅替补）'
+                  }}
+                </span>
+              </div>
+              <div class="operator-detail-title">
+                <h3 id="detail-title">{{ additionalOperator.name }}</h3>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="sh-x"
+              data-close
+              aria-label="关闭"
+              @click="actions.closeDetail()">
+              ✕
+            </button>
+            <div
+              v-if="
+                additionalOperator.covenants.length || settings.showWikiLinks
+              "
+              class="op-dh-meta">
+              <div
+                v-if="additionalOperator.covenants.length"
+                class="op-dh-covs">
+                <Chip
+                  v-for="name in additionalOperator.covenants"
+                  :key="name"
+                  kind="cv"
+                  :name="name" />
+              </div>
+              <div
+                v-if="settings.showWikiLinks"
+                class="operator-detail-actions"
+                role="group"
+                aria-label="干员操作">
+                <PrtsLink :name="additionalOperator.name" />
               </div>
             </div>
           </div>
@@ -401,7 +519,7 @@ onBeforeUnmount(() => dialog.value?.close());
                   kind="cv"
                   :name="strategy.category" />
                 <span v-else class="tag">{{ strategy.category }}</span>
-                <span :class="['tag', {t: strategy.unlock === '初始'}]">
+                <span class="tag w" :class="{t: strategy.unlock === '初始'}">
                   {{ strategy.unlock }}
                 </span>
               </div>
@@ -451,6 +569,21 @@ onBeforeUnmount(() => dialog.value?.close());
                 <span v-html="fx(operator.elite)"></span>
               </div>
             </div>
+            <div
+              v-else-if="additionalOperator"
+              class="ef"
+              style="--c: var(--teal)">
+              <span class="tag t">参战规则</span>
+              <div>
+                {{
+                  additionalOperator.source === 'operator'
+                    ? '可在局外物资调配处预选入池（仅携带所属盟约，无固定池棋子特质）。'
+                    : additionalOperator.source === 'system'
+                      ? '无需持有即可在物资调配处自选入池；亦可替补未持有且未借用的非特许 6★ 干员。'
+                      : '仅在未持有且未借用对应干员时替补登场，继承原干员的等阶、盟约与特质。'
+                }}
+              </div>
+            </div>
             <div v-else-if="equipment" class="cmp2">
               <div
                 v-html="
@@ -465,6 +598,158 @@ onBeforeUnmount(() => dialog.value?.close());
             <div v-else-if="strategy" class="ef" style="--c: var(--teal)">
               <span class="tag t">{{ strategy.skill }}</span>
               <div v-html="fx(strategy.effect)"></div>
+            </div>
+            <div
+              v-if="
+                settings.showSkillRecommendations &&
+                skillResolved &&
+                skillProfile
+              "
+              class="sh-sec sh-skills-sec">
+              <SectionHeading
+                title="技能推荐"
+                :desc="
+                  settings.showWikiLinks
+                    ? '点选技能可查看 PRTS 详细数值'
+                    : undefined
+                "
+                variant="plain"
+                :level="5">
+                <template v-if="settings.showWikiLinks" #extra>
+                  <PrtsLink
+                    class="sh-sk-wiki-btn"
+                    :name="activeOperatorName"
+                    section="技能"
+                    label="PRTS 技能" />
+                </template>
+              </SectionHeading>
+              <div class="sh-sk-grid">
+                <component
+                  :is="settings.showWikiLinks ? 'a' : 'div'"
+                  v-for="sk in skillProfile.skills"
+                  :key="sk.index"
+                  :href="
+                    settings.showWikiLinks
+                      ? operatorWikiUrl(activeOperatorName, '技能')
+                      : undefined
+                  "
+                  :target="settings.showWikiLinks ? '_blank' : undefined"
+                  :rel="
+                    settings.showWikiLinks ? 'noopener noreferrer' : undefined
+                  "
+                  :class="[
+                    'sh-sk-card',
+                    {
+                      'is-rec': sk.index === skillResolved.meta.index,
+                      'is-override':
+                        sk.index === skillResolved.meta.index &&
+                        skillResolved.isOverride,
+                      'is-alt':
+                        sk.index !== skillResolved.meta.index &&
+                        (sk.index === skillProfile.alt ||
+                          sk.index === skillProfile.recommended),
+                      'is-link': settings.showWikiLinks,
+                    },
+                  ]"
+                  data-peek="off"
+                  @click="settings.showWikiLinks && openSkillWiki($event)">
+                  <img
+                    v-if="skillIconSrc(sk.icon)"
+                    class="sh-sk-ic"
+                    :src="skillIconSrc(sk.icon)"
+                    alt=""
+                    width="34"
+                    height="34"
+                    loading="lazy"
+                    decoding="async" />
+                  <span class="sh-sk-body">
+                    <span class="sh-sk-top">
+                      <span class="sh-sk-idx">{{ sk.index }}技能</span>
+                      <span
+                        v-if="
+                          sk.index === skillResolved.meta.index &&
+                          additionalOperator?.source === 'reserve'
+                        "
+                        class="sh-sk-tag sub">
+                        替补固定
+                      </span>
+                      <span
+                        v-else-if="
+                          sk.index === skillResolved.meta.index &&
+                          skillProfile.skills.length === 1
+                        "
+                        class="sh-sk-tag def">
+                        唯一技能
+                      </span>
+                      <span
+                        v-else-if="
+                          sk.index === skillResolved.meta.index &&
+                          skillResolved.isOverride
+                        "
+                        class="sh-sk-tag run">
+                        ★ 本局推荐
+                      </span>
+                      <span
+                        v-else-if="sk.index === skillResolved.meta.index"
+                        class="sh-sk-tag rec">
+                        ★ 推荐
+                      </span>
+                      <span
+                        v-else-if="sk.index === skillProfile.recommended"
+                        class="sh-sk-tag alt">
+                        通用推荐
+                      </span>
+                      <span
+                        v-else-if="sk.index === skillProfile.alt"
+                        class="sh-sk-tag alt">
+                        备选
+                      </span>
+                      <span
+                        v-if="
+                          sk.index === skillProfile.defaultSkill &&
+                          skillProfile.skills.length > 1
+                        "
+                        class="sh-sk-tag def">
+                        系统默认
+                      </span>
+                    </span>
+                    <b class="sh-sk-name">{{ sk.name }}</b>
+                  </span>
+                </component>
+              </div>
+              <p v-if="skillProfile.note" class="sh-sk-note">
+                <span
+                  v-if="
+                    skillResolved.differsFromDefault &&
+                    skillProfile.skills.length > 1
+                  "
+                  class="sh-sk-swap">
+                  建议调配处切换
+                </span>
+                <span v-html="fx(skillProfile.note)"></span>
+              </p>
+              <div
+                v-if="
+                  buildSkillVariants.length || skillProfile.variants?.length
+                "
+                class="sh-sk-variants">
+                <span class="sh-sk-var-label">不同带法：</span>
+                <button
+                  v-for="item in buildSkillVariants"
+                  :key="item.build"
+                  type="button"
+                  class="sh-sk-var-chip is-build"
+                  :title="`查看流派「${item.build}」`"
+                  @click="actions.openBuild(item.build)">
+                  {{ item.build }}流 · {{ item.skill }}技 ▸
+                </button>
+                <span
+                  v-for="(v, idx) in skillProfile.variants ?? []"
+                  :key="idx"
+                  class="sh-sk-var-chip">
+                  {{ v.context }} · {{ v.skill }}技
+                </span>
+              </div>
             </div>
             <div v-if="operatorRoleEntries.length" class="sh-sec sh-roles-sec">
               <SectionHeading
@@ -593,15 +878,15 @@ onBeforeUnmount(() => dialog.value?.close());
         </div>
       </div>
       <aside
-        v-if="operator && showCovenantEffects"
-        :key="operator.name"
+        v-if="showCovenantEffects"
+        :key="activeOperatorName"
         ref="covenantEffects"
         :class="['sh-side', {'sh-swap': entitySwapped}]"
         aria-label="盟约效果"
         tabindex="0">
         <div class="sd-k">盟约效果</div>
         <section
-          v-for="name in operator.covenants"
+          v-for="name in activeCovenants"
           :key="name"
           class="sd-c"
           :data-key="name"
@@ -642,11 +927,46 @@ onBeforeUnmount(() => dialog.value?.close());
 </template>
 
 <style scoped>
+.operator-detail-header {
+  align-items: center;
+  row-gap: 6px;
+}
+.operator-detail-header > .pic {
+  grid-column: 1;
+  grid-row: 1;
+}
+.operator-detail-header:has(> .op-dh-meta) {
+  align-items: start;
+}
+.operator-detail-header:has(> .op-dh-meta) > .pic {
+  grid-row: 1 / span 2;
+  align-self: start;
+  margin-top: 2px;
+}
+.operator-detail-header > .op-dh-info {
+  grid-column: 2;
+  grid-row: 1;
+}
+.operator-detail-header > .sh-x {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+}
+.operator-detail-header > .op-dh-meta {
+  grid-column: 2 / -1;
+  grid-row: 2;
+}
+.operator-detail-header:not(:has(> .pic)) > .op-dh-info {
+  grid-column: 1 / 3;
+}
+.operator-detail-header:not(:has(> .pic)) > .op-dh-meta {
+  grid-column: 1 / -1;
+}
 .op-dh-info {
   min-width: 0;
   display: grid;
-  gap: 5px;
-  align-content: center;
+  gap: 4px;
+  align-content: start;
 }
 .op-dh-eyebrow {
   display: flex;
@@ -658,7 +978,7 @@ onBeforeUnmount(() => dialog.value?.close());
   font-size: 11.5px;
   color: var(--ink3);
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--surface2);
   border: 1px solid var(--line);
   line-height: 1.55;
@@ -672,30 +992,39 @@ onBeforeUnmount(() => dialog.value?.close());
 .operator-detail-title h3 {
   margin: 0;
 }
-.op-dh-covs {
+.op-dh-meta {
+  min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.op-dh-covs {
+  flex: 0 0 auto;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
   gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.op-dh-covs::-webkit-scrollbar {
+  display: none;
+}
+.op-dh-covs > * {
+  flex: none;
 }
 .operator-detail-header > div {
   min-width: 0;
 }
-.operator-detail-controls {
-  align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
-}
-.operator-detail-controls .sh-x {
-  align-self: flex-end;
-}
 .operator-detail-actions {
+  flex: 0 0 auto;
+  max-width: 100%;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 6px;
 }
@@ -706,7 +1035,7 @@ onBeforeUnmount(() => dialog.value?.close());
   min-height: 34px;
   padding: 4px 10px;
   border: 1px dashed var(--accent);
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   background: var(--surface);
   color: var(--accent);
   font-family: inherit;
@@ -732,25 +1061,31 @@ onBeforeUnmount(() => dialog.value?.close());
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 68px;
+  min-width: 58px;
   min-height: 34px;
-  padding: 4px 11px;
+  padding: 4px 10px;
   border: 1px solid var(--line2);
-  border-radius: 6px;
+  border-radius: var(--r-inner);
   font-size: 12px;
   line-height: 1.5;
 }
 @media (max-height: 600px) {
   .sh-h {
-    padding: 10px 12px;
-    gap: 10px;
+    padding: 8px 12px;
+    column-gap: 10px;
+    row-gap: 4px;
   }
   .sh-h .pic {
-    width: 60px;
-    height: 60px;
+    width: 56px;
+    height: 56px;
   }
   .sh-h h3 {
-    font-size: 20px;
+    font-size: 19px;
+  }
+  .operator-quick-build,
+  .operator-detail-actions :deep(.operator-request),
+  .operator-detail-actions :deep(.prts-link) {
+    padding-inline: 8px;
   }
   .sh-b {
     padding: 10px 12px;
@@ -765,6 +1100,188 @@ onBeforeUnmount(() => dialog.value?.close());
 .sh-sec {
   display: grid;
   gap: 8px;
+}
+.sh-sk-wiki-btn {
+  min-height: 26px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--teal) 32%, var(--line));
+  border-radius: var(--r-inner);
+  background: var(--surface2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.sh-sk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  gap: 7px;
+}
+.sh-sk-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface2);
+  color: var(--ink);
+  text-decoration: none;
+  min-width: 0;
+  transition:
+    border-color 0.14s ease,
+    background-color 0.14s ease,
+    transform 0.14s ease;
+}
+.sh-sk-card.is-link:hover {
+  border-color: var(--teal);
+  transform: translateY(-1px);
+}
+.sh-sk-card.is-rec {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.sh-sk-card.is-rec.is-override {
+  border-color: color-mix(in srgb, var(--teal) 55%, var(--line));
+  border-left-color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 8%, var(--surface));
+}
+.sh-sk-card.is-alt {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--line2) 90%, var(--ink3));
+}
+.sh-sk-ic {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-xs);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  object-fit: cover;
+}
+.sh-sk-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.sh-sk-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.sh-sk-idx {
+  font: 700 11px/1.2 var(--fn);
+  color: var(--ink2);
+}
+.sh-sk-tag {
+  padding: 0 5px;
+  border-radius: var(--r-2xs, 3px);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.sh-sk-tag.rec {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.sh-sk-tag.run {
+  background: var(--teal);
+  color: #ffffff;
+}
+.sh-sk-tag.alt {
+  background: color-mix(in srgb, var(--teal) 14%, var(--surface));
+  color: var(--teal);
+}
+.sh-sk-tag.def,
+.sh-sk-tag.sub {
+  background: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  color: var(--ink3);
+  font-weight: 600;
+}
+.sh-sk-name {
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-sk-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink2);
+}
+.sh-sk-swap {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: var(--r-2xs, 3px);
+  background: color-mix(in srgb, var(--accent) 15%, var(--surface2));
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: baseline;
+}
+.sh-sk-variants {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.sh-sk-var-label {
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+.sh-sk-var-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--r-inner);
+  border: 1px solid var(--line2);
+  background: var(--surface2);
+  color: var(--ink2);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+button.sh-sk-var-chip.is-build {
+  min-height: 28px;
+  border-color: color-mix(in srgb, var(--teal) 40%, var(--line2));
+  background: color-mix(in srgb, var(--teal) 8%, var(--surface2));
+  color: var(--teal);
+  font-weight: 600;
+  cursor: pointer;
+}
+button.sh-sk-var-chip.is-build:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+@media (max-height: 600px) {
+  .sh-sk-card {
+    min-height: 40px;
+    padding: 4px 7px;
+    gap: 7px;
+  }
+  .sh-sk-ic {
+    width: 28px;
+    height: 28px;
+  }
+  button.sh-sk-var-chip.is-build {
+    min-height: 34px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh-sk-card {
+    transition: none;
+  }
+}
+:global(:root[data-motion='reduce'] .sh-sk-card) {
+  transition: none;
 }
 .sh-roles-list {
   display: flex;
@@ -856,25 +1373,19 @@ onBeforeUnmount(() => dialog.value?.close());
   opacity: 0.45;
   cursor: default;
 }
-/* 窄屏将关闭键留在右上角，三枚操作按钮铺到底部整行，避免挤压标题或撑高头部。 */
+/* 窄屏将盟约与操作行铺满整行宽度，确保三盟约干员在手机竖屏也完整单行横排。 */
 @media (max-width: 560px) {
-  .operator-detail-controls {
-    display: contents;
-  }
-  .operator-detail-controls .sh-x {
-    grid-column: 3;
+  .operator-detail-header:has(> .op-dh-meta) > .pic {
     grid-row: 1;
+    align-self: center;
+    margin-top: 0;
   }
-  .operator-detail-actions {
+  .operator-detail-header > .op-dh-meta {
     grid-column: 1 / -1;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 6px;
   }
   .operator-detail-actions :deep(.operator-request),
   .operator-detail-actions :deep(.prts-link) {
-    min-width: 64px;
+    min-width: 56px;
     padding-inline: 10px;
   }
 }
@@ -935,23 +1446,17 @@ onBeforeUnmount(() => dialog.value?.close());
 
 /* 按左侧实际宽度调整详情布局，避免沿用整个浏览器宽度挤压两栏。 */
 @container detail-area (max-width: 560px) {
-  .operator-detail-controls {
-    display: contents;
-  }
-  .operator-detail-controls .sh-x {
-    grid-column: 3;
+  .operator-detail-header:has(> .op-dh-meta) > .pic {
     grid-row: 1;
+    align-self: center;
+    margin-top: 0;
   }
-  .operator-detail-actions {
+  .operator-detail-header > .op-dh-meta {
     grid-column: 1 / -1;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 6px;
   }
   .operator-detail-actions :deep(.operator-request),
   .operator-detail-actions :deep(.prts-link) {
-    min-width: 64px;
+    min-width: 56px;
     padding-inline: 10px;
   }
   .split dialog.sheet,

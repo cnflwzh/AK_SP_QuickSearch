@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  ADDITIONAL_OPERATORS,
   ADDON_COVENANTS,
   ALL_COVENANTS,
   BOUNTIES,
@@ -20,6 +21,7 @@ import {
   MIXED_BUILDS,
   MIXED_BUILD_IDS,
   OPERATOR,
+  OPERATOR_SKILLS,
   PLAN_OPERATOR,
   OPERATORS,
   RESERVE_COVENANTS,
@@ -31,10 +33,17 @@ import {
   STRATEGY_CATEGORIES,
   TRAINING,
   isBannableCovenant,
+  isValidSkillNumber,
+  matchOperatorSkillIndex,
+  operatorBuildSkillVariants,
   operatorEliteCopies,
   operatorPrice,
   operatorSellMechanics,
   operatorSellPrice,
+  operatorSkillMeta,
+  operatorSkillProfile,
+  operatorWikiPage,
+  resolveOperatorSkill,
   strategyUsesAdvisorCommand,
 } from '../data/index.ts';
 import {SEASONS, getSeason} from '../data/seasons/registry.ts';
@@ -99,10 +108,18 @@ test('season bundle integrity: references, covenants, IDs, share IDs, and defaul
   function checkBuildRoster(key, build) {
     const allowed = isBuildUnderReview(key) ? PLAN_OPERATOR : OPERATOR;
     for (const opName of [...build.lineup, ...(build.carries ?? [])]) {
-      assert.ok(Object.hasOwn(allowed, opName), `Missing operator ${opName} in ${key}`);
+      assert.ok(
+        Object.hasOwn(allowed, opName),
+        `Missing operator ${opName} in ${key}`,
+      );
     }
-    for (const [slot, alternatives] of Object.entries(build.alternatives ?? {})) {
-      assert.ok(Object.hasOwn(allowed, slot), `Missing alt slot ${slot} in ${key}`);
+    for (const [slot, alternatives] of Object.entries(
+      build.alternatives ?? {},
+    )) {
+      assert.ok(
+        Object.hasOwn(allowed, slot),
+        `Missing alt slot ${slot} in ${key}`,
+      );
       for (const alt of alternatives) {
         assert.ok(Object.hasOwn(allowed, alt), `Missing alt ${alt} in ${key}`);
       }
@@ -295,7 +312,9 @@ test('generic mechanics helpers obey data contracts rather than hardcoded names'
   );
 
   // explainStrategyTransition driven by STRATEGY[name].advisor.deployedCovenantThresholds
-  const yanField = OPERATORS.filter((op) => op.covenants.includes('炎')).slice(0, 6).map(({name}) => newSlot(name));
+  const yanField = OPERATORS.filter((op) => op.covenants.includes('炎'))
+    .slice(0, 6)
+    .map(({name}) => newSlot(name));
   assert.equal(yanField.length, 6);
   assert.equal(
     explainStrategyTransition(yanField.slice(0, 5), yanField, {
@@ -483,7 +502,10 @@ test('enemy intel integrity: leaders, bounties, training types, and glossary sta
 });
 
 test('可发布赛季有稳定的分享槽、筛选 slug 和与轻量清单一致的注册信息', () => {
-  assert.deepEqual(REGISTERED_SEASON_IDS, SEASONS.map((season) => season.meta.id));
+  assert.deepEqual(
+    REGISTERED_SEASON_IDS,
+    SEASONS.map((season) => season.meta.id),
+  );
   const unique = (items) => assert.equal(new Set(items).size, items.length);
   unique(REGISTERED_SEASON_IDS);
   for (const season of SEASONS) {
@@ -492,10 +514,18 @@ test('可发布赛季有稳定的分享槽、筛选 slug 和与轻量清单一�
     for (const catalog of [season.strategies, season.equipment]) {
       unique(catalog.map((item) => item.shareId));
       for (const item of catalog) {
-        assert.ok(Number.isInteger(item.shareId) && item.shareId > 0 && item.shareId <= 65535, item.name);
+        assert.ok(
+          Number.isInteger(item.shareId) &&
+            item.shareId > 0 &&
+            item.shareId <= 65535,
+          item.name,
+        );
       }
     }
-    for (const filters of [season.rules.operatorTypes, season.strategyCategories]) {
+    for (const filters of [
+      season.rules.operatorTypes,
+      season.strategyCategories,
+    ]) {
       unique(filters.map((entry) => entry.id));
       unique(filters.map((entry) => entry.label));
     }
@@ -503,17 +533,129 @@ test('可发布赛季有稳定的分享槽、筛选 slug 和与轻量清单一�
     assert.ok(meta.shareOperatorIds.length <= 65536);
     unique(meta.shareOperatorIds);
     for (const op of season.operators)
-      assert.ok(meta.shareOperatorIds.includes(Number(op.avatar.match(/^char_(\d+)_/)[1])), op.name);
+      assert.ok(
+        meta.shareOperatorIds.includes(
+          Number(op.avatar.match(/^char_(\d+)_/)[1]),
+        ),
+        op.name,
+      );
     assert.ok(meta.shareLayerIds.length <= 65535);
     unique(meta.shareLayerIds);
     for (const cov of Object.values(season.covenants)) {
       if (cov.scaling.length || cov.layerBreakpoints?.length || cov.cycleReward)
         assert.ok(meta.shareLayerIds.includes(cov.id), cov.id);
     }
-    assert.ok(Number.isInteger(meta.boxShare.version) && meta.boxShare.version > 0 && meta.boxShare.version < 16);
+    assert.ok(
+      Number.isInteger(meta.boxShare.version) &&
+        meta.boxShare.version > 0 &&
+        meta.boxShare.version < 16,
+    );
     assert.ok(meta.boxShare.operatorIds.length < 512);
     unique(meta.boxShare.operatorIds);
-    assert.ok(meta.boxShare.operatorIds.every((id) => Number.isSafeInteger(id) && id > 0));
+    assert.ok(
+      meta.boxShare.operatorIds.every(
+        (id) => Number.isSafeInteger(id) && id > 0,
+      ),
+    );
     assert.ok(meta.id.length <= 255);
   }
+});
+
+test('all 225 usable operators have valid skill profiles, build overrides, and PRTS mappings', () => {
+  const allOperatorNames = new Set([
+    ...OPERATORS.map((o) => o.name),
+    ...Object.keys(PLAN_OPERATOR),
+    ...ADDITIONAL_OPERATORS.map((o) => o.name),
+  ]);
+  assert.ok(allOperatorNames.size >= 225);
+
+  for (const name of allOperatorNames) {
+    const profile = operatorSkillProfile(name);
+    assert.ok(profile, `Missing OPERATOR_SKILLS profile for ${name}`);
+    const count = profile.skills.length;
+    assert.ok(
+      count >= 1 && count <= 3,
+      `Invalid skill count ${count} on ${name}`,
+    );
+    profile.skills.forEach((sk, idx) => {
+      assert.equal(sk.index, idx + 1, `Non-sequential skill index on ${name}`);
+      assert.ok(sk.name.trim().length > 0, `Empty skill name on ${name}`);
+      assert.ok(sk.icon.trim().length > 0, `Empty skill icon on ${name}`);
+      assert.equal(operatorSkillMeta(name, sk.index)?.name, sk.name);
+      assert.equal(matchOperatorSkillIndex(name, sk.name), sk.index);
+    });
+    assert.ok(
+      isValidSkillNumber(profile.recommended, count),
+      `Out-of-range recommended skill on ${name}`,
+    );
+    if (profile.alt !== undefined) {
+      assert.ok(
+        isValidSkillNumber(profile.alt, count) &&
+          profile.alt !== profile.recommended,
+        `Invalid alt skill on ${name}`,
+      );
+    }
+    if (profile.defaultSkill !== undefined) {
+      assert.ok(
+        isValidSkillNumber(profile.defaultSkill, count),
+        `Invalid defaultSkill on ${name}`,
+      );
+    }
+    if (profile.substituteSkill !== undefined) {
+      assert.ok(
+        isValidSkillNumber(profile.substituteSkill, count),
+        `Invalid substituteSkill on ${name}`,
+      );
+    }
+    for (const variant of profile.variants ?? []) {
+      assert.ok(
+        variant.context.trim().length > 0,
+        `Empty variant context on ${name}`,
+      );
+      assert.ok(
+        isValidSkillNumber(variant.skill, count),
+        `Invalid variant skill on ${name}`,
+      );
+    }
+  }
+
+  for (const [buildName, build] of [
+    ...Object.entries(CORE_BUILDS),
+    ...MIXED_BUILDS.map((b) => [b.name, b]),
+  ]) {
+    for (const [opName, sk] of Object.entries(build.skills ?? {})) {
+      const profile = OPERATOR_SKILLS[opName];
+      assert.ok(
+        profile,
+        `Build ${buildName} references unknown skill op ${opName}`,
+      );
+      assert.ok(
+        isValidSkillNumber(sk, profile.skills.length),
+        `Build ${buildName} sets invalid skill ${sk} for ${opName}`,
+      );
+    }
+  }
+
+  // Priority: slotSkill > buildName > recommended; plus asSubstitute & differsFromDefault
+  const sarg = resolveOperatorSkill('森蚺', {buildName: '萨尔贡'});
+  assert.ok(sarg);
+  assert.equal(sarg.meta.index, 2);
+  assert.equal(sarg.isOverride, true);
+  assert.equal(
+    resolveOperatorSkill('森蚺', {slotSkill: 1, buildName: '萨尔贡'})?.meta
+      .index,
+    1,
+  );
+  assert.equal(resolveOperatorSkill('魔王')?.differsFromDefault, true);
+  assert.equal(
+    resolveOperatorSkill('Raidian', {asSubstitute: true})?.meta.index,
+    OPERATOR_SKILLS['Raidian'].substituteSkill,
+  );
+  assert.ok(
+    operatorBuildSkillVariants('森蚺').some((v) => v.build === '萨尔贡'),
+  );
+  assert.equal(operatorWikiPage('Raidian'), 'Raidian(卫戍协议)');
+  assert.equal(operatorWikiPage('预备干员-近卫'), '预备干员-近卫(卫戍协议)');
+  assert.equal(operatorWikiPage('凛御银灰'), '凛御银灰');
+  assert.equal(operatorSkillProfile('__proto__'), undefined);
 });

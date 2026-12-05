@@ -109,7 +109,10 @@ import {
 useComponentErrorDiagnostics();
 const {qbarTucked, scrolledPastTop, revealScrollDock, lockDock} =
   useRootScrollDock();
-const wikiPanel = provideWikiPanel();
+// 流派编辑页本身为左右双栏工作台，打开 PRTS 时直接走新标签页，避免挤窄工作台导致编辑槽位跳变。
+const wikiPanel = provideWikiPanel(
+  () => currentRoute.value.name !== 'build-edit',
+);
 const DetailSheet = lazyView(() => import('./components/DetailSheet.vue'));
 const SearchView = lazyView(() => import('./views/SearchView.vue'));
 // 首访公告处理完后才可能弹出 Box 引导，首屏不必等待它的脚本与样式。
@@ -1079,6 +1082,8 @@ onUnmounted(() => {
     <PrtsPanel
       v-if="wikiPanel.isOpen.value"
       :operator-name="wikiPanel.operatorName.value"
+      :section="wikiPanel.section.value"
+      :section-seq="wikiPanel.sectionSeq.value"
       @close="wikiPanel.close()" />
     <DetailSheet
       v-if="mountDetail"

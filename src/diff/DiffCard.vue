@@ -213,7 +213,14 @@ function sideIconClass(side: EntitySideSnapshot): string {
 
 <template>
   <article
-    :class="['df-card', statusInfo.cls, {'is-compact': isCompactHpStrategy}]">
+    :class="[
+      'df-card',
+      statusInfo.cls,
+      {
+        'is-compact': isCompactHpStrategy,
+        'is-strategy': entry.category === 'strategies',
+      },
+    ]">
     <!-- 模式 0：策略「仅调生命值」紧凑单头卡片（单层视觉重心：头像 + 名称 + 生命变动） -->
     <template v-if="isCompactHpStrategy && entry.hpDelta && unifiedSide">
       <div class="df-hp-compact">
@@ -959,6 +966,10 @@ function sideIconClass(side: EntitySideSnapshot): string {
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
+}
+.df-card.is-strategy .df-meta-item {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .df-meta-item + .df-meta-item::before {
   content: '·';

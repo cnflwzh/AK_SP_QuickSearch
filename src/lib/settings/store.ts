@@ -53,6 +53,8 @@ export function applySettingsToDom(current: UserSettings = settings): void {
   else delete root.dataset.motion;
   if (current.enableHoverPeek) delete root.dataset.peek;
   else root.dataset.peek = 'off';
+  if (current.showSkillRecommendations) delete root.dataset.hideSkills;
+  else root.dataset.hideSkills = '1';
   if (current.showFooter) delete root.dataset.hideFooter;
   else root.dataset.hideFooter = '1';
   setThemeColorPreference(current.theme);
@@ -78,6 +80,7 @@ function replaceSettings(next: unknown, persist = true): boolean {
     (clean.developerMode && clean.debugLayoutBounds) !==
       (settings.developerMode && settings.debugLayoutBounds) ||
     clean.enableHoverPeek !== settings.enableHoverPeek ||
+    clean.showSkillRecommendations !== settings.showSkillRecommendations ||
     clean.showFooter !== settings.showFooter;
   Object.assign(settings, clean);
   const saved = !persist || writeStoredSettings(settings);

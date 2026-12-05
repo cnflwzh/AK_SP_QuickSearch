@@ -29,6 +29,14 @@ import {
   setTopChromeSurface,
 } from '../src/lib/ui/themeColor.ts';
 import {
+  canConsumeScrollWithin,
+  isPointInsideRect,
+} from '../src/lib/ui/modalScrollLock.ts';
+import {
+  parseUnicodeRanges,
+  spansCoverSortedCodes,
+} from '../src/lib/runtime/fonts.ts';
+import {
   DEFAULT_BREAKPOINTS,
   normalizeBreakpoints,
   resolveViewportLayout,
@@ -55,6 +63,24 @@ test('手机整屏竖放显示教程，小窗和宽矮窗口使用各自的搜�
   assert.equal(resolveViewportLayout(360, 844).showHeader, false);
   assert.equal(resolveViewportLayout(625, 670).showHeader, false);
   assert.equal(resolveViewportLayout(1280, 900).showGuide, true);
+  // 高度 744px 时宽度从 780 缩至 721 不应出现「760~744 消失、743~721 重新出现」的非单调断档
+  for (const width of [780, 760, 750, 744, 730, 721]) {
+    const mid = resolveViewportLayout(width, 744);
+    assert.equal(mid.showHeader, true);
+    assert.equal(mid.showGuide, true);
+  }
+  assert.equal(resolveViewportLayout(720, 744).showHeader, false);
+  // 即便手工将 wideGuideWidth 调高到 800，730×744 等近方窗口也不得因 height>width 误判竖屏而反向闪现
+  const highWideGuide = {...DEFAULT_BREAKPOINTS, wideGuideWidth: 800};
+  assert.equal(resolveViewportLayout(820, 744, highWideGuide).showGuide, true);
+  assert.equal(resolveViewportLayout(750, 744, highWideGuide).showGuide, false);
+  assert.equal(resolveViewportLayout(730, 744, highWideGuide).showGuide, false);
+  // 旧版未改动的默认快照（wideGuideWidth=760）应自动平滑迁移到最新默认值
+  assert.equal(
+    normalizeBreakpoints({...DEFAULT_BREAKPOINTS, wideGuideWidth: 760})
+      .wideGuideWidth,
+    DEFAULT_BREAKPOINTS.wideGuideWidth,
+  );
   assert.equal(
     resolveViewportLayout(384, 788, DEFAULT_BREAKPOINTS, true).showHeader,
     false,
@@ -110,6 +136,7 @@ test('normalizeSettings deduplicates tab order, restores missing tabs, and block
     showHeader: false,
     showRunBanner: false,
     showWikiLinks: false,
+    showSkillRecommendations: false,
     showRequestButtons: false,
     showFooter: false,
     collapsePresetBuilds: true,
@@ -147,6 +174,7 @@ test('normalizeSettings deduplicates tab order, restores missing tabs, and block
   assert.equal(normalized.showHeader, false);
   assert.equal(normalized.showRunBanner, false);
   assert.equal(normalized.showWikiLinks, false);
+  assert.equal(normalized.showSkillRecommendations, false);
   assert.equal(normalized.showRequestButtons, false);
   assert.equal(normalized.showFooter, false);
   assert.equal(normalized.collapsePresetBuilds, true);
@@ -313,4 +341,120 @@ test('themeColor normalizes CSS Color 4 values and syncs top surface overrides',
     globalThis.document = prevDoc;
     globalThis.window = prevWin;
   }
+});
+
+test('modalScrollLock allows inner scrollable containers and blocks backdrop or exhausted boundaries', () => {
+  const rect = {left: 100, right: 500, top: 60, bottom: 660};
+  assert.equal(isPointInsideRect(250, 300, rect), true);
+  assert.equal(isPointInsideRect(40, 300, rect), false);
+  assert.equal(isPointInsideRect(250, 700, rect), false);
+
+  const prevWin = globalThis.window;
+  try {
+    const dialogNode = {
+      overflowY: 'hidden',
+      overflowX: 'hidden',
+      scrollHeight: 500,
+      clientHeight: 500,
+      scrollTop: 0,
+      parentElement: null,
+      contains(target) {
+        let cur = target;
+        while (cur) {
+          if (cur === this) return true;
+          cur = cur.parentElement;
+        }
+        return false;
+      },
+    };
+    const headerNode = {
+      overflowY: 'visible',
+      overflowX: 'visible',
+      scrollHeight: 80,
+      clientHeight: 80,
+      scrollTop: 0,
+      parentElement: dialogNode,
+    };
+    const bodyNode = {
+      overflowY: 'auto',
+      overflowX: 'hidden',
+      scrollHeight: 900,
+      clientHeight: 420,
+      scrollTop: 0,
+      parentElement: dialogNode,
+    };
+    const cardChild = {
+      overflowY: 'visible',
+      overflowX: 'visible',
+      scrollHeight: 40,
+      clientHeight: 40,
+      scrollTop: 0,
+      parentElement: bodyNode,
+    };
+
+    globalThis.window = {
+      getComputedStyle: (el) => ({
+        overflowY: el.overflowY,
+        overflowX: el.overflowX,
+      }),
+    };
+
+    // Header has no scrollable ancestor inside dialog -> blocked on both wheel and touch
+    assert.equal(
+      canConsumeScrollWithin(headerNode, dialogNode, 0, 40, true),
+      false,
+    );
+    assert.equal(
+      canConsumeScrollWithin(headerNode, dialogNode, 0, 40, false),
+      false,
+    );
+
+    // At scrollTop = 0: wheel down (dy > 0) allowed, wheel up (dy < 0) blocked; touch inside scrollable allowed
+    assert.equal(
+      canConsumeScrollWithin(cardChild, dialogNode, 0, 40, true),
+      true,
+    );
+    assert.equal(
+      canConsumeScrollWithin(cardChild, dialogNode, 0, -40, true),
+      false,
+    );
+    assert.equal(
+      canConsumeScrollWithin(cardChild, dialogNode, 0, -40, false),
+      true,
+    );
+
+    // At bottom (scrollTop = 480, clientHeight = 420, scrollHeight = 900): wheel down blocked, wheel up allowed
+    bodyNode.scrollTop = 480;
+    assert.equal(
+      canConsumeScrollWithin(cardChild, dialogNode, 0, 40, true),
+      false,
+    );
+    assert.equal(
+      canConsumeScrollWithin(cardChild, dialogNode, 0, -40, true),
+      true,
+    );
+  } finally {
+    globalThis.window = prevWin;
+  }
+});
+
+test('font unicode-range parser and binary matcher accurately resolve multi-shard CJK titles', () => {
+  const shard7 = parseUnicodeRanges(
+    'U+D, U+69FD, U+6A2A, U+6C60, U+6D1B, U+70B8',
+  );
+  const shardUi = parseUnicodeRanges(
+    'U+20-7E, U+4E9A, U+4F0A, U+5165, U+5229, U+6BD4, U+7CBE, U+95E8',
+  );
+  const wildcard = parseUnicodeRanges('U+4E??');
+
+  const sample = Array.from(
+    new Set('伊比利亚 · 精简池入门苏苏洛大变维多利亚暴力炸'),
+  )
+    .map((ch) => ch.codePointAt(0))
+    .sort((a, b) => a - b);
+
+  assert.equal(spansCoverSortedCodes(shard7, sample), true); // 池(6C60)、洛(6D1B)、炸(70B8)
+  assert.equal(spansCoverSortedCodes(shardUi, sample), true);
+  assert.equal(spansCoverSortedCodes(wildcard, [0x4e9a]), true);
+  assert.equal(spansCoverSortedCodes(shard7, [0x4e00]), false);
 });

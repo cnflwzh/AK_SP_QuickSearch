@@ -8,6 +8,7 @@ import {
   COVENANT_DETAIL_PATH,
 } from '../src/router/paths.ts';
 import {
+  ADDITIONAL_OPERATORS,
   ALL_COVENANTS,
   DEFAULT_BUILD_ID,
   DEFAULT_COVENANT_ID,
@@ -17,6 +18,7 @@ import {
   STRATEGIES,
   LEADERS,
 } from '../data/index.ts';
+import {operatorWikiUrl} from '../src/lib/prts/prts.ts';
 import {
   buildId,
   buildKey,
@@ -325,4 +327,20 @@ test('boundedSearchText and query normalization stay idempotent and URI-safe acr
     assert.fail,
   );
   assert.deepEqual(boxRedirect?.query, {q: 'a'.repeat(199)});
+});
+
+test('selectable and substitute operators also resolve unique detail card IDs and PRTS skill section URLs', () => {
+  const ids = new Set(OPERATORS.map((op) => detailId('op', op.name)));
+  for (const op of ADDITIONAL_OPERATORS) {
+    const id = detailId('op', op.name);
+    assert.ok(id, `missing detailId for ${op.name}`);
+    assert.ok(!ids.has(id), `colliding detailId ${id} on ${op.name}`);
+    ids.add(id);
+    assert.deepEqual(detailFromId(id), {kind: 'op', name: op.name});
+    assert.match(operatorWikiUrl(op.name, '技能'), /#%E6%8A%80%E8%83%BD$/);
+  }
+  assert.match(
+    operatorWikiUrl('Raidian', '技能'),
+    /Raidian\(%E5%8D%AB%E6%88%8D%E5%8D%8F%E8%AE%AE\)#%E6%8A%80%E8%83%BD$/,
+  );
 });

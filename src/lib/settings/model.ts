@@ -48,6 +48,7 @@ export interface UserSettings {
   showHeader: boolean;
   showRunBanner: boolean;
   showWikiLinks: boolean;
+  showSkillRecommendations: boolean;
   showRequestButtons: boolean;
   showBoxBadges: boolean;
   showFooter: boolean;
@@ -103,6 +104,7 @@ export function createDefaultSettings(): UserSettings {
     showHeader: true,
     showRunBanner: true,
     showWikiLinks: true,
+    showSkillRecommendations: true,
     showRequestButtons: true,
     showBoxBadges: true,
     showFooter: true,
@@ -204,6 +206,11 @@ export function normalizeSettings(raw: unknown): UserSettings {
     showHeader: readBool(raw, 'showHeader', defaults.showHeader),
     showRunBanner: readBool(raw, 'showRunBanner', defaults.showRunBanner),
     showWikiLinks: readBool(raw, 'showWikiLinks', defaults.showWikiLinks),
+    showSkillRecommendations: readBool(
+      raw,
+      'showSkillRecommendations',
+      defaults.showSkillRecommendations,
+    ),
     showRequestButtons: readBool(
       raw,
       'showRequestButtons',

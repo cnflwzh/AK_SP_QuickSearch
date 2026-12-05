@@ -4,6 +4,7 @@ import {
   COVENANTS,
   EQUIPMENT,
   OPERATORS,
+  operatorSkillProfile,
   SEASON_META,
   STRATEGY,
 } from '../data/index.ts';
@@ -408,4 +409,38 @@ test('森空岛阶段结束回合超上限被截断后，仍可匹配回原阶�
   assert.equal(guideLineupForStage(guide, stages[0]), source);
   assert.equal(guideLineupForStage(guide), formation);
   assert.equal(guideLineupForStage(undefined, stages[0]), undefined);
+});
+
+test('森空岛干员技能名自动映射为 1/2/3 技，并支持在差异补丁中修改与清空', () => {
+  const targetOp = roster.find(
+    (op) => (operatorSkillProfile(op.name)?.skills.length ?? 0) >= 2,
+  );
+  assert.ok(targetOp);
+  const profile = operatorSkillProfile(targetOp.name);
+  const raw = structuredClone(payload);
+  raw.data.seasonResourceMap[season].versionResourceMap[version].chars[
+    targetOp.avatar
+  ].skills = [{skillId: 'skill', name: profile.skills[1].name}];
+  const guide = parseSklandResponse(raw, id);
+  const fields = guidePlanFields(guide);
+  const importedSlot = fields.ops.find((s) => s.name === targetOp.name);
+  assert.equal(importedSlot?.skill, 2);
+
+  const edited = {...blankPlan(), ...fields, skland: guide};
+  const editedSlot = edited.ops.find((s) => s.name === targetOp.name);
+  editedSlot.skill = 1;
+  const share = planShareLinks(edited, 'https://example.org');
+  assert.equal(share.kind, 'delta');
+  const ref = readGuideReference(share.qrLink);
+  const restored = applyGuidePatch(guide, ref.patch);
+  assert.equal(restored.ops.find((s) => s.name === targetOp.name)?.skill, 1);
+
+  delete editedSlot.skill;
+  const clearedShare = planShareLinks(edited, 'https://example.org');
+  const clearedRef = readGuideReference(clearedShare.qrLink);
+  const clearedRestored = applyGuidePatch(guide, clearedRef.patch);
+  assert.equal(
+    clearedRestored.ops.find((s) => s.name === targetOp.name)?.skill,
+    undefined,
+  );
 });

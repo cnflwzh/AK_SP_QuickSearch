@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import {computed} from 'vue';
-import {OPERATOR, PLAN_OPERATOR, STRATEGY, TIER_LABELS} from '../../../data/index.ts';
+import {
+  OPERATOR,
+  PLAN_OPERATOR,
+  STRATEGY,
+  TIER_LABELS,
+} from '../../../data/index.ts';
 import {isActiveSlot} from '../../lib/plans/activeRoster.ts';
 import {avatarSrc, equipIconSrc, portraitSrc} from '../../lib/ui/assets.ts';
 import {covenantStats, planCost, type PlanOp} from '../../lib/plans/core.ts';
@@ -27,7 +32,9 @@ const props = withDefaults(
 );
 const stats = computed(() => covenantStats(props.ops, props.layers));
 const cost = computed(() => planCost(props.ops));
-const retiredCount = computed(() => props.ops.filter((slot) => !isActiveSlot(slot)).length);
+const retiredCount = computed(
+  () => props.ops.filter((slot) => !isActiveSlot(slot)).length,
+);
 </script>
 <template>
   <div class="pls">
@@ -37,7 +44,9 @@ const retiredCount = computed(() => props.ops.filter((slot) => !isActiveSlot(slo
         {{ title }}
       </b>
       <span>
-        <template v-if="retiredCount">{{ ops.length - retiredCount }} 人可用 · {{ retiredCount }} 人已离池</template>
+        <template v-if="retiredCount">
+          {{ ops.length - retiredCount }} 人可用 · {{ retiredCount }} 人已离池
+        </template>
         <template v-else>{{ ops.length }} 人</template>
         · {{ stats.filter((s) => s.active).length }} 盟约
       </span>
@@ -52,7 +61,8 @@ const retiredCount = computed(() => props.ops.filter((slot) => !isActiveSlot(slo
           {el: slot.elite, core: slot.core, hi: highlight?.has(slot.name)},
         ]"
         :data-t="PLAN_OPERATOR[slot.name]?.tier"
-        :data-op="OPERATOR[slot.name] ? slot.name : undefined">
+        :data-op="OPERATOR[slot.name] ? slot.name : undefined"
+        :data-op-skill="slot.skill">
         <img
           :src="avatarSrc(slot.name)"
           alt=""
@@ -60,6 +70,7 @@ const retiredCount = computed(() => props.ops.filter((slot) => !isActiveSlot(slo
           height="44"
           loading="lazy" />
         <b class="tr">{{ TIER_LABELS[PLAN_OPERATOR[slot.name]?.tier ?? 0] }}</b>
+        <i v-if="slot.skill" class="pls-sk">{{ slot.skill }}技</i>
         <small>
           <b
             v-if="slot.core"
@@ -69,7 +80,7 @@ const retiredCount = computed(() => props.ops.filter((slot) => !isActiveSlot(slo
             ★
           </b>
           {{ slot.name }}
-          <span v-if="!OPERATOR[slot.name]"> · 已离池</span>
+          <span v-if="!OPERATOR[slot.name]">· 已离池</span>
         </small>
         <span v-if="slot.eq.length" class="eqs">
           <img
@@ -125,5 +136,17 @@ const retiredCount = computed(() => props.ops.filter((slot) => !isActiveSlot(slo
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+.pls-sk {
+  position: absolute;
+  left: 2px;
+  top: 30px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--teal);
+  color: #ffffff;
+  font: 700 9px/1.3 var(--fn);
+  font-style: normal;
+  pointer-events: none;
 }
 </style>

@@ -10,6 +10,7 @@ import {
   buildByName,
   covenantColor,
   isRetiredPlanOperator,
+  resolveOperatorSkill,
 } from '../../../data/index.ts';
 import {
   avatarSrc,
@@ -27,6 +28,7 @@ import {
 import {covenantStats} from './covenants.ts';
 import {planCost} from './costs.ts';
 import {effectivePlanIcon, type Plan} from './model.ts';
+import {settings} from '../settings/index.ts';
 import {canShareViaQr, stageRoundLabel} from './sharing.ts';
 
 const BASE_WIDTH = 804;
@@ -714,7 +716,7 @@ async function drawPlanImage(
     y,
     CW,
     primaryAccent,
-    '★ 核心主 C  ·  右上精锐  ·  左下配装',
+    '★ 核心主 C  ·  右上精锐  ·  左下配装  ·  右下技能',
   );
   y += 24;
 
@@ -773,7 +775,7 @@ async function drawPlanImage(
         ctx.textAlign = 'left';
       }
 
-      // 左上角等阶角标
+      // 左上角等阶角标与核心星标
       ctx.fillStyle = 'rgba(15, 23, 32, 0.72)';
       round(ctx, avX + 2, avY + 2, 20, 15, 4);
       ctx.fill();
@@ -781,6 +783,14 @@ async function drawPlanImage(
       ctx.font = `700 10.5px ${NUM_FONT}`;
       ctx.textAlign = 'center';
       ctx.fillText(TIER_LABELS[tier] ?? '', avX + 12, avY + 13);
+      if (slot.core) {
+        ctx.fillStyle = '#d97a10';
+        round(ctx, avX + 23, avY + 2, 15, 15, 4);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 10.5px ${FONT}`;
+        ctx.fillText('★', avX + 30.5, avY + 13.2);
+      }
       ctx.textAlign = 'left';
 
       // 右上角精锐标签
@@ -809,15 +819,29 @@ async function drawPlanImage(
         ctx.drawImage(eqImg, ex + 1.5, ey + 1.5, 17, 17);
       });
 
-      // 右下角核心星标
-      if (slot.core) {
-        ctx.fillStyle = '#d97a10';
-        round(ctx, avX + avS - 19, avY + avS - 19, 17, 17, 4);
+      // 右下角推荐/指定技能序号（仅多技能现役干员展示）
+      const resolvedSkill =
+        !isRetiredPlanOperator(slot.name) &&
+        (Boolean(slot.skill) || settings.showSkillRecommendations)
+          ? resolveOperatorSkill(slot.name, {
+              slotSkill: slot.skill,
+              buildName: plan.base,
+            })
+          : undefined;
+      if (resolvedSkill && resolvedSkill.profile.skills.length > 1) {
+        ctx.fillStyle = resolvedSkill.isOverride
+          ? 'rgba(15, 118, 108, 0.92)'
+          : 'rgba(15, 23, 32, 0.78)';
+        round(ctx, avX + avS - 24, avY + avS - 17, 22, 15, 4);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.font = `700 11.5px ${FONT}`;
+        ctx.font = `700 9.5px ${FONT}`;
         ctx.textAlign = 'center';
-        ctx.fillText('★', avX + avS - 10.5, avY + avS - 6.5);
+        ctx.fillText(
+          `${resolvedSkill.meta.index}技`,
+          avX + avS - 13,
+          avY + avS - 6.2,
+        );
         ctx.textAlign = 'left';
       }
 

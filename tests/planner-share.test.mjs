@@ -32,7 +32,10 @@ const empty = () => ({name: '', note: '', ops: [], strategy: '', layers: {}});
 const base64 = (bytes) => Buffer.from(bytes).toString('base64url');
 function roundTrip(plan) {
   const code = encodePlan(plan);
-  assert.match(code, /^WS(?:D\.[A-Za-z0-9_-]+\.)?[ABCEFGIJKMNOQRSUVWYZacde][A-Za-z0-9_-]+$/);
+  assert.match(
+    code,
+    /^WS(?:D\.[A-Za-z0-9_-]+\.)?[ABCEFGIJKMNOQRSUVWYZacde][A-Za-z0-9_-]+$/,
+  );
   assert.deepEqual(decodePlan(code)?.plan, plan);
   return code;
 }
@@ -90,14 +93,19 @@ test('custom icons survive sharing with their category and staged text boundarie
     ['equipment', EQUIPMENT[0].name],
   ]) {
     const plan = {
-      ...empty(), name: '图标😀', icon: {kind, name}, note: '终盘',
+      ...empty(),
+      name: '图标😀',
+      icon: {kind, name},
+      note: '终盘',
       stages: [{from: 1, to: 3, ops: [], layers: {}, note: '阶段一'}],
     };
     const code = encodePlan(plan);
     assert.deepEqual(decodePlan(code)?.plan, plan);
     assert.deepEqual(decodePlan('#p=' + code.slice(2))?.plan, plan);
   }
-  assert.throws(() => encodePlan({...empty(), icon: {kind: 'equipment', name: '__proto__'}}));
+  assert.throws(() =>
+    encodePlan({...empty(), icon: {kind: 'equipment', name: '__proto__'}}),
+  );
 });
 
 test('published eight-member, 240-unit share code remains byte-for-byte stable', () => {
@@ -513,7 +521,9 @@ test('新编号越过旧位宽时使用带赛季的码；换季安全拒绝旧�
   const initialIds = [strategy.shareId, equipment.shareId];
   const season = SEASON_META.id;
   const plan = {
-    ...empty(), strategy: strategy.name, layers: {[layerNames[0]]: 80},
+    ...empty(),
+    strategy: strategy.name,
+    layers: {[layerNames[0]]: 80},
     ops: [{...newSlot(OPERATORS[0].name), eq: [equipment.name]}],
   };
   const legacy = encodePlan(plan);
@@ -524,7 +534,10 @@ test('新编号越过旧位宽时使用带赛季的码；换季安全拒绝旧�
     const wide = await import('../src/lib/plans/sharing.ts?wide-fixture');
     const current = wide.encodePlan(plan);
     assert.match(current, /^WSD\.s1\./);
-    assert.deepEqual(wide.decodePlan(shareUrl(current, 'https://example.org')).plan, plan);
+    assert.deepEqual(
+      wide.decodePlan(shareUrl(current, 'https://example.org')).plan,
+      plan,
+    );
     assert.equal(wide.decodePlan(current.replace('D.s1.', 'D.unknown.')), null);
     SEASON_META.id = 'season_fixture';
     assert.equal(wide.decodePlan(legacy), null);
@@ -546,9 +559,43 @@ test('已发布 S1 的密集层数位图始终读取 22 位旧槽表', () => {
   writer.write(0, 8); // 备注长度
   writer.write(1, 1); // 含层数
   writer.write(1, 1); // 旧密集位图
-  for (let slot = 0; slot < 22; slot++) writer.write([0, 7, 20, 21].includes(slot) ? 1 : 0, 1);
+  for (let slot = 0; slot < 22; slot++)
+    writer.write([0, 7, 20, 21].includes(slot) ? 1 : 0, 1);
   writer.write(3, 4); // 每个层数值使用 4 位
   for (const count of [9, 10, 11, 12]) writer.write(count, 4);
   const result = decodePlan('WS' + packSharePayload(writer.finish(), 0));
   assert.deepEqual(result.plan.layers, {炎: 9, 乌萨斯: 10, 聚合: 11, 奥术: 12});
+});
+
+test('custom operator skill selections round-trip in share codes and share text without breaking legacy codes', () => {
+  const threeSkillOps = OPERATORS.filter((op) => op.stars >= 6).slice(0, 4);
+  const plan = {
+    ...empty(),
+    name: '自定义技能测试',
+    strategy: STRATEGIES[0].name,
+    ops: [
+      {...newSlot(threeSkillOps[0].name), skill: 1, core: true},
+      {...newSlot(threeSkillOps[1].name), skill: 2, elite: true},
+      {...newSlot(threeSkillOps[2].name), skill: 3},
+      newSlot(threeSkillOps[3].name),
+    ],
+    stages: [
+      {
+        from: 1,
+        to: 4,
+        note: '前期用 1 技能过渡',
+        layers: {},
+        ops: [
+          {...newSlot(threeSkillOps[0].name), skill: 2},
+          newSlot(threeSkillOps[1].name),
+        ],
+      },
+    ],
+  };
+  roundTrip(plan);
+  const text = formatPlanShareText(plan);
+  assert.match(text, /1技/);
+  assert.match(text, /2技/);
+  assert.match(text, /3技/);
+  assert.deepEqual(decodePlan(text)?.plan, plan);
 });

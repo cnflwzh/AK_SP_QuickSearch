@@ -4,7 +4,9 @@ import {
   ADDITIONAL_OPERATORS,
   ALL_COVENANTS,
   BORROW_LIMIT,
+  operatorSkillProfile,
   OWN_OPERATOR_BONUS,
+  resolveOperatorSkill,
   rosterOf,
   TIER_LABELS,
   TIERS,
@@ -31,6 +33,7 @@ import {
   setOperatorRanks,
 } from '../../lib/box/store.ts';
 import {prefersReducedMotion} from '../../lib/ui/dom.ts';
+import {settings} from '../../lib/settings/index.ts';
 import {visibleChromeHeight} from '../components/useScrollDock.ts';
 import {lazyView} from '../../lib/ui/lazyView.ts';
 import {nameScore, normalize} from '../../lib/ui/match.ts';
@@ -70,6 +73,7 @@ import '../workbench.css';
 type CategoryFilter =
   | 'all'
   | 'owned'
+  | 'skill-swap'
   | 'missing'
   | 'e260'
   | 'e2'
@@ -93,7 +97,7 @@ const BRUSHES: readonly {readonly rank: BoxRank; readonly label: string}[] = [
   {rank: 3, label: '精二60'},
   {rank: 2, label: '精二'},
   {rank: 1, label: '精一'},
-  {rank: 0, label: '未练(精0)'},
+  {rank: 0, label: '精0'},
   {rank: BOX_RANK_BORROWED, label: '已借用'},
   {rank: -1, label: '未持有'},
 ];
@@ -111,6 +115,7 @@ const GROUP_MODE_OPTIONS: readonly SelectOption<number>[] = GROUP_MODES.map(
 const FILTER_LABELS: Readonly<Record<CategoryFilter, string>> = {
   all: '全部干员',
   owned: '已持有（全部）',
+  'skill-swap': '已持有 · 建议改技能',
   missing: '未持有（全部）',
   e260: '已持有 · 精二 60',
   e2: '已持有 · 精英二',
@@ -194,6 +199,14 @@ const BUCKET_ACCENT: Readonly<Record<StatusBucketId, string>> = {
 const actions = useQuickrefActions();
 
 const categoryFilter = ref<CategoryFilter>('all');
+watch(
+  () => settings.showSkillRecommendations,
+  (enabled) => {
+    if (!enabled && categoryFilter.value === 'skill-swap') {
+      categoryFilter.value = 'all';
+    }
+  },
+);
 const groupModeIndex = ref(0);
 const groupMode = computed(() => GROUP_MODES[groupModeIndex.value].id);
 const search = ref('');
@@ -284,8 +297,12 @@ const rankCounts = computed(() => {
   let unborrowed = 0;
   let preset = 0;
   let presetSix = 0;
+  let skillSwap = 0;
   for (const op of BOX_OPERATORS) {
     const rank = boxRankOf(operatorBox, op.avatar);
+    if (rank >= 0 && resolveOperatorSkill(op.name)?.differsFromDefault) {
+      skillSwap++;
+    }
     if (rank === 3) e260++;
     else if (rank === 2) e2++;
     else if (rank === 1) e1++;
@@ -315,6 +332,7 @@ const rankCounts = computed(() => {
     e1,
     e2,
     e260,
+    skillSwap,
     activatedPct: total ? Math.round((activated / total) * 100) : 0,
     wE260: pct(e260),
     wE2: pct(e2),
@@ -322,8 +340,124 @@ const rankCounts = computed(() => {
     wE0: pct(e0),
     wBorrowed: pct(borrowed),
     wPreset: pct(preset),
+    wUnborrowed: pct(unborrowed),
   };
 });
+
+interface BarSegment {
+  readonly id: StatusBucketId;
+  readonly cls: string;
+  readonly accent: string;
+  readonly label: string;
+  readonly detail: string;
+  readonly count: number;
+  readonly width: number;
+  readonly centerPct: number;
+  readonly pctText: string;
+}
+
+const hoveredSegmentId = ref<StatusBucketId | null>(null);
+
+const barSegments = computed<readonly BarSegment[]>(() => {
+  const c = rankCounts.value;
+  const raw: {
+    id: StatusBucketId;
+    cls: string;
+    label: string;
+    detail: string;
+    count: number;
+    width: number;
+  }[] = [
+    {
+      id: 'e260',
+      cls: 'seg-r3',
+      label: '精二 60',
+      detail: `满加成（${BONUS_TEXT_E260}）`,
+      count: c.e260,
+      width: c.wE260,
+    },
+    {
+      id: 'e2',
+      cls: 'seg-r2',
+      label: '精英二',
+      detail: `已激活（${BONUS_TEXT_E2}）`,
+      count: c.e2,
+      width: c.wE2,
+    },
+    {
+      id: 'e1',
+      cls: 'seg-r1',
+      label: '精英一',
+      detail: `已激活（${BONUS_TEXT_E1}）`,
+      count: c.e1,
+      width: c.wE1,
+    },
+    {
+      id: 'e0',
+      cls: 'seg-r0',
+      label: '未练(精0)',
+      detail: '已持有 · 未激活加成',
+      count: c.e0,
+      width: c.wE0,
+    },
+    {
+      id: 'borrowed',
+      cls: 'seg-rborrowed',
+      label: '已借用 6★',
+      detail: '助战本体 · 等效精0',
+      count: c.borrowed,
+      width: c.wBorrowed,
+    },
+    {
+      id: 'preset',
+      cls: 'seg-rpreset',
+      label: '系统预设',
+      detail: '免借直出 · 本体0加成',
+      count: c.preset,
+      width: c.wPreset,
+    },
+    {
+      id: 'unborrowed',
+      cls: 'seg-runborrowed',
+      label: '可借用 6★',
+      detail: '未借则原型替补',
+      count: c.unborrowed,
+      width: c.wUnborrowed,
+    },
+  ];
+  let cursor = 0;
+  const result: BarSegment[] = [];
+  for (const item of raw) {
+    if (item.count <= 0) continue;
+    const centerPct = cursor + item.width / 2;
+    cursor += item.width;
+    const pctVal = c.total ? (item.count / c.total) * 100 : 0;
+    const pctText =
+      pctVal > 0 && pctVal < 1 ? '<1%' : `${Math.round(pctVal * 10) / 10}%`;
+    result.push({
+      ...item,
+      accent: BUCKET_ACCENT[item.id],
+      centerPct,
+      pctText,
+    });
+  }
+  return result;
+});
+
+const activeBarSegment = computed(
+  () =>
+    barSegments.value.find((seg) => seg.id === hoveredSegmentId.value) ?? null,
+);
+
+function onBarFocusOut(event: FocusEvent): void {
+  if (!(
+    event.currentTarget instanceof Element &&
+    event.relatedTarget instanceof Node &&
+    event.currentTarget.contains(event.relatedTarget)
+  )) {
+    hoveredSegmentId.value = null;
+  }
+}
 
 const ownedTiers = computed(() => [
   {
@@ -359,6 +493,12 @@ const ownedTiers = computed(() => [
 function matchesCategory(op: Operator, filter: CategoryFilter): boolean {
   if (filter === 'all') return true;
   if (filter === 'owned') return opRank(op) >= 0;
+  if (filter === 'skill-swap') {
+    return (
+      opRank(op) >= 0 &&
+      Boolean(resolveOperatorSkill(op.name)?.differsFromDefault)
+    );
+  }
   if (filter === 'missing') return opRank(op) < 0;
   return opBucketId(op) === filter;
 }
@@ -373,6 +513,11 @@ const filteredOperators = computed(() => {
       (!q ||
         nameScore(op.name, q) > 0 ||
         op.covenants.some((c) => nameScore(c, q) > 0) ||
+        Boolean(
+          operatorSkillProfile(op.name)?.skills.some(
+            (sk) => nameScore(sk.name, q) > 0,
+          ),
+        ) ||
         (Boolean(op.backupOperator) && nameScore(op.backupOperator!, q) > 0)),
   );
 });
@@ -652,33 +797,56 @@ function resetFilters(): void {
           tone="danger"
           :message="`旧记录超出 ${rankCounts.borrowed - BORROW_LIMIT} 个助战名额，请在「已借用」列表取消多出的选择。`" />
         <div
-          class="bx-stacked-bar"
-          role="img"
-          :aria-label="`精二60 ${rankCounts.e260} 名，精二 ${rankCounts.e2} 名，精一 ${rankCounts.e1} 名，未练精0 ${rankCounts.e0} 名，助战已借用 ${rankCounts.borrowed} 名，未借6星 ${rankCounts.unborrowed} 名，系统预设 ${rankCounts.preset} 名`">
-          <i
-            v-if="rankCounts.wE260 > 0"
-            class="seg-r3"
-            :style="{width: `${rankCounts.wE260}%`}"></i>
-          <i
-            v-if="rankCounts.wE2 > 0"
-            class="seg-r2"
-            :style="{width: `${rankCounts.wE2}%`}"></i>
-          <i
-            v-if="rankCounts.wE1 > 0"
-            class="seg-r1"
-            :style="{width: `${rankCounts.wE1}%`}"></i>
-          <i
-            v-if="rankCounts.wE0 > 0"
-            class="seg-r0"
-            :style="{width: `${rankCounts.wE0}%`}"></i>
-          <i
-            v-if="rankCounts.wBorrowed > 0"
-            class="seg-rborrowed"
-            :style="{width: `${rankCounts.wBorrowed}%`}"></i>
-          <i
-            v-if="rankCounts.wPreset > 0"
-            class="seg-rpreset"
-            :style="{width: `${rankCounts.wPreset}%`}"></i>
+          class="bx-stacked-wrap"
+          @pointerleave="hoveredSegmentId = null"
+          @focusout="onBarFocusOut">
+          <Transition name="bx-tip">
+            <div
+              v-if="activeBarSegment"
+              class="bx-bar-popover"
+              role="status"
+              :style="{
+                '--seg-pct': activeBarSegment.centerPct.toFixed(2),
+                '--seg-c': activeBarSegment.accent,
+              }">
+              <i
+                :class="[
+                  'bx-tip-dot',
+                  {'is-dashed': activeBarSegment.id === 'unborrowed'},
+                ]"
+                aria-hidden="true" />
+              <b>{{ activeBarSegment.label }}</b>
+              <span class="bx-tip-num">
+                {{ activeBarSegment.count }} / {{ rankCounts.total }} 名（{{
+                  activeBarSegment.pctText
+                }}）
+              </span>
+              <span class="bx-tip-detail">{{ activeBarSegment.detail }}</span>
+            </div>
+          </Transition>
+          <div
+            :class="['bx-stacked-bar', {'is-hovering': !!activeBarSegment}]"
+            role="group"
+            aria-label="固定干员练度与来源占比（悬停查看明细，点击筛选分类）">
+            <button
+              v-for="seg in barSegments"
+              :key="seg.id"
+              type="button"
+              :class="[
+                'bx-bar-seg',
+                seg.cls,
+                {
+                  'is-hovered': hoveredSegmentId === seg.id,
+                  'is-filtered': categoryFilter === seg.id,
+                },
+              ]"
+              :style="{width: `${seg.width}%`}"
+              :aria-label="`${seg.label}：${seg.count} 名（${seg.pctText}），${seg.detail}。点击筛选`"
+              :aria-pressed="categoryFilter === seg.id"
+              @pointerenter="hoveredSegmentId = seg.id"
+              @focus="hoveredSegmentId = seg.id"
+              @click="toggleCategory(seg.id)" />
+          </div>
         </div>
 
         <BoxSyncPanel v-if="syncOpen && hasAnyBox" @close="syncOpen = false" />
@@ -698,13 +866,31 @@ function resetFilters(): void {
                 一、已持有
                 <b>{{ rankCounts.owned }}</b>
               </span>
-              <button
-                type="button"
-                :class="['bx-scope-btn', {on: categoryFilter === 'owned'}]"
-                :aria-pressed="categoryFilter === 'owned'"
-                @click="toggleCategory('owned')">
-                只看已持有
-              </button>
+              <span class="bx-pillar-actions">
+                <button
+                  v-if="
+                    settings.showSkillRecommendations &&
+                    rankCounts.skillSwap > 0
+                  "
+                  type="button"
+                  :class="[
+                    'bx-scope-btn',
+                    'bx-swap-btn',
+                    {on: categoryFilter === 'skill-swap'},
+                  ]"
+                  :aria-pressed="categoryFilter === 'skill-swap'"
+                  title="筛选已持有且推荐技能与固定池默认技能不同的干员，便于开局前在物资调配处统一切换"
+                  @click="toggleCategory('skill-swap')">
+                  建议改技 {{ rankCounts.skillSwap }}
+                </button>
+                <button
+                  type="button"
+                  :class="['bx-scope-btn', {on: categoryFilter === 'owned'}]"
+                  :aria-pressed="categoryFilter === 'owned'"
+                  @click="toggleCategory('owned')">
+                  只看已持有
+                </button>
+              </span>
             </div>
             <div class="bx-owned-row">
               <button
@@ -961,11 +1147,11 @@ function resetFilters(): void {
             <section
               ref="editorBar"
               tabindex="-1"
-              class="nc bx-editor-bar"
+              class="bx-editor-bar"
               aria-label="画笔标注模式工具栏">
               <div class="bx-editor-row">
                 <div class="bx-brush">
-                  <span class="bx-edit-badge">标注模式</span>
+                  <span class="bx-edit-badge">画笔</span>
                   <Segmented
                     :labels="brushes.map((b) => b.label)"
                     :active="brushIndex"
@@ -973,46 +1159,43 @@ function resetFilters(): void {
                     @change="brushIndex = $event" />
                 </div>
                 <div class="bx-actions">
+                  <span
+                    v-if="isBorrowBrush"
+                    :class="[
+                      'bx-borrow-inline',
+                      {over: rankCounts.borrowed > BORROW_LIMIT},
+                    ]"
+                    :title="`「已借用」仅适用于 ${BORROWABLE_SIX_STARS.length} 名非特许 6★，局内等效精0`">
+                    已借
+                    <b>{{ rankCounts.borrowed }}/{{ BORROW_LIMIT }}</b>
+                  </span>
                   <ConfirmButton
                     v-if="currentBrush === -1"
-                    label="当前列表全标「未持有」"
-                    :confirm-label="`清除筛选内 ${brushTargets.length} 人的标记`"
+                    label="全标未持"
+                    :confirm-label="`清除 ${brushTargets.length} 人`"
                     :disabled="!brushTargets.length"
                     :reset-key="brushTargets"
                     @confirm="applyBrushToVisible" />
                   <button
                     v-else
                     type="button"
-                    class="btn"
+                    class="btn bx-batch-btn"
                     :disabled="!brushTargets.length"
+                    :title="`将当前筛选内的 ${brushTargets.length} 名干员全部标为「${brushes[brushIndex].label}」`"
                     @click="applyBrushToVisible">
-                    当前列表全标「{{ brushes[brushIndex].label }}」
+                    <span class="bx-act-wide">
+                      全标「{{ brushes[brushIndex].label }}」
+                    </span>
+                    <span class="bx-act-short">全标</span>
                   </button>
                   <ConfirmButton
                     v-if="hasAnyMarked"
-                    label="清空全部"
+                    label="清空"
                     confirm-label="确认清空"
                     :reset-key="`${rosterSource}:${editMode}`"
                     @confirm="confirmClearAll" />
-                  <button type="button" class="btn p" @click="toggleEditMode">
-                    完成编辑
-                  </button>
                 </div>
               </div>
-              <p class="bx-editor-hint">
-                <template v-if="isBorrowBrush">
-                  「已借用」画笔适用于
-                  {{ BORROWABLE_SIX_STARS.length }}
-                  名非特许六星，批量标记会跳过已持有干员（当前已借
-                  <b>{{ rankCounts.borrowed }} / {{ BORROW_LIMIT }}</b>
-                  名）；借用干员在局内无自持加成，属性等效精0。
-                </template>
-                <template v-else>
-                  点干员卡片标为「{{
-                    brushes[brushIndex]?.label ?? ''
-                  }}」，再点一次退回未持有。
-                </template>
-              </p>
             </section>
           </div>
         </div>
@@ -1274,18 +1457,42 @@ function resetFilters(): void {
   white-space: nowrap;
 }
 
+.bx-stacked-wrap {
+  position: relative;
+  padding-block: 4px;
+  margin-block: -4px;
+}
 .bx-stacked-bar {
   display: flex;
-  height: 8px;
-  border-radius: 999px;
+  height: 11px;
+  border-radius: var(--r-pill);
   overflow: hidden;
   background: var(--surface2);
   border: 1px solid var(--line);
 }
-.bx-stacked-bar i {
+.bx-bar-seg {
   display: block;
   height: 100%;
-  transition: width 0.22s ease;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  transition:
+    width 0.22s ease,
+    opacity 0.14s ease,
+    filter 0.14s ease;
+}
+.bx-stacked-bar.is-hovering .bx-bar-seg:not(.is-hovered) {
+  opacity: 0.45;
+}
+.bx-bar-seg.is-hovered,
+.bx-bar-seg.is-filtered {
+  filter: saturate(1.12) brightness(1.04);
+}
+.bx-bar-seg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .bx-stacked-bar .seg-r3 {
   background: var(--bx-r3);
@@ -1303,7 +1510,70 @@ function resetFilters(): void {
   background: var(--bx-borrowed);
 }
 .bx-stacked-bar .seg-rpreset {
-  background: color-mix(in srgb, var(--bx-preset) 72%, var(--surface2));
+  background: color-mix(in srgb, var(--bx-preset) 78%, var(--surface2));
+}
+.bx-stacked-bar .seg-runborrowed {
+  background: color-mix(in srgb, var(--bx-unborrowed) 36%, var(--surface2));
+}
+.bx-bar-popover {
+  --seg-pct: 50;
+  --seg-c: var(--teal);
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: calc(var(--seg-pct) * 1%);
+  transform: translateX(calc(var(--seg-pct) * -1%));
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  max-width: min(100%, 420px);
+  padding: 5px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid color-mix(in srgb, var(--seg-c) 45%, var(--line2));
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: var(--qr-card-shadow);
+  pointer-events: none;
+}
+.bx-tip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--seg-c);
+}
+.bx-tip-dot.is-dashed {
+  background: transparent;
+  border: 1.5px dashed var(--seg-c);
+}
+.bx-bar-popover b {
+  font-weight: 700;
+  color: var(--ink);
+}
+.bx-tip-num {
+  font: 700 12px var(--fn);
+  color: var(--seg-c);
+}
+.bx-tip-detail {
+  color: var(--ink2);
+  font-size: 11px;
+}
+@container box-tools (max-width: 480px) {
+  .bx-bar-popover {
+    white-space: normal;
+  }
+}
+.bx-tip-enter-active,
+.bx-tip-leave-active {
+  transition: opacity 0.14s ease;
+}
+.bx-tip-enter-from,
+.bx-tip-leave-to {
+  opacity: 0;
 }
 
 /* ---------- 两大分类分区（一、已持有 / 二、未持有） ---------- */
@@ -1605,56 +1875,133 @@ function resetFilters(): void {
   transform: translateY(0);
 }
 
-/* ---------- 可开关的编辑画笔工具栏（内嵌于统一吸顶栏，零重叠） ---------- */
+/* ---------- 可开关的编辑画笔工具栏（单行紧凑调色盘，全面收紧标注态吸顶高度） ---------- */
+.bx-tool.is-edit :deep(.sticky-toolbar) {
+  margin-bottom: 6px;
+  padding-block: 2px 4px;
+}
+.bx-tool.is-edit :deep(.sticky-toolbar-inner) {
+  gap: 3px;
+}
+.bx-tool.is-edit :deep(.rs-top-row) {
+  gap: 4px 8px;
+}
+.bx-tool.is-edit :deep(.rs-top-row .subtabs.is-l2 .subtabs-btn) {
+  min-height: 34px;
+  padding-block: 3px;
+  font-size: 12.5px;
+}
+.bx-tool.is-edit :deep(.rs-top-row .seg button),
+.bx-tool.is-edit .bx-inline-edit-btn {
+  min-height: 34px;
+  padding-block: 3px;
+}
+.bx-tool.is-edit .bx-filter-row {
+  padding-top: 0;
+  gap: 6px;
+}
+.bx-tool.is-edit :deep(.rs-bar) {
+  padding-top: 0;
+  border-top: 0;
+  gap: 6px;
+}
+.bx-tool.is-edit .bx-search,
+.bx-tool.is-edit :deep(.rs-search) {
+  --search-control-height: 34px;
+}
+.bx-tool.is-edit .bx-search :deep(.q-search-input),
+.bx-tool.is-edit :deep(.rs-search .q-search-input) {
+  padding-block: 4px;
+  font-size: 12.5px;
+}
+.bx-tool.is-edit :deep(.q-select-trigger) {
+  min-height: 34px;
+  padding-block: 3px;
+}
 .bx-editor-bar {
-  display: grid;
-  gap: 7px;
-  margin-top: 2px;
-  padding: 9px 12px;
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  margin-top: 0;
+  padding: 2px 5px;
+  border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line));
   border-left: 3px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
 }
 .bx-editor-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 .bx-brush {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.bx-brush::-webkit-scrollbar {
+  display: none;
+}
+.bx-brush :deep(.seg) {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.bx-brush :deep(.seg button) {
+  min-height: 34px;
+  padding: 3px 9px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 .bx-edit-badge {
-  padding: 3px 8px;
+  flex: none;
+  padding: 2px 7px;
   border-radius: var(--r-xs);
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
 }
-.bx-editor-hint {
-  font-size: 12px;
-  color: var(--ink2);
-}
-.bx-editor-hint b {
-  font: 700 13px var(--fn);
+.bx-borrow-inline {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--bx-borrowed) 14%, var(--surface));
   color: var(--bx-borrowed);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bx-borrow-inline b {
+  font: 700 12px var(--fn);
+}
+.bx-borrow-inline.over {
+  background: color-mix(in srgb, var(--red) 15%, var(--surface));
+  color: var(--red);
+}
+.bx-act-short {
+  display: none;
 }
 .bx-tool :deep(.bx-actions) {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
-.bx-tool :deep(.bx-actions .btn) {
+.bx-tool :deep(.bx-actions button) {
   min-height: 34px;
-  padding: 4px 10px;
-  font-size: 12.5px;
+  padding: 3px 9px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 /* ---------- 精简筛选栏（与上方来源切换栏左边缘严格齐平） ---------- */
@@ -1853,25 +2200,28 @@ function resetFilters(): void {
     right: 6px;
   }
 }
-@container box-tools (max-width: 520px) {
-  .bx-editor-bar {
-    padding: 8px;
-  }
-  .bx-brush {
-    width: 100%;
-  }
-  .bx-edit-badge {
+@container box-tools (max-width: 620px) {
+  .bx-edit-badge,
+  .bx-act-wide {
     display: none;
   }
+  .bx-act-short {
+    display: inline;
+  }
+  .bx-editor-bar {
+    padding: 2px 4px;
+  }
   .bx-brush :deep(.seg) {
-    flex: 1;
-    gap: 2px;
+    gap: 1px;
   }
   .bx-brush :deep(.seg button) {
-    flex: auto;
-    min-height: 34px;
-    padding-inline: 4px;
+    padding-inline: 6px;
   }
+  .bx-tool :deep(.bx-actions button) {
+    padding-inline: 8px;
+  }
+}
+@container box-tools (max-width: 520px) {
   .bx-grid {
     grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
     gap: 6px;
@@ -1904,14 +2254,12 @@ function resetFilters(): void {
     font-size: 15.5px;
   }
   .bx-editor-bar {
-    padding: 7px 10px;
-    gap: 5px;
+    padding: 2px 5px;
   }
   .bx-inline-edit-btn {
     min-height: 34px;
     padding: 3px 9px;
   }
-  .bx-editor-hint,
   .bx-group-desc {
     display: none;
   }
@@ -1923,13 +2271,17 @@ function resetFilters(): void {
 @media (prefers-reduced-motion: reduce) {
   .bx-drawer,
   .bx-drawer-inner > *,
-  .bx-stacked-bar i {
+  .bx-bar-seg,
+  .bx-tip-enter-active,
+  .bx-tip-leave-active {
     transition: none !important;
   }
 }
 :global(:root[data-motion='reduce'] .bx-drawer),
 :global(:root[data-motion='reduce'] .bx-drawer-inner > *),
-:global(:root[data-motion='reduce'] .bx-stacked-bar i) {
+:global(:root[data-motion='reduce'] .bx-bar-seg),
+:global(:root[data-motion='reduce'] .bx-tip-enter-active),
+:global(:root[data-motion='reduce'] .bx-tip-leave-active) {
   transition: none !important;
 }
 </style>

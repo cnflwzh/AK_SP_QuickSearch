@@ -1,15 +1,28 @@
 <script setup lang="ts">
+import {computed} from 'vue';
 import {operatorWikiUrl} from '../../lib/prts/prts.ts';
 import {settings} from '../../lib/settings/index.ts';
 import {useWikiPanel} from '../wikiPanel.ts';
 
-/** 干员卡片和详情共用的 Wiki 外链，name 为完整干员名称。 */
-const props = defineProps<{name: string}>();
+/** 干员卡片和详情共用的 Wiki 外链，name 为完整干员名称；external 为 true 时始终打开新标签页。 */
+const props = withDefaults(
+  defineProps<{
+    name: string;
+    section?: string;
+    label?: string;
+    external?: boolean;
+  }>(),
+  {section: undefined, label: 'PRTS', external: false},
+);
 const wikiPanel = useWikiPanel();
+const useSplit = computed(
+  () => !props.external && Boolean(wikiPanel?.available.value),
+);
 
-/** 宽屏点击或触摸进入侧栏；组合键和窄屏继续使用原生外链。 */
+/** 宽屏点击或触摸进入侧栏；组合键、external 模式和窄屏继续使用原生外链。 */
 function openWiki(event: MouseEvent): void {
   if (
+    props.external ||
     event.button !== 0 ||
     event.ctrlKey ||
     event.metaKey ||
@@ -17,7 +30,7 @@ function openWiki(event: MouseEvent): void {
     event.altKey
   )
     return;
-  if (wikiPanel?.open(props.name)) {
+  if (wikiPanel?.open(props.name, props.section)) {
     event.preventDefault();
   }
 }
@@ -26,18 +39,18 @@ function openWiki(event: MouseEvent): void {
 <template>
   <a
     v-if="settings.showWikiLinks"
-    :href="operatorWikiUrl(name)"
+    :href="operatorWikiUrl(name, section)"
     class="prts-link"
     target="_blank"
     rel="noopener noreferrer"
-    :aria-label="`${wikiPanel?.available.value ? '在右侧打开' : '在新标签页打开'}${name}的 PRTS Wiki`"
-    :title="`${name} · PRTS Wiki（${wikiPanel?.available.value ? '右侧阅读' : '新标签页'}）`"
+    :aria-label="`${useSplit ? '在右侧打开' : '在新标签页打开'}${name}的 PRTS Wiki${section ? `（${section}）` : ''}`"
+    :title="`${name} · PRTS Wiki${section ? ` #${section}` : ''}（${useSplit ? '右侧阅读' : '新标签页'}）`"
     :data-op="name"
     data-peek="off"
     data-prts-link
     @click.stop="openWiki"
     @auxclick.stop>
-    PRTS
+    {{ label }}
     <svg
       viewBox="0 0 16 16"
       width="12"

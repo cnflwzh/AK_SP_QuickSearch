@@ -4,11 +4,17 @@ import NavigationLink from './NavigationLink.vue';
 import PrtsLink from './PrtsLink.vue';
 import {cardLocation} from '../../router/navigation.ts';
 import {TIER_LABELS, type Operator} from '../../../data/index.ts';
-import {avatarSrc} from '../../lib/ui/assets.ts';
+import {avatarSrc, skillIconSrc} from '../../lib/ui/assets.ts';
 import {settings} from '../../lib/settings/index.ts';
 import {fx} from '../format.ts';
 import {useQuickrefActions} from '../state.ts';
-import {inRun, isRunBannedOp, runAltTargets, runSlotMap} from '../planStore.ts';
+import {
+  inRun,
+  isRunBannedOp,
+  resolveRunOperatorSkill,
+  runAltTargets,
+  runSlotMap,
+} from '../planStore.ts';
 import Chip from './Chip.vue';
 import GlossaryText from './GlossaryText.vue';
 import {useWikiPanel} from '../wikiPanel.ts';
@@ -22,6 +28,9 @@ const props = defineProps<{
 const actions = useQuickrefActions();
 const wikiPanel = useWikiPanel();
 const runSlot = computed(() => runSlotMap.value.get(props.operator.name));
+const resolvedSkill = computed(() =>
+  resolveRunOperatorSkill(props.operator.name),
+);
 const altTargets = computed(
   () => runAltTargets.value.get(props.operator.name) ?? [],
 );
@@ -50,7 +59,12 @@ const wikiSelected = computed(
     ]"
     :data-key="`op:${operator.name}`"
     :data-t="operator.tier"
-    :data-op="operator.name">
+    :data-op="operator.name"
+    :data-op-skill="
+      settings.showSkillRecommendations && resolvedSkill?.isOverride
+        ? resolvedSkill.meta.index
+        : undefined
+    ">
     <NavigationLink
       class="operator-card-main"
       :to="cardLocation('op', operator.name)"
@@ -94,6 +108,31 @@ const wikiSelected = computed(
               class="op-type-label"
               :text="operator.type"
               :focusable="false" />
+            <span
+              v-if="
+                settings.showSkillRecommendations &&
+                resolvedSkill &&
+                resolvedSkill.profile.skills.length > 1
+              "
+              :class="[
+                'op-sk-pill',
+                {
+                  override: resolvedSkill.isOverride,
+                  swap: resolvedSkill.differsFromDefault,
+                },
+              ]"
+              :title="`推荐携带 ${resolvedSkill.meta.index}技能「${resolvedSkill.meta.name}」${resolvedSkill.differsFromDefault ? `（系统默认 ${resolvedSkill.profile.defaultSkill}技能，自持建议在调配处切换）` : ''}`">
+              <img
+                v-if="skillIconSrc(resolvedSkill.meta.icon)"
+                :src="skillIconSrc(resolvedSkill.meta.icon)"
+                alt=""
+                width="14"
+                height="14"
+                loading="lazy"
+                decoding="async" />
+              <b>{{ resolvedSkill.meta.index }}技</b>
+              <span class="op-sk-name">{{ resolvedSkill.meta.name }}</span>
+            </span>
             <span v-if="eliteMatched" class="tag a op-elite-hit">精锐词条</span>
           </div>
         </div>
@@ -216,6 +255,64 @@ const wikiSelected = computed(
 .op-elite-hit {
   font-size: 10.5px;
   padding: 0 5px;
+}
+.op-sk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1px 5px 1px 2px;
+  border-radius: var(--r-xs, 4px);
+  border: 1px solid color-mix(in srgb, var(--line2) 85%, transparent);
+  background: var(--surface2);
+  color: var(--ink2);
+  font-size: 11px;
+  line-height: 1.3;
+}
+.op-sk-pill.swap {
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface2));
+}
+.op-sk-pill.override {
+  border-color: color-mix(in srgb, var(--teal) 45%, var(--line));
+  background: color-mix(in srgb, var(--teal) 9%, var(--surface2));
+}
+.op-sk-pill img {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  object-fit: cover;
+}
+.op-sk-pill b {
+  flex: none;
+  font: 700 10.5px/1.2 var(--fn);
+  color: var(--ink);
+}
+.op-sk-pill.swap b {
+  color: var(--accent);
+}
+.op-sk-pill.override b {
+  color: var(--teal);
+}
+.op-sk-name {
+  min-width: 0;
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink2);
+  font-size: 10.5px;
+}
+@media (max-height: 600px), (max-width: 420px) {
+  .op-sk-name {
+    display: none;
+  }
+  .op-sk-pill {
+    padding-right: 4px;
+  }
 }
 .op-tx {
   padding-top: 7px;

@@ -10,6 +10,7 @@ import {
   TIER_LABELS,
   TRAINING,
   operatorRolesAtElite,
+  operatorSkillProfile,
   rolesForTraining,
   type Bounty,
   type Equipment,
@@ -168,11 +169,16 @@ function tierSearchTerms(tier: number): string[] {
 
 function operatorDocument(op: Operator, elite: boolean): SearchDocument {
   const roles = elite ? (op.roles ?? []) : operatorRolesAtElite(op, false);
+  const skillNames =
+    operatorSkillProfile(op.name)
+      ?.skills.map((s) => s.name)
+      .join('|') ?? '';
+  const traitBody = elite ? `${op.trait}|${op.elite}` : op.trait;
   return {
     name: op.name,
     terms: [...op.covenants, ...roles, op.type, `${op.tier}阶`],
     exactTerms: tierSearchTerms(op.tier),
-    body: normalize(elite ? `${op.trait}|${op.elite}` : op.trait),
+    body: normalize(skillNames ? `${traitBody}|${skillNames}` : traitBody),
   };
 }
 const fullOperator = indexByItem((op: Operator) => operatorDocument(op, true));

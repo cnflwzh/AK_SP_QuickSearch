@@ -202,7 +202,6 @@
 .ra-overlay-header > button { flex-shrink: 0; }
 .ra-overlay-body { padding: 14px 16px; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; overscroll-behavior: contain; }
 .ra-overlay.wide .ra-overlay-body { height: min(72dvh, 640px, calc(var(--ra-viewport-height, 100dvh) - 100px)); display: flex; flex-direction: column; }
-html:has(dialog.ra-overlay[open]) { overflow: hidden; }
 
 /* ---------- 选择器 ---------- */
 .ra-picker { display: flex; flex: 1; flex-direction: column; min-height: 0; gap: 6px; }
@@ -216,7 +215,7 @@ html:has(dialog.ra-overlay[open]) { overflow: hidden; }
 .ra-picker-notice { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--teal); font-weight: 600; }
 .ra-picker-grid { display: grid; flex: 1; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 6px; overflow-y: auto; min-height: 0; padding: 2px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; overscroll-behavior: contain; }
 .ra-picker-footer { display: grid; gap: 8px; flex-shrink: 0; padding-top: 8px; border-top: 1px solid var(--line); }
-.ra-picker-selected { display: flex; flex-wrap: wrap; gap: 6px; max-height: 72px; overflow-y: auto; }
+.ra-picker-selected { display: flex; flex-wrap: wrap; gap: 6px; max-height: 72px; overflow-y: auto; overscroll-behavior: contain; }
 .ra-picker-selected button { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; min-height: 32px; padding: 3px 7px 3px 4px; border: 1px solid var(--line2); border-radius: var(--r-inner); color: var(--ink); background: var(--surface2); font: 11px var(--fb); }
 .ra-picker-selected img { flex: 0 0 22px; border-radius: var(--r-2xs); }
 .ra-picker-selected button > span:first-of-type { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

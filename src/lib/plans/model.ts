@@ -8,6 +8,9 @@ import {
   PLAN_OPERATOR,
   STRATEGY,
   buildByName,
+  isValidSkillNumber,
+  operatorSkillProfile,
+  type SkillNumber,
 } from '../../../data/index.ts';
 /** 成型阵容与每个阶段独立计算人数。 */
 export const MAX_OPS = 20;
@@ -29,6 +32,7 @@ export interface PlanOp {
   name: string;
   elite: boolean;
   core: boolean;
+  skill?: SkillNumber;
   eq: string[];
   alt: string[];
 }
@@ -64,7 +68,8 @@ export function readPlanIcon(value: unknown): PlanIcon | undefined {
   )
     return;
   const kind = value.kind as PlanIcon['kind'];
-  const catalog = kind === 'operator' ? PLAN_OPERATOR : PLAN_ICON_CATALOGS[kind];
+  const catalog =
+    kind === 'operator' ? PLAN_OPERATOR : PLAN_ICON_CATALOGS[kind];
   if (Object.hasOwn(catalog, value.name)) return {kind, name: value.name};
 }
 
@@ -100,7 +105,11 @@ export interface Plan {
 export function usesLayers(name: string): boolean {
   if (!Object.hasOwn(COVENANTS, name)) return false;
   const covenant = COVENANTS[name];
-  return !!(covenant.scaling.length || covenant.layerBreakpoints?.length || covenant.cycleReward);
+  return !!(
+    covenant.scaling.length ||
+    covenant.layerBreakpoints?.length ||
+    covenant.cycleReward
+  );
 }
 const clampLayers = (n: unknown): number =>
   typeof n === 'number' || typeof n === 'string'
@@ -159,6 +168,7 @@ function lineupContent(lineup: Pick<Plan, 'ops' | 'note' | 'layers'>) {
       slot.core,
       slot.eq,
       slot.alt,
+      ...(slot.skill ? [slot.skill] : []),
     ]),
     lineup.note,
     Object.entries(cleanLayers(lineup.layers)).sort(([a], [b]) =>
@@ -256,6 +266,14 @@ export function cleanStages(value: unknown): PlanStage[] {
   return stages;
 }
 
+export function cleanOpSkill(
+  opName: string,
+  value: unknown,
+): SkillNumber | undefined {
+  const max = operatorSkillProfile(opName)?.skills.length ?? 3;
+  return isValidSkillNumber(value, max) ? value : undefined;
+}
+
 /** 规范化干员数据；旧存档未记录核心标记时继承预设，显式取消的标记保留为 false。 */
 export function cleanOps(
   value: unknown,
@@ -267,6 +285,7 @@ export function cleanOps(
   for (const slot of value) {
     if (!record(slot) || !knownOp(slot.name) || seen.has(slot.name)) continue;
     seen.add(slot.name);
+    const skill = cleanOpSkill(slot.name, slot.skill);
     result.push({
       name: slot.name,
       elite: !!slot.elite,
@@ -274,6 +293,7 @@ export function cleanOps(
         typeof slot.core === 'boolean'
           ? slot.core
           : defaultCores.includes(slot.name),
+      ...(skill ? {skill} : {}),
       eq: Array.isArray(slot.eq)
         ? slot.eq.filter(knownEq).slice(0, MAX_EQ)
         : [],

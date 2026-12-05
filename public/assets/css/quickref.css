@@ -1275,15 +1275,25 @@ body:has(.sticky-toolbar.is-stuck) .qbar.is-scrolled:not(.is-tucked) {
 
 .tile-avatar { position: relative; flex: none; }
 
-.tile span {
+.tile .tile-name,
+.tile > span:not(.dots) {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   width: 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  line-height: 1.22;
+  min-height: 1.22em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 auto;
 }
 
 .tile .dots {
+  margin-top: auto;
   display: flex;
   gap: 2px;
   justify-content: center;
@@ -3663,7 +3673,7 @@ mark {
 .eq-filter-bar .filter-clear { min-height: 34px; }
 .eq-filter-bar .eq-craft-toggle { color: var(--ink2); }
 .eq-filter-bar .eq-craft-toggle.on { border-color: var(--teal); background: var(--teal); color: #fff; }
-.eq-craft-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--line2); border-radius: var(--r-md); background: var(--surface2); }
+.eq-craft-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin: 2px 0 0; padding: 7px 10px; border: 1px solid var(--line2); border-radius: var(--r-md); background: var(--surface2); }
 .eq-craft-count { color: var(--ink2); font-size: 12px; }
 .eq-craft-clear { min-height: 34px; padding: 2px 8px; border: 1px solid var(--line2); border-radius: var(--r-inner); background: var(--surface); color: var(--ink2); font: inherit; font-size: 12px; cursor: pointer; }
 .eq-craft-clear:disabled { opacity: .6; cursor: default; }
@@ -3672,7 +3682,7 @@ mark {
 .eq-craft-pill img { flex: none; object-fit: contain; }
 .eq-craft-pill:hover, .eq-craft-clear:enabled:hover { border-color: var(--accent); }
 .eq-craft-pill.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 85%, var(--ink)); color: var(--accent-ink); font-weight: 700; }
-.eq-craft-results { display: grid; gap: 8px; padding-top: 8px; border-top: 1px dashed var(--line2); }
+.eq-craft-results { display: grid; gap: 8px; padding-top: 8px; border-top: 1px dashed var(--line2); max-height: min(34vh, 220px); max-height: min(34dvh, 220px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .eq-craft-group { min-width: 0; display: grid; gap: 4px; padding: 6px 8px; }
 .eq-craft-group.ready:has(.eq-craft-row) { background: var(--teal-soft); border-radius: var(--r-inner); }
 .eq-craft-row, .eq-craft-formula { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: 4px; font-size: 12.5px; }
@@ -3691,10 +3701,10 @@ mark {
   .eq-craft-effect { flex-basis: 100%; }
 }
 @media (max-height: 600px) {
-  .eq-craft-bar { gap: 4px; padding: 4px 8px; margin-bottom: 8px; }
+  .eq-craft-bar { gap: 4px; padding: 4px 8px; margin-bottom: 0; }
   /* 矮窗保留一行散件，可横向滑动查看后续选项。 */
-  .eq-craft-pills { flex-wrap: nowrap; overflow-x: auto; padding-block: 2px; scrollbar-width: thin; }
-  .eq-craft-results { gap: 4px; padding-top: 4px; }
+  .eq-craft-pills { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; padding-block: 2px; scrollbar-width: thin; }
+  .eq-craft-results { gap: 4px; padding-top: 4px; max-height: min(30dvh, 110px); }
   .eq-craft-group { padding-block: 4px; }
   .eq-craft-list-heading { margin: 8px 0 5px; }
 }

@@ -7,11 +7,7 @@ import {
   unpackSharePayload,
 } from './shareCodec.ts';
 import {canShareViaQr, encodePlan, shareUrl, type Shared} from './sharing.ts';
-import {
-  guidePlanFields,
-  sklandUrl,
-  type SklandGuide,
-} from './skland.ts';
+import {guidePlanFields, sklandUrl, type SklandGuide} from './skland.ts';
 
 export {readGuideReference, type GuideReference} from './guideReference.ts';
 
@@ -19,10 +15,11 @@ export {readGuideReference, type GuideReference} from './guideReference.ts';
 function shareFields(plan: Shared): Shared {
   function lineup(section: Pick<Shared, 'ops' | 'note' | 'layers'>) {
     return {
-      ops: section.ops.map(({name, elite, core, eq, alt}) => ({
+      ops: section.ops.map(({name, elite, core, skill, eq, alt}) => ({
         name,
         elite,
         core,
+        ...(skill ? {skill} : {}),
         eq,
         alt,
       })),

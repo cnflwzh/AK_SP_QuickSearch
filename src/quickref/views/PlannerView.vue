@@ -18,7 +18,10 @@ import {
   TIERS,
   TIER_LABELS,
   isCoreCovenant,
+  operatorSkillProfile,
+  resolveOperatorSkill,
   type CombatRole,
+  type SkillNumber,
 } from '../../../data/index.ts';
 import {isBoxSubstitute} from '../../lib/box/insights.ts';
 import {BOX_RANK_BORROWED} from '../../lib/box/model.ts';
@@ -28,7 +31,12 @@ import {
   operatorBox,
   setOperatorRanks,
 } from '../../lib/box/store.ts';
-import {avatarSrc, equipIconSrc, portraitSrc} from '../../lib/ui/assets.ts';
+import {
+  avatarSrc,
+  equipIconSrc,
+  portraitSrc,
+  skillIconSrc,
+} from '../../lib/ui/assets.ts';
 import {nameScore, normalize} from '../../lib/ui/match.ts';
 import {
   LAYER_SLIDER,
@@ -47,7 +55,13 @@ import {
   type Plan,
   type PlanOp,
 } from '../../lib/plans/core.ts';
-import {effectivePlanIcon, MAX_STRATEGIES, type PlanIcon, type PlanStage} from '../../lib/plans/model.ts';
+import {
+  effectivePlanIcon,
+  MAX_STRATEGIES,
+  type PlanIcon,
+  type PlanStage,
+} from '../../lib/plans/model.ts';
+import {settings} from '../../lib/settings/index.ts';
 import {suggestions, alternatesFor} from '../../lib/recommendation/index.ts';
 import {
   current,
@@ -79,8 +93,11 @@ import CovenantIcon from '../components/CovenantIcon.vue';
 import PlanCovenants from '../components/PlanCovenants.vue';
 import PlanSummary from '../components/PlanSummary.vue';
 import GlossaryText from '../components/GlossaryText.vue';
+import PrtsLink from '../components/PrtsLink.vue';
 import {lazyView} from '../../lib/ui/lazyView.ts';
-const PlanSharePanel = lazyView(() => import('../components/PlanSharePanel.vue'));
+const PlanSharePanel = lazyView(
+  () => import('../components/PlanSharePanel.vue'),
+);
 import PlannerSheet from '../components/PlannerSheet.vue';
 import PlanIconPicker from '../components/PlanIconPicker.vue';
 import {stageOf} from '../../lib/plans/lineup.ts';
@@ -103,9 +120,7 @@ const props = defineProps<{initialSlot?: string}>();
 const emit = defineEmits<{done: []; 'opened-slot': []}>();
 const actions = useQuickrefActions();
 const stages = computed(() => plan.value.stages ?? []);
-const stage = computed(() =>
-  stageOf(plan.value, editingStageKey.value),
-);
+const stage = computed(() => stageOf(plan.value, editingStageKey.value));
 watch([editingStageKey, stage], ([key, item]) => {
   // 其他标签页更新存档后，已删除的区间应回到成型阵容并清除旧槽位的编辑状态。
   if (key && !item) editingStageKey.value = '';
@@ -113,14 +128,19 @@ watch([editingStageKey, stage], ([key, item]) => {
 const formation = computed(() => stage.value ?? plan.value);
 const ops = computed(() => formation.value.ops);
 const activeSlots = computed(() => activePlanOps(ops.value));
-const retiredCount = computed(() => ops.value.length - activeSlots.value.length);
+const retiredCount = computed(
+  () => ops.value.length - activeSlots.value.length,
+);
 const inPlan = computed(() => new Set(ops.value.map((op) => op.name)));
 const stats = computed(() => covenantStats(ops.value, formation.value.layers));
-const canRun = computed(() => !presetUnderReview(current.value) && hasPlanOperators(plan.value));
+const canRun = computed(
+  () => !presetUnderReview(current.value) && hasPlanOperators(plan.value),
+);
 
 function setIcon(icon?: PlanIcon): void {
   // 再次选中预设自带的盟约，与恢复默认等效，不留下仅图标不同的修改版。
-  if (!icon || (icon.kind === 'covenant' && icon.name === plan.value.base)) delete plan.value.icon;
+  if (!icon || (icon.kind === 'covenant' && icon.name === plan.value.base))
+    delete plan.value.icon;
   else plan.value.icon = icon;
   touch();
 }
@@ -168,7 +188,12 @@ const compareOptions = computed<readonly SelectOption<string>[]>(() => [
 const templatePresetOptions = computed<readonly SelectOption<string>[]>(() => [
   {value: '', label: '选择参考流派…'},
   ...presets.value
-    .filter((x) => x.plan.id !== plan.value.id && !presetUnderReview(x) && x.plan.ops.length > 0)
+    .filter(
+      (x) =>
+        x.plan.id !== plan.value.id &&
+        !presetUnderReview(x) &&
+        x.plan.ops.length > 0,
+    )
     .map((x) => ({
       value: x.key,
       label: `${x.builtin ? '' : '我的 · '}${x.plan.name}`,
@@ -279,7 +304,12 @@ function backToSlot(): void {
   picking.value = '';
   mobilePanel.value = 'slot';
 }
-watch(compact, closeMobilePanel);
+watch(compact, (isCompact) => {
+  // 视口跨过紧凑断点时保留当前编辑的槽位索引，避免槽位编辑器意外收起。
+  picking.value = '';
+  replacing.value = false;
+  mobilePanel.value = isCompact && editing.value >= 0 ? 'slot' : '';
+});
 
 async function showSection(section: 'lineup' | 'effects'): Promise<void> {
   if (mobileSection.value === section) return;
@@ -329,10 +359,11 @@ function toggle(name: string): void {
   if (picking.value === 'alt') return addAlt(name);
   if (replaceMode.value) {
     if (!slot.value || inPlan.value.has(name)) return;
-    // 和换上备选一致：保留位置与装备，新干员重新设置精锐和核心标记。
+    // 和换上备选一致：保留位置与装备，新干员重新设置精锐、核心标记与技能。
     slot.value.name = name;
     slot.value.elite = false;
     slot.value.core = false;
+    delete slot.value.skill;
     slot.value.alt = slot.value.alt.filter((alternate) => alternate !== name);
     touch();
     if (compact.value) backToSlot();
@@ -435,6 +466,43 @@ function swapAlt(i: number): void {
   s.name = next;
   s.elite = false;
   s.core = false;
+  delete s.skill;
+  touch();
+}
+
+function slotResolvedSkill(item: PlanOp) {
+  return OPERATOR[item.name]
+    ? resolveOperatorSkill(item.name, {
+        slotSkill: item.skill,
+        buildName: plan.value.base,
+      })
+    : undefined;
+}
+const slotSkillProfile = computed(() =>
+  slot.value ? operatorSkillProfile(slot.value.name) : undefined,
+);
+const slotEffectiveSkill = computed(() =>
+  slot.value ? slotResolvedSkill(slot.value) : undefined,
+);
+const slotSkillLabels = computed(() =>
+  slotSkillProfile.value
+    ? ['推荐', ...slotSkillProfile.value.skills.map((s) => `${s.index}技`)]
+    : [],
+);
+const slotSkillActiveIndex = computed(() =>
+  slot.value?.skill &&
+  slotSkillProfile.value &&
+  slot.value.skill <= slotSkillProfile.value.skills.length
+    ? slot.value.skill
+    : 0,
+);
+function setSlotSkill(idx: number): void {
+  if (!slot.value || !slotSkillProfile.value) return;
+  if (idx <= 0 || idx > slotSkillProfile.value.skills.length) {
+    delete slot.value.skill;
+  } else {
+    slot.value.skill = idx as SkillNumber;
+  }
   touch();
 }
 const strategies = computed(() =>
@@ -500,7 +568,9 @@ onMounted(async () => {
     editSlot(index);
     if (!compact.value) {
       await nextTick();
-      root.value?.querySelector<HTMLButtonElement>('#planner-slot-editor .pl-replace')?.focus();
+      root.value
+        ?.querySelector<HTMLButtonElement>('#planner-slot-editor .pl-replace')
+        ?.focus();
     }
   }
   emit('opened-slot');
@@ -559,7 +629,14 @@ function borrowRiskOperators(names: readonly string[]): void {
   }
 }
 const recs = computed(() =>
-  lineupFull.value ? [] : suggestions(activeSlots.value, 8, formation.value.layers, activeBox.value),
+  lineupFull.value
+    ? []
+    : suggestions(
+        activeSlots.value,
+        8,
+        formation.value.layers,
+        activeBox.value,
+      ),
 );
 const notes = computed(() => equipNotes(ops.value));
 const replacingStrategy = computed(
@@ -581,8 +658,14 @@ const GAIN: Record<string, string> = {
 };
 
 /* ---------- 干员池 ---------- */
-const poolTierTabs = ['全部', ...TIER_LABELS.slice(1)].map((label, id) => ({id, label}));
-const strategyCategoryTabs = STRATEGY_CATEGORIES.map((label, id) => ({id, label}));
+const poolTierTabs = ['全部', ...TIER_LABELS.slice(1)].map((label, id) => ({
+  id,
+  label,
+}));
+const strategyCategoryTabs = STRATEGY_CATEGORIES.map((label, id) => ({
+  id,
+  label,
+}));
 const poolTier = computed({
   get: () => Number(queryText(routeQuery.value, 'poolTier')) || 0,
   set: (value: number) => {
@@ -632,7 +715,8 @@ function filterPoolByRole(role: CombatRole): void {
 const substitutesInBox = computed(() => {
   const names = new Set<string>();
   if (hasAnyBox.value) {
-    for (const op of OPERATORS) if (isBoxSubstitute(op, operatorBox)) names.add(op.name);
+    for (const op of OPERATORS)
+      if (isBoxSubstitute(op, operatorBox)) names.add(op.name);
   }
   return names;
 });
@@ -652,6 +736,11 @@ const pool = computed(() => {
         nameScore(o.name, q) > 0 ||
         o.covenants.some((c) => c === raw) ||
         Boolean(o.roles?.some((r) => r === raw || nameScore(r, q) > 0)) ||
+        Boolean(
+          operatorSkillProfile(o.name)?.skills.some(
+            (sk) => nameScore(sk.name, q) > 0,
+          ),
+        ) ||
         o.trait.includes(raw) ||
         o.elite.includes(raw) ||
         o.type.includes(raw)),
@@ -768,8 +857,17 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
       @close="closeMobilePanel"
       @back="backToSlot" />
     <!-- 方案栏 -->
-    <div id="build-editor-heading" class="pl-bar" role="group" aria-label="流派编辑器" tabindex="-1">
-      <PlanIconPicker :key="editingId" :model-value="plan.icon" :base="plan.base" @update:model-value="setIcon" />
+    <div
+      id="build-editor-heading"
+      class="pl-bar"
+      role="group"
+      aria-label="流派编辑器"
+      tabindex="-1">
+      <PlanIconPicker
+        :key="editingId"
+        :model-value="plan.icon"
+        :base="plan.base"
+        @update:model-value="setIcon" />
       <input
         v-model="plan.name"
         class="pl-name"
@@ -870,10 +968,14 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
           <h4>
             阵容
             <span class="tag">{{ ops.length }} / {{ MAX_OPS }}</span>
-            <span v-if="retiredCount" class="hint">{{ activeSlots.length }} 人可用 · {{ retiredCount }} 人已离池</span>
+            <span v-if="retiredCount" class="hint">
+              {{ activeSlots.length }} 人可用 · {{ retiredCount }} 人已离池
+            </span>
             <span class="hint">点头像编辑 · 小头像是过渡/备选</span>
           </h4>
-          <RosterChangeNotice :ops="ops" :label="stage ? stageLabel(stage) : '终盘'" />
+          <RosterChangeNotice
+            :ops="ops"
+            :label="stage ? stageLabel(stage) : '终盘'" />
           <div class="pl-slots">
             <button
               v-for="(s, i) in ops"
@@ -894,6 +996,8 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
               :aria-haspopup="compact ? 'dialog' : undefined"
               :data-t="PLAN_OPERATOR[s.name].tier"
               :data-op="OPERATOR[s.name] ? s.name : undefined"
+              :data-op-skill="slotResolvedSkill(s)?.meta.index"
+              :data-op-sub="isOpSub(s.name) ? '1' : undefined"
               :style="{'--i': i}"
               @click="editSlot(i)">
               <i class="no">{{ i + 1 }}</i>
@@ -902,6 +1006,22 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                 <b class="tr" :title="`${PLAN_OPERATOR[s.name].tier} 阶`">
                   {{ TIER_LABELS[PLAN_OPERATOR[s.name].tier] }}
                 </b>
+                <i
+                  v-if="
+                    (settings.showSkillRecommendations || Boolean(s.skill)) &&
+                    slotResolvedSkill(s) &&
+                    slotResolvedSkill(s)!.profile.skills.length > 1
+                  "
+                  :class="[
+                    'pl-slot-sk',
+                    {
+                      override: Boolean(s.skill),
+                      'has-eq': s.eq.length > 0,
+                    },
+                  ]"
+                  :title="`携带 ${slotResolvedSkill(s)!.meta.index}技能「${slotResolvedSkill(s)!.meta.name}」`">
+                  {{ slotResolvedSkill(s)!.meta.index }}技
+                </i>
               </span>
               <span class="nm">
                 <b
@@ -990,7 +1110,9 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
               class="pl-edit">
               <template v-if="!compact || mobilePanel === 'slot'">
                 <div class="pl-edit-head">
-                  <span class="pl-edit-av" :data-t="PLAN_OPERATOR[slot.name].tier">
+                  <span
+                    class="pl-edit-av"
+                    :data-t="PLAN_OPERATOR[slot.name].tier">
                     <img
                       :src="avatarSrc(slot.name)"
                       alt=""
@@ -999,7 +1121,9 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                   </span>
                   <span class="pl-edit-id">
                     <b>{{ slot.name }}</b>
-                    <small v-if="!OPERATOR[slot.name]">已离开固定池 · 可在下方更换或移出</small>
+                    <small v-if="!OPERATOR[slot.name]">
+                      已离开固定池 · 可在下方更换或移出
+                    </small>
                     <small v-else>
                       {{ TIER_LABELS[OPERATOR[slot.name].tier] }} 阶 ·
                       <template
@@ -1049,6 +1173,48 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                         : OPERATOR[slot.name].trait,
                     )
                   "></p>
+                <div
+                  v-if="
+                    OPERATOR[slot.name] &&
+                    slotSkillProfile &&
+                    slotSkillProfile.skills.length > 1 &&
+                    slotEffectiveSkill
+                  "
+                  class="pl-edit-line pl-skill-line">
+                  <span class="k">技能</span>
+                  <span class="pl-skill-cells">
+                    <Segmented
+                      :labels="slotSkillLabels"
+                      :active="slotSkillActiveIndex"
+                      attr="plsk"
+                      aria-label="携带技能"
+                      @change="setSlotSkill" />
+                    <span class="pl-skill-cur">
+                      <img
+                        :src="skillIconSrc(slotEffectiveSkill.meta.icon)"
+                        alt=""
+                        width="20"
+                        height="20"
+                        loading="lazy"
+                        decoding="async" />
+                      <b>{{ slotEffectiveSkill.meta.name }}</b>
+                      <em
+                        v-if="
+                          settings.showSkillRecommendations &&
+                          slotEffectiveSkill.differsFromDefault
+                        "
+                        class="pl-skill-swap"
+                        title="与固定池系统默认技能不同，自持该干员建议在物资调配处切换">
+                        需改技
+                      </em>
+                      <PrtsLink
+                        :name="slot.name"
+                        section="技能"
+                        label="PRTS"
+                        external />
+                    </span>
+                  </span>
+                </div>
                 <div class="pl-edit-line">
                   <span class="k">装备</span>
                   <span class="pl-edit-cells">
@@ -1097,7 +1263,11 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                       :data-t="PLAN_OPERATOR[a].tier"
                       :data-op="OPERATOR[a] ? a : undefined">
                       <span v-if="!OPERATOR[a]" class="retired-alt-name">
-                        <img :src="avatarSrc(a)" alt="" width="24" height="24" />
+                        <img
+                          :src="avatarSrc(a)"
+                          alt=""
+                          width="24"
+                          height="24" />
                         {{ a }} · 已离池
                       </span>
                       <button
@@ -1249,7 +1419,10 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
             </span>
           </div>
 
-          <div v-if="activeSlots.length" class="pl-diag" aria-label="阵容实战职能体检">
+          <div
+            v-if="activeSlots.length"
+            class="pl-diag"
+            aria-label="阵容实战职能体检">
             <span class="k">
               职能体检
               <small v-if="diagnostics.missingEssential.length" class="warn">
@@ -1631,7 +1804,10 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
             <li v-for="(n, i) in notes" :key="i" :class="n.kind">
               <b>{{ n.op }}</b>
               <GlossaryText :text="n.text" />
-              <span v-if="n.result" class="pl-note-result" v-html="fx(n.result)"></span>
+              <span
+                v-if="n.result"
+                class="pl-note-result"
+                v-html="fx(n.result)"></span>
             </li>
           </ul>
         </section>
@@ -1869,8 +2045,72 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
   border-radius: 4px;
   filter: grayscale(1);
 }
+.pl-slot-sk {
+  position: absolute;
+  right: -2px;
+  bottom: 1px;
+  z-index: 1;
+  padding: 1px 3.5px;
+  border-radius: var(--r-2xs);
+  background: rgba(15, 23, 32, 0.78);
+  color: #ffffff;
+  font: 700 9px/1.25 var(--fn);
+  font-style: normal;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+.pl-slot-sk.has-eq {
+  right: auto;
+  left: 14px;
+}
+.pl-slot-sk.override {
+  background: var(--teal);
+}
+.pl-skill-cells {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.pl-skill-cur {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 2px 6px 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-inner);
+  background: var(--surface);
+  font-size: 12px;
+}
+.pl-skill-cur img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-2xs);
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  background: var(--surface2);
+}
+.pl-skill-cur b {
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pl-skill-swap {
+  flex: none;
+  padding: 0 4px;
+  border-radius: var(--r-2xs);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--accent);
+  font: 700 10px/1.35 var(--fn);
+  font-style: normal;
+}
 .pl-mobile-actions {
-  grid-template-columns: .75fr .75fr 1fr .75fr 1.35fr 1.25fr;
+  grid-template-columns: 0.75fr 0.75fr 1fr 0.75fr 1.35fr 1.25fr;
 }
 @container quickref-view (max-width: 440px) {
   .pl-mobile-actions {

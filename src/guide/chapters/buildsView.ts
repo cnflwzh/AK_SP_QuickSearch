@@ -7,11 +7,13 @@ import {
   TIERS,
   TIER_LABELS,
   lineupCovenantCount,
+  resolveOperatorSkill,
   rosterOf,
 } from '../../../data/index.ts';
 import {isBuildUnderReview} from '../../../data/rosterUpdates.ts';
 import {esc, html, range} from '../../lib/ui/dom.ts';
 import {glossaryHtml} from '../../lib/ui/glossaryText.ts';
+import {settings} from '../../lib/settings/index.ts';
 import {avatar, color, cv, emblem, eq, op, st} from '../chips.ts';
 import {iconSvg} from '../icons.ts';
 
@@ -57,10 +59,14 @@ export function drawBuild(name: string) {
   const covenant = COVENANTS[name];
   if (!build || !covenant) return '';
   if (isBuildUnderReview(name)) {
-    return html`<div class="card">
-      <p>本次更新后，「${esc(name)}」的推荐阵容正在校订。</p>
-      <a class="qlink" href="/builds/${esc(covenant.id)}">查看旧版流派 ${iconSvg('link', 'g-ic sm')}</a>
-    </div>`;
+    return html`
+      <div class="card">
+        <p>本次更新后，「${esc(name)}」的推荐阵容正在校订。</p>
+        <a class="qlink" href="/builds/${esc(covenant.id)}">
+          查看旧版流派 ${iconSvg('link', 'g-ic sm')}
+        </a>
+      </div>
+    `;
   }
 
   const tierRows = TIERS.map((tier) => {
@@ -71,7 +77,11 @@ export function drawBuild(name: string) {
         <i data-t="${tier}">${TIER_LABELS[tier]}</i>
         <div class="row">
           ${list.map((o) =>
-            op(o.name, build.lineup.includes(o.name) ? 'hl' : ''),
+            op(
+              o.name,
+              build.lineup.includes(o.name) ? 'hl' : '',
+              build.skills?.[o.name],
+            ),
           )}
         </div>
       </div>
@@ -81,15 +91,20 @@ export function drawBuild(name: string) {
   const lineup = build.lineup.map((n) => {
     const tier = OPERATOR[n].tier;
     const alts = build.alternatives?.[n];
+    const sk = resolveOperatorSkill(n, {buildName: name});
+    const skAttr = sk ? ` data-op-skill="${sk.meta.index}"` : '';
     return html`
       <div
         class="${build.carries.includes(n) ? 'c' : ''}"
         data-key="${esc(n)}"
         data-op="${esc(n)}"
+        ${skAttr}
         data-t="${tier}">
         ${avatar(n)}
         <i>${TIER_LABELS[tier]}</i>
-        <b>${esc(n)}</b>
+        <b>
+          ${esc(n)}${settings.showSkillRecommendations && sk && sk.profile.skills.length > 1 ? ` · ${sk.meta.index}技` : ''}
+        </b>
         ${
           alts?.length
             ? `<span class="alt-hint">过渡/替：${esc(alts.join('·'))}</span>`
@@ -129,7 +144,9 @@ export function drawBuild(name: string) {
           </div>
         </div>
         <div>
-          <p class="lab">成型阵容 · ${build.lineup.length} 人（悬停/长按头像看特质）</p>
+          <p class="lab">
+            成型阵容 · ${build.lineup.length} 人（悬停/长按头像看特质）
+          </p>
           <div class="fin">${lineup}</div>
           <p class="lab" style="margin-top:16px">前中后期三步公式化运营</p>
           <ol class="steps">
@@ -166,28 +183,32 @@ export function drawBuild(name: string) {
 /** Format the shared mixed-build recommendations without modifying their data. */
 export function mixedBuilds() {
   const out: Record<string, string> = {};
-  out.hyb = MIXED_BUILDS.filter((build) => !isBuildUnderReview(build.name)).map(
-    (b) => html`
-      <div class="card">
-        <div class="hyb-head">
-          <div>
-            <h5>${esc(b.name)}</h5>
-            <div class="sub">${esc(b.tagline)}</div>
+  out.hyb = MIXED_BUILDS.filter((build) => !isBuildUnderReview(build.name))
+    .map(
+      (b) => html`
+        <div class="card">
+          <div class="hyb-head">
+            <div>
+              <h5>${esc(b.name)}</h5>
+              <div class="sub">${esc(b.tagline)}</div>
+            </div>
+            <a class="qlink" href="/builds/${esc(b.id)}">
+              打开流派 ${iconSvg('link', 'g-ic sm')}
+            </a>
           </div>
-          <a class="qlink" href="/builds/${esc(b.id)}">
-            打开流派 ${iconSvg('link', 'g-ic sm')}
-          </a>
+          <div class="row">
+            ${b.lineup.map((n) =>
+              op(n, b.carries?.includes(n) ? 'hl' : '', b.skills?.[n]),
+            )}
+          </div>
+          <div class="row mt">${b.strategies.map(st)}</div>
+          <div class="row mt">${b.equipment.map((n) => eq(n))}</div>
+          <ol class="steps mt" style="--c:var(--accent)">
+            ${b.tips.map((t) => `<li>${glossaryHtml(t)}</li>`)}
+          </ol>
         </div>
-        <div class="row">
-          ${b.lineup.map((n) => op(n, b.carries?.includes(n) ? 'hl' : ''))}
-        </div>
-        <div class="row mt">${b.strategies.map(st)}</div>
-        <div class="row mt">${b.equipment.map((n) => eq(n))}</div>
-        <ol class="steps mt" style="--c:var(--accent)">
-          ${b.tips.map((t) => `<li>${glossaryHtml(t)}</li>`)}
-        </ol>
-      </div>
-    `,
-  ).join('');
+      `,
+    )
+    .join('');
   return out.hyb;
 }

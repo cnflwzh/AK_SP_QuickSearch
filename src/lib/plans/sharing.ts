@@ -33,6 +33,7 @@ import {
   MAX_STAGE_ROUND,
   MAX_STRATEGIES,
   cleanLayers,
+  cleanOpSkill,
   cleanOps,
   cleanStrategyAlternates,
   readPlanIcon,
@@ -66,13 +67,17 @@ export type Shared = Pick<
 // 短编号优先使用赛季固定 char_ID 表，新增干员追加在表尾，避免既有分享码位次漂移。
 const opId = (op: Operator): number =>
   +(op.avatar.match(/^char_(\d+)_/)?.[1] ?? 0);
-const OP_BY_ID = new Map(Object.values(PLAN_OPERATOR).map((op) => [opId(op), op]));
+const OP_BY_ID = new Map(
+  Object.values(PLAN_OPERATOR).map((op) => [opId(op), op]),
+);
 const OP_BY_NO = SHARE_OPERATOR_IDS.map((id) => OP_BY_ID.get(id));
 const OP_NO = new Map(
   OP_BY_NO.flatMap((op, i) => (op ? [[op.name, i] as const] : [])),
 );
 // 缺失、越界或重复编号均不能解析成另一件装备/策略。发布前的数据校验另会指出具体条目。
-function shareIndex<T extends {readonly shareId: number}>(items: readonly T[]): Map<number, T | undefined> {
+function shareIndex<T extends {readonly shareId: number}>(
+  items: readonly T[],
+): Map<number, T | undefined> {
   const index = new Map<number, T | undefined>();
   for (const item of items) {
     const id = item.shareId;
@@ -86,8 +91,20 @@ const ST_BY_NO = shareIndex(STRATEGIES);
 // 退出的盟约保留空槽。新格式逐项写入编号，旧格式的密集位图永久使用最初的 22 位。
 const LAYER_NAMES = SEASON_META.shareLayerIds.map((id) => COVENANT_IDS[id]);
 const COV_NO = new Map(LAYER_NAMES.map((name, index) => [name, index]));
-const LEGACY = {opBits: 8, eqBits: 7, strategyBits: 6, layerBits: 5, layers: LAYER_NAMES.slice(0, 22)};
-const SEASONAL = {opBits: 16, eqBits: 16, strategyBits: 16, layerBits: 16, layers: LAYER_NAMES};
+const LEGACY = {
+  opBits: 8,
+  eqBits: 7,
+  strategyBits: 6,
+  layerBits: 5,
+  layers: LAYER_NAMES.slice(0, 22),
+};
+const SEASONAL = {
+  opBits: 16,
+  eqBits: 16,
+  strategyBits: 16,
+  layerBits: 16,
+  layers: LAYER_NAMES,
+};
 type ShareFormat = typeof LEGACY;
 
 const LEGACY_OPS = 8;
@@ -95,7 +112,13 @@ const LEGACY_NOTE = 240;
 // 固定类别编号和条目名称一起编码，图鉴增删、重排时仍能识别原图标。
 const ICON_KINDS = ['covenant', 'operator', 'strategy', 'equipment'] as const;
 
-function writeSlot(writer: BitWriter, slot: PlanOp, hasCore: boolean, format: ShareFormat): void {
+function writeSlot(
+  writer: BitWriter,
+  slot: PlanOp,
+  hasCore: boolean,
+  hasSkill: boolean,
+  format: ShareFormat,
+): void {
   const writeOp = (name: string): void => {
     const number = OP_NO.get(name);
     if (number === undefined) throw new Error('Unknown operator share ID');
@@ -104,18 +127,25 @@ function writeSlot(writer: BitWriter, slot: PlanOp, hasCore: boolean, format: Sh
   writeOp(slot.name);
   writer.write(+slot.elite, 1);
   if (hasCore) writer.write(+slot.core, 1);
+  if (hasSkill) writer.write(slot.skill ?? 0, 2);
   const sameEquip = slot.eq.length === 2 && slot.eq[0] === slot.eq[1];
   writer.write(sameEquip ? 3 : slot.eq.length, 2);
   writer.write(slot.alt.length, 2);
   for (const name of sameEquip ? slot.eq.slice(0, 1) : slot.eq) {
     const item = EQUIP[name];
-    if (EQ_BY_NO.get(item.shareId) !== item) throw new Error('Invalid equipment share ID');
+    if (EQ_BY_NO.get(item.shareId) !== item)
+      throw new Error('Invalid equipment share ID');
     writer.write(item.shareId, format.eqBits);
   }
   for (const alt of slot.alt) writeOp(alt);
 }
 
-function readSlot(reader: BitReader, hasCore: boolean, format: ShareFormat): PlanOp {
+function readSlot(
+  reader: BitReader,
+  hasCore: boolean,
+  hasSkill: boolean,
+  format: ShareFormat,
+): PlanOp {
   const readOp = (): string => {
     const name = OP_BY_NO[reader.read(format.opBits)]?.name;
     if (!name) throw new Error('Unknown operator');
@@ -123,7 +153,10 @@ function readSlot(reader: BitReader, hasCore: boolean, format: ShareFormat): Pla
   };
   const name = readOp(),
     elite = !!reader.read(1),
-    core = hasCore && !!reader.read(1);
+    core = hasCore && !!reader.read(1),
+    rawSkill = hasSkill ? reader.read(2) : 0;
+  const skill = rawSkill ? cleanOpSkill(name, rawSkill) : undefined;
+  if (rawSkill && !skill) throw new Error('Invalid operator skill');
   const eqKind = reader.read(2),
     altCount = reader.read(2);
   const eq: string[] = [],
@@ -140,16 +173,21 @@ function readSlot(reader: BitReader, hasCore: boolean, format: ShareFormat): Pla
       throw new Error('Invalid alternate');
     alt.push(candidate);
   }
-  return {name, elite, core, eq, alt};
+  return {name, elite, core, ...(skill ? {skill} : {}), eq, alt};
 }
 
-function writeLayers(writer: BitWriter, value: Layers, format: ShareFormat): void {
+function writeLayers(
+  writer: BitWriter,
+  value: Layers,
+  format: ShareFormat,
+): void {
   const layers = Object.entries(cleanLayers(value)).sort(
     ([a], [b]) => COV_NO.get(a)! - COV_NO.get(b)!,
   );
   writer.write(layers.length ? 1 : 0, 1);
   if (layers.length) {
-    const dense = format === LEGACY && 5 + layers.length * 5 > format.layers.length;
+    const dense =
+      format === LEGACY && 5 + layers.length * 5 > format.layers.length;
     writer.write(+dense, 1);
     if (dense) {
       const selected = new Set(layers.map(([c]) => c));
@@ -201,7 +239,8 @@ function readLayers(reader: BitReader, format: ShareFormat): Layers {
 function strategyNumber(name: string): number {
   if (!Object.hasOwn(STRATEGY, name)) return 0;
   const item = STRATEGY[name];
-  if (ST_BY_NO.get(item.shareId) !== item) throw new Error('Invalid strategy share ID');
+  if (ST_BY_NO.get(item.shareId) !== item)
+    throw new Error('Invalid strategy share ID');
   return item.shareId;
 }
 function readStrategy(reader: BitReader, format: ShareFormat): string {
@@ -244,23 +283,36 @@ export function encodePlan(plan: Shared): string {
   if (alternatives.length !== (plan.strategyAlternates?.length ?? 0))
     throw new Error('Invalid strategy alternates');
 
+  const rosters = sections.map((s) => cleanOps(s.ops));
+  const hasSkill = rosters.some((ops) =>
+    ops.some((slot) => slot.skill !== undefined),
+  );
   const extended = !!(
     icon ||
     stages.length ||
     alternatives.length ||
+    hasSkill ||
     plan.ops.length > LEGACY_OPS ||
     plan.note.length > LEGACY_NOTE
   );
-  const rosters = sections.map((s) => cleanOps(s.ops));
-  const fitsLegacy = SEASON_META.id === LEGACY_SEASON_ID &&
-    [plan.strategy, ...alternatives].every((name) => strategyNumber(name) < 64) &&
-    sections.every((section) => Object.keys(cleanLayers(section.layers)).every(
-      (name) => (COV_NO.get(name) ?? Infinity) < LEGACY.layers.length,
-    )) &&
-    rosters.every((ops) => ops.every((slot) =>
-      [slot.name, ...slot.alt].every((name) => (OP_NO.get(name) ?? Infinity) < 256) &&
-      slot.eq.every((name) => EQUIP[name].shareId < 128),
-    ));
+  const fitsLegacy =
+    SEASON_META.id === LEGACY_SEASON_ID &&
+    [plan.strategy, ...alternatives].every(
+      (name) => strategyNumber(name) < 64,
+    ) &&
+    sections.every((section) =>
+      Object.keys(cleanLayers(section.layers)).every(
+        (name) => (COV_NO.get(name) ?? Infinity) < LEGACY.layers.length,
+      ),
+    ) &&
+    rosters.every((ops) =>
+      ops.every(
+        (slot) =>
+          [slot.name, ...slot.alt].every(
+            (name) => (OP_NO.get(name) ?? Infinity) < 256,
+          ) && slot.eq.every((name) => EQUIP[name].shareId < 128),
+      ),
+    );
   const format = fitsLegacy ? LEGACY : SEASONAL;
   const hasCore = rosters.some((ops) => ops.some((slot) => slot.core));
   const text =
@@ -278,8 +330,9 @@ export function encodePlan(plan: Shared): string {
       writer.write(plan.name.length, 5);
       writer.write(strategyNumber(plan.strategy), format.strategyBits);
       writer.write(alternatives.length, 3);
-      for (const name of alternatives) writer.write(strategyNumber(name), format.strategyBits);
-      writer.write(stages.length, 7);
+      for (const name of alternatives)
+        writer.write(strategyNumber(name), format.strategyBits);
+      writer.write(stages.length | (hasSkill ? 64 : 0), 7);
     } else {
       writer.write(rosters[0].length, 4);
       writer.write(strategyNumber(plan.strategy), format.strategyBits);
@@ -307,7 +360,7 @@ export function encodePlan(plan: Shared): string {
           }
           slots.set(key, slots.size);
         }
-        writeSlot(writer, slot, hasCore, format);
+        writeSlot(writer, slot, hasCore, hasSkill, format);
       }
       writeLayers(writer, section.layers, format);
     }
@@ -339,16 +392,21 @@ export function decodePlan(input: string): Decoded | null {
   if (input.length > MAX_EXTENDED_PAYLOAD * 4) return null;
   const source = planShareSource(input);
   const token =
-    source.match(/#p=(D\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|[A-Za-z0-9_-]+)/)?.[1] ??
-    source.match(/(?:^|[^A-Za-z0-9_-])WS(D\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|[A-Za-z0-9_-]+)/)?.[1];
+    source.match(
+      /#p=(D\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|[A-Za-z0-9_-]+)/,
+    )?.[1] ??
+    source.match(
+      /(?:^|[^A-Za-z0-9_-])WS(D\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|[A-Za-z0-9_-]+)/,
+    )?.[1];
   if (!token) return null;
   const versioned = token.startsWith('D.');
-  const [season, body] = versioned ? token.slice(2).split('.') : [LEGACY_SEASON_ID, token];
+  const [season, body] = versioned
+    ? token.slice(2).split('.')
+    : [LEGACY_SEASON_ID, token];
   if (season !== SEASON_META.id || !body) return null;
   const format = versioned ? SEASONAL : LEGACY;
   try {
-    const {reader, mode, hasCore, extended, hasIcon} =
-      unpackSharePayload(body);
+    const {reader, mode, hasCore, extended, hasIcon} = unpackSharePayload(body);
     const iconKind = hasIcon ? ICON_KINDS[reader.read(2)] : undefined;
     const iconLength = hasIcon ? reader.read(6) : 0;
     const legacyCount = extended ? 0 : reader.read(4);
@@ -365,7 +423,9 @@ export function decodePlan(input: string): Decoded | null {
       if (!alt || alt === strategy || alternatives.includes(alt)) return null;
       alternatives.push(alt);
     }
-    const stageCount = extended ? reader.read(7) : 0;
+    const rawStageHeader = extended ? reader.read(7) : 0;
+    const hasSkill = extended && !!(rawStageHeader & 64);
+    const stageCount = rawStageHeader & 63;
     if (stageCount > MAX_STAGE_ROUND) return null;
     const sections: Section[] = [],
       stages: PlanStage[] = [],
@@ -391,13 +451,19 @@ export function decodePlan(input: string): Decoded | null {
           if (!saved) return null;
           slot = {...saved, eq: [...saved.eq], alt: [...saved.alt]};
         } else {
-          slot = readSlot(reader, hasCore, format);
+          slot = readSlot(reader, hasCore, hasSkill, format);
           if (extended) slots.push(slot);
         }
         if (ops.some((o) => o.name === slot.name)) return null;
         ops.push(slot);
       }
-      const section = {from, to, ops, note: '', layers: readLayers(reader, format)};
+      const section = {
+        from,
+        to,
+        ops,
+        note: '',
+        layers: readLayers(reader, format),
+      };
       sections.push(section);
       if (i) stages.push(section);
     }
@@ -479,6 +545,7 @@ function formatSection(section: Section, lines: string[]): void {
     const tags = [
       `${tier}阶`,
       ...(slot.elite ? ['精锐'] : []),
+      ...(slot.skill ? [`${slot.skill}技`] : []),
       ...(slot.eq.length ? [slot.eq.join('/')] : []),
     ];
     return `${slot.core ? '★' : ''}${slot.name}(${tags.join('·')})`;
@@ -494,7 +561,8 @@ function formatSection(section: Section, lines: string[]): void {
   }
   const otherTierOps = ops.filter(
     (slot) =>
-      !isRetiredPlanOperator(slot.name) && !SHARE_STAGES.some(([, tiers]) =>
+      !isRetiredPlanOperator(slot.name) &&
+      !SHARE_STAGES.some(([, tiers]) =>
         tiers.includes(OPERATOR[slot.name]?.tier ?? 0),
       ),
   );
@@ -502,11 +570,14 @@ function formatSection(section: Section, lines: string[]): void {
     lines.push(`其他抓牌：${otherTierOps.map(formatSlot).join('、')}`);
   }
   const retired = ops.filter((slot) => isRetiredPlanOperator(slot.name));
-  if (retired.length) lines.push(`已离开固定池：${retired.map(formatSlot).join('、')}`);
+  if (retired.length)
+    lines.push(`已离开固定池：${retired.map(formatSlot).join('、')}`);
 
   const altItems = ops.flatMap((slot) =>
     slot.alt.map((alt) => {
-      const label = isRetiredPlanOperator(alt) ? '已离开固定池' : `${PLAN_OPERATOR[alt].tier}阶`;
+      const label = isRetiredPlanOperator(alt)
+        ? '已离开固定池'
+        : `${PLAN_OPERATOR[alt].tier}阶`;
       return `${alt}(${label}→替${slot.name})`;
     }),
   );

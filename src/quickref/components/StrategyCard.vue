@@ -45,7 +45,9 @@ const isRec = computed(() => runStrategies.value.all.has(props.strategy.name));
             :name="strategy.category"
             static />
           <span v-else class="tag">{{ strategy.category }}</span>
-          <span :class="['tag', 'st-unlock', {t: strategy.unlock === '初始'}]">
+          <span
+            class="tag w st-unlock"
+            :class="{t: strategy.unlock === '初始'}">
             {{ strategy.unlock }}
           </span>
           <span v-if="isPrimary" class="inp core">★ 本局首选</span>

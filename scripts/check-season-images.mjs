@@ -20,6 +20,8 @@ for (const season of new Set([
   for (const leader of season.leaders) images.add('leaders/' + leader.id);
   for (const bounty of season.rules.bounties)
     if (bounty.enemyId) images.add('enemies/' + bounty.enemyId);
+  for (const profile of Object.values(season.operatorSkills ?? {}))
+    for (const skill of profile.skills) images.add('skills/' + skill.icon);
 }
 for (const image of images) {
   const path = fileURLToPath(new URL(image + '.webp', root));

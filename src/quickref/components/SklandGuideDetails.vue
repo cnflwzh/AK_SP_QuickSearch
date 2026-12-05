@@ -17,7 +17,16 @@ import GlossaryText from './GlossaryText.vue';
 import SectionHeading from './SectionHeading.vue';
 import StatusNotice from './StatusNotice.vue';
 
-const props = defineProps<{guide: SklandGuide}>();
+const props = defineProps<{
+  guide: SklandGuide;
+  /** 外层页面已展示相同流派名时传入，折叠态隐藏重复大标题。 */
+  planName?: string;
+}>();
+const showInlineTitle = computed(() => {
+  const title = props.guide.title.trim();
+  if (!title) return false;
+  return !props.planName || props.planName.trim() !== title;
+});
 const lineupSections = computed(() => [
   props.guide.formation,
   ...props.guide.rounds,
@@ -102,195 +111,202 @@ const importLimits = computed(() => {
 
 <template>
   <article class="source-guide" aria-label="森空岛原文快照">
-    <header class="source-head">
-      <div class="source-heading">
-        <div class="source-meta">
+    <StatusNotice
+      v-if="!isCurrentGuideSeason(guide)"
+      tone="warning"
+      message="该攻略属于其他赛季，可保存原文，本局规划仅支持当前赛季。" />
+    <div class="source-bar-wrap">
+      <details
+        @toggle="expanded = ($event.currentTarget as HTMLDetailsElement).open">
+        <summary>
+          <span class="chevron" aria-hidden="true"></span>
+          <svg
+            class="book"
+            viewBox="0 0 20 20"
+            width="16"
+            height="16"
+            aria-hidden="true">
+            <path
+              d="M10 5c-2-1.5-5-1.5-7-.8v11c2-.7 5-.7 7 .8 2-1.5 5-1.5 7-.8v-11c-2-.7-5-.7-7 .8Zm0 0v11" />
+          </svg>
+          <strong>原文快照</strong>
           <span class="origin">森空岛</span>
-          <span v-if="guide.author">{{ guide.author }}</span>
-          <span v-if="guide.seasonLabel || guide.version">
-            {{ guide.seasonLabel || guide.version }}
+          <span v-if="guide.author" class="source-author">
+            {{ guide.author }}
           </span>
+          <span
+            v-if="showInlineTitle"
+            class="source-inline-title"
+            :title="guide.title">
+            · {{ guide.title }}
+          </span>
+          <span class="summary-count">
+            成型阵容
+            <template v-if="guide.rounds.length">
+              · {{ guide.rounds.length }} 个阶段
+            </template>
+          </span>
+        </summary>
+        <div v-if="expanded" class="source-body">
+          <header class="source-body-head">
+            <h4>{{ guide.title }}</h4>
+            <span
+              v-if="guide.seasonLabel || guide.version"
+              class="source-season">
+              {{ guide.seasonLabel || guide.version }}
+            </span>
+          </header>
+          <StatusNotice
+            v-if="isCurrentGuideSeason(guide) && importLimits"
+            tone="info"
+            :message="importLimits" />
+          <dl v-if="guide.scope || guide.strategies.length" class="guide-facts">
+            <template v-if="guide.scope">
+              <dt>适用范围</dt>
+              <dd class="scope"><GlossaryText :text="guide.scope" /></dd>
+            </template>
+            <template v-if="guide.strategies.length">
+              <dt>推荐策略</dt>
+              <dd>
+                <ul class="tags">
+                  <li
+                    v-for="(name, i) in guide.strategies"
+                    :key="i"
+                    class="strategy">
+                    {{ name }}
+                  </li>
+                </ul>
+              </dd>
+            </template>
+          </dl>
+          <BuildStageSwitcher
+            v-if="guide.rounds.length"
+            v-model="stageId"
+            :items="stages"
+            label="原文阵容阶段" />
+          <div
+            :key="stageId"
+            class="stage-content"
+            :class="{'has-aside': listedOperators.length && lineup.idea}">
+            <section v-if="listedOperators.length" class="stage-roster">
+              <SectionHeading
+                title="阵容干员"
+                :count="listedOperators.length"
+                :level="5"
+                variant="plain" />
+              <ul class="operator-list">
+                <li
+                  v-for="(op, i) in listedOperators"
+                  :key="i"
+                  class="operator">
+                  <span class="portrait" aria-hidden="true">
+                    <img
+                      v-if="op.portrait"
+                      :src="op.portrait"
+                      alt=""
+                      width="36"
+                      height="36"
+                      loading="lazy"
+                      decoding="async" />
+                    <span v-else>{{ Array.from(op.name)[0] }}</span>
+                  </span>
+                  <span class="op-info">
+                    <span class="op-name">
+                      <b>{{ op.name }}</b>
+                      <small v-if="op.retired">已离池</small>
+                      <small v-if="op.elite" class="elite">精锐</small>
+                    </span>
+                    <span v-if="op.skill" class="loadout">
+                      <span class="sr-only">技能：</span>
+                      {{ op.skill }}
+                    </span>
+                    <span v-if="op.module" class="loadout">
+                      <span class="sr-only">模组：</span>
+                      {{ op.module }}
+                    </span>
+                  </span>
+                </li>
+              </ul>
+            </section>
+            <section v-if="lineup.idea" class="idea">
+              <SectionHeading title="运营思路" :level="5" variant="bar" />
+              <p><GlossaryText :text="lineup.idea" /></p>
+            </section>
+            <div
+              v-if="lineup.bonds.length || lineup.equipment.length"
+              class="stage-resources">
+              <section v-if="lineup.bonds.length">
+                <SectionHeading title="激活盟约" :level="5" variant="plain" />
+                <ul class="tags">
+                  <li v-for="(name, i) in lineup.bonds" :key="i" class="bond">
+                    <CovenantIcon
+                      v-if="isCurrentGuideSeason(guide)"
+                      :name="name" />
+                    {{ name }}
+                  </li>
+                </ul>
+              </section>
+              <section v-if="lineup.equipment.length">
+                <SectionHeading title="推荐装备" :level="5" variant="plain" />
+                <ul class="tags">
+                  <li
+                    v-for="(name, i) in lineup.equipment"
+                    :key="i"
+                    class="gear">
+                    <img
+                      v-if="isCurrentGuideSeason(guide) && equipIconSrc(name)"
+                      :src="equipIconSrc(name)"
+                      alt=""
+                      width="20"
+                      height="20"
+                      loading="lazy"
+                      decoding="async" />
+                    {{ name }}
+                  </li>
+                </ul>
+              </section>
+            </div>
+            <EmptyState
+              v-if="!hasRoster && !lineup.idea"
+              message="原文未填写此阵容的内容。"
+              compact />
+          </div>
         </div>
-        <h4>{{ guide.title }}</h4>
-      </div>
+      </details>
       <a
         class="source-link"
         :href="sklandUrl(guide.id)"
         target="_blank"
         rel="noopener noreferrer">
         查看原文
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
           <path
             d="M9 3h4v4m0-4L6.5 9.5M6 4H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-2" />
         </svg>
       </a>
-    </header>
-    <StatusNotice
-      v-if="!isCurrentGuideSeason(guide)"
-      tone="warning"
-      message="该攻略属于其他赛季，可保存原文，本局规划仅支持当前赛季。" />
-    <StatusNotice
-      v-else-if="importLimits"
-      tone="info"
-      :message="importLimits" />
-    <details
-      @toggle="expanded = ($event.currentTarget as HTMLDetailsElement).open">
-      <summary>
-        <svg
-          class="book"
-          viewBox="0 0 20 20"
-          width="18"
-          height="18"
-          aria-hidden="true">
-          <path
-            d="M10 5c-2-1.5-5-1.5-7-.8v11c2-.7 5-.7 7 .8 2-1.5 5-1.5 7-.8v-11c-2-.7-5-.7-7 .8Zm0 0v11" />
-        </svg>
-        <strong>原文快照</strong>
-        <span class="summary-count">
-          成型阵容
-          <span v-if="guide.rounds.length">
-            · {{ guide.rounds.length }} 个阶段
-          </span>
-        </span>
-        <span class="chevron" aria-hidden="true"></span>
-      </summary>
-      <div v-if="expanded" class="source-body">
-        <dl v-if="guide.scope || guide.strategies.length" class="guide-facts">
-          <template v-if="guide.scope">
-            <dt>适用范围</dt>
-            <dd class="scope"><GlossaryText :text="guide.scope" /></dd>
-          </template>
-          <template v-if="guide.strategies.length">
-            <dt>推荐策略</dt>
-            <dd>
-              <ul class="tags">
-                <li
-                  v-for="(name, i) in guide.strategies"
-                  :key="i"
-                  class="strategy">
-                  {{ name }}
-                </li>
-              </ul>
-            </dd>
-          </template>
-        </dl>
-        <BuildStageSwitcher
-          v-if="guide.rounds.length"
-          v-model="stageId"
-          :items="stages"
-          label="原文阵容阶段" />
-        <div
-          :key="stageId"
-          class="stage-content"
-          :class="{'has-aside': listedOperators.length && lineup.idea}">
-          <section v-if="listedOperators.length" class="stage-roster">
-            <SectionHeading
-              title="阵容干员"
-              :count="listedOperators.length"
-              :level="5"
-              variant="plain" />
-            <ul class="operator-list">
-              <li v-for="(op, i) in listedOperators" :key="i" class="operator">
-                <span class="portrait" aria-hidden="true">
-                  <img
-                    v-if="op.portrait"
-                    :src="op.portrait"
-                    alt=""
-                    width="36"
-                    height="36"
-                    loading="lazy"
-                    decoding="async" />
-                  <span v-else>{{ Array.from(op.name)[0] }}</span>
-                </span>
-                <span class="op-info">
-                  <span class="op-name">
-                    <b>{{ op.name }}</b>
-                    <small v-if="op.retired">已离池</small>
-                    <small v-if="op.elite" class="elite">精锐</small>
-                  </span>
-                  <span v-if="op.skill" class="loadout">
-                    <span class="sr-only">技能：</span>
-                    {{ op.skill }}
-                  </span>
-                  <span v-if="op.module" class="loadout">
-                    <span class="sr-only">模组：</span>
-                    {{ op.module }}
-                  </span>
-                </span>
-              </li>
-            </ul>
-          </section>
-          <section v-if="lineup.idea" class="idea">
-            <SectionHeading title="运营思路" :level="5" variant="bar" />
-            <p><GlossaryText :text="lineup.idea" /></p>
-          </section>
-          <div
-            v-if="lineup.bonds.length || lineup.equipment.length"
-            class="stage-resources">
-            <section v-if="lineup.bonds.length">
-              <SectionHeading title="激活盟约" :level="5" variant="plain" />
-              <ul class="tags">
-                <li v-for="(name, i) in lineup.bonds" :key="i" class="bond">
-                  <CovenantIcon
-                    v-if="isCurrentGuideSeason(guide)"
-                    :name="name" />
-                  {{ name }}
-                </li>
-              </ul>
-            </section>
-            <section v-if="lineup.equipment.length">
-              <SectionHeading title="推荐装备" :level="5" variant="plain" />
-              <ul class="tags">
-                <li v-for="(name, i) in lineup.equipment" :key="i" class="gear">
-                  <img
-                    v-if="isCurrentGuideSeason(guide) && equipIconSrc(name)"
-                    :src="equipIconSrc(name)"
-                    alt=""
-                    width="20"
-                    height="20"
-                    loading="lazy"
-                    decoding="async" />
-                  {{ name }}
-                </li>
-              </ul>
-            </section>
-          </div>
-          <EmptyState
-            v-if="!hasRoster && !lineup.idea"
-            message="原文未填写此阵容的内容。"
-            compact />
-        </div>
-      </div>
-    </details>
+    </div>
   </article>
 </template>
 
 <style scoped>
 .source-guide {
-  --source-tint: color-mix(in srgb, var(--accent) 5%, var(--surface));
-  --source-edge: color-mix(in srgb, var(--accent) 19%, var(--line));
+  --source-tint: color-mix(in srgb, var(--accent) 4.5%, var(--surface));
+  --source-edge: color-mix(in srgb, var(--accent) 20%, var(--line));
   --source-ink: color-mix(in srgb, var(--accent) 72%, var(--ink));
   container: skland-snapshot / inline-size;
   min-width: 0;
   border: 1px solid var(--source-edge);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--surface);
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.source-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 9px 9px 0 0;
-  background: linear-gradient(105deg, var(--source-tint), var(--surface) 85%);
+.source-guide > :deep(.q-notice) {
+  margin: 8px 12px 0;
 }
-.source-heading {
-  min-width: 0;
+.source-bar-wrap {
+  position: relative;
 }
-.source-meta,
 .source-link,
 summary,
 .op-name,
@@ -299,39 +315,79 @@ summary,
   display: flex;
   align-items: center;
 }
-.source-meta {
-  gap: 2px 8px;
-  flex-wrap: wrap;
-  color: var(--ink2);
-  font-size: 12px;
-  line-height: 1.5;
+summary {
+  gap: 7px;
+  min-height: 38px;
+  padding: 4px 92px 4px 12px;
+  border-radius: calc(var(--r-md) - 1px);
+  background: var(--source-tint);
+  cursor: pointer;
+  list-style: none;
+  font-size: 12.5px;
+  min-width: 0;
+  transition: background-color 150ms ease;
 }
-.source-meta > span {
-  max-width: 100%;
+summary::-webkit-details-marker {
+  display: none;
 }
-.source-meta > span + span::before {
-  content: '·';
-  margin-right: 8px;
-  color: var(--ink3);
+summary strong {
+  flex: none;
+  font-size: 13px;
+  color: var(--ink);
 }
 .origin {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--r-2xs);
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
   color: var(--source-ink);
+  font-size: 11px;
   font-weight: 700;
+  line-height: 1.55;
 }
-.source-head h4 {
-  margin: 3px 0 0;
-  font: 400 clamp(16px, 3cqi, 19px)/1.2 var(--fd);
+.source-author {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--ink2);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.source-inline-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--ink3);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.book,
+.chevron {
+  flex: none;
+  color: var(--source-ink);
+}
+.summary-count {
+  flex: none;
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--ink3);
+  white-space: nowrap;
 }
 .source-link {
-  flex: none;
+  position: absolute;
+  top: 2px;
+  right: 8px;
   gap: 3px;
   min-height: 34px;
-  padding: 0 3px;
+  padding: 0 6px;
   color: var(--ink2);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 600;
   text-decoration: none;
-  border-radius: 5px;
+  border-radius: var(--r-xs);
+  white-space: nowrap;
 }
 .source-link svg {
   width: 11px;
@@ -345,50 +401,42 @@ summary,
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.source-guide > :deep(.q-notice) {
-  margin: 4px 12px 8px;
-}
-summary {
-  gap: 8px;
-  min-height: 40px;
-  padding: 5px 16px;
-  border-top: 1px solid var(--source-edge);
-  border-radius: 0 0 calc(var(--r-md) - 1px) calc(var(--r-md) - 1px);
-  background: var(--source-tint);
-  cursor: pointer;
-  list-style: none;
-  transition: background-color 150ms ease;
-}
-summary::-webkit-details-marker {
-  display: none;
-}
-summary strong {
-  font-size: 14px;
-}
-.book,
 .chevron {
-  color: var(--source-ink);
-}
-.summary-count {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--ink2);
-}
-.chevron {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  margin: 0 3px;
+  width: 6px;
+  height: 6px;
+  margin-right: 1px;
   border-right: 1.5px solid;
   border-bottom: 1.5px solid;
-  transform: translateY(-2px) rotate(45deg);
+  transform: rotate(-45deg);
   transition: transform 180ms ease;
 }
 details[open] > summary {
-  border-radius: 0;
+  border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0;
+  border-bottom: 1px solid var(--source-edge);
 }
 details[open] .chevron {
-  transform: translateY(2px) rotate(225deg);
+  transform: translateY(-1px) rotate(45deg);
+}
+@container skland-snapshot (max-width: 560px) {
+  .source-inline-title,
+  .summary-count {
+    display: none;
+  }
+}
+.source-body-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.source-body-head h4 {
+  margin: 0;
+  font: 400 clamp(16px, 3cqi, 19px) / 1.2 var(--fd);
+}
+.source-season {
+  font-size: 11.5px;
+  color: var(--ink3);
 }
 @media (hover: hover) {
   summary:hover,
@@ -569,13 +617,13 @@ summary:focus-visible,
   }
 }
 @container skland-snapshot (max-width: 440px) {
-  .source-head {
-    padding: 5px 10px;
-    gap: 4px;
-  }
   summary {
-    padding: 4px 10px;
-    gap: 6px;
+    padding: 4px 80px 4px 10px;
+    gap: 5px;
+  }
+  .source-link {
+    right: 4px;
+    padding-inline: 5px;
   }
   .source-body {
     padding: 10px;
@@ -591,11 +639,11 @@ summary:focus-visible,
   }
 }
 @media (max-height: 600px) {
-  .source-head {
-    padding-block: 6px;
-  }
   summary {
     min-height: 34px;
+  }
+  .source-link {
+    top: 0;
   }
   .source-body {
     gap: 8px;
