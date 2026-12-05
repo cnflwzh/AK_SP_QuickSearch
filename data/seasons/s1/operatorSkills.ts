@@ -6,7 +6,8 @@ import type {OperatorSkillProfile} from '../../types.ts';
  * skills          按 1→3 顺序排列的官方技能名称与本地图标 ID（assets/img/skills/<icon>.webp）
  * defaultSkill    固定池棋子在卫戍中的官方默认技能序号（activity_table defaultSkillIndex + 1）
  * substituteSkill 系统原型/预备干员作为未持有替补登场时锁定的技能序号（backupCharSkillIndex + 1）
- * recommended     卫戍自动作战下的通用首选技能序号
+ * recommended     卫戍自动作战下优先展示的技能序号
+ * contextualRecommendation 选技依赖阵容、定位或战斗时长，Box 不提示统一改技
  * alt             常见次选或特定对策备选技能序号
  * note            一句话推荐理由（支持 <时机> 与 【盟约】 富文本标记）
  * variants        不同流派或定位下的技能切换说明（内置流派的 skills 覆写也会在详情自动汇总）
@@ -227,7 +228,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     defaultSkill: 1,
     recommended: 1,
-    note: '3技力自动高倍率重击，配合弱点伤害特质稳定输出；2技停手看脸',
+    note: '低技力攻回重击，配合弱点伤害稳定输出；2技停止攻击，靠闪避触发反击',
   },
   霜叶: {
     skills: [
@@ -357,9 +358,10 @@ export const S1_OPERATOR_SKILLS: Readonly<
       },
     ],
     defaultSkill: 1,
-    recommended: 2,
-    alt: 1,
-    note: '大范围群体停顿辅助队友收割叠【莱塔尼亚】；需补伤害可带1技',
+    recommended: 1,
+    alt: 2,
+    note: '莱塔尼亚道中用1技保留攻击并补伤害；队友能收割、只缺停顿时用2技，技能期间地灵停止攻击',
+    variants: [{context: '队友负责收割，专职范围停顿', skill: 2}],
   },
   镜匠: {
     skills: [
@@ -515,7 +517,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '13技力短轴三目标范围法伤附带灼烧，清杂效率更高',
+    note: '短轴三目标范围法伤，命中后附带6秒持续法伤，适合清杂',
   },
   奥斯塔: {
     skills: [
@@ -551,7 +553,9 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 1,
     alt: 2,
-    note: '双目标持续挂神经损伤，自动作战索敌比2技定点更稳定',
+    contextualRecommendation: true,
+    note: '1技双目标挂神经损伤，适合稳定打领袖；维多利亚前中期需要定点范围伤害时用2技',
+    variants: [{context: '维多利亚前中期，道中定点清杂', skill: 2}],
   },
   哈洛德: {
     skills: [
@@ -586,7 +590,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     defaultSkill: 2,
     recommended: 2,
-    note: '主动技能17技力快回转，可反复开启吃满特质叠层并双打控空；1技被动无法触发开技叠层',
+    note: '主动技能回转快，可反复开启触发叠层，双打并额外攻击飞行敌人；1技被动起飞无法触发开技叠层',
   },
   蛇屠箱: {
     skills: [
@@ -658,7 +662,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 1,
     alt: 2,
-    note: '6技力攻回自动投掷挂25%虚弱与法伤，吃攻速连发不卡手',
+    note: '低技力攻回投掷，附加法伤与虚弱，适合攻速队高频触发',
     variants: [
       {
         context: '地面群奶续航',
@@ -700,7 +704,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '攻击提升并强化召唤物阻挡抗线，不会像1技直接炸掉阻挡位',
+    note: '开启时强化樱桃三号的阻挡与抗线，技能结束时樱桃三号仍会自毁',
   },
   星极: {
     skills: [
@@ -736,7 +740,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '缩短间隔并为全范围队友提供30%缓伤，高压防暴毙极佳',
+    note: '缩短治疗间隔，并将范围内队友受到的部分物理和法术伤害转为持续生命流失',
   },
   真理: {
     skills: [
@@ -754,7 +758,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '扩大范围同时打三目标，清杂助攻叠【乌萨斯】击倒层数更稳',
+    note: '扩围并同时攻击三个目标，适合范围清杂；打单体或配奥术追加伤害时可用1技提高攻击频率',
     variants: [
       {
         context: '配奥术打单核',
@@ -778,7 +782,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 1,
     recommended: 2,
     alt: 1,
-    note: '高攻配每秒7%最大生命自回，单兵站场续航强',
+    note: '提高攻击力并按最大生命比例持续自疗，适合单兵站场',
   },
   星源: {
     skills: [
@@ -796,7 +800,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 1,
     recommended: 1,
     alt: 2,
-    note: '8技力自动充能双目标四连跳，道中自动清杂不空大',
+    note: '低消耗自动触发，对两个目标发动弹跳攻击；精锐后可储存第二次充能',
   },
   安哲拉: {
     skills: [
@@ -915,7 +919,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 1,
     recommended: 1,
     alt: 2,
-    note: '3技力攻回二连群攻，完美契合【灵巧】攻速与【奥术】附加伤害',
+    note: '低技力攻回二连群攻，适合【灵巧】攻速；转【奥术】后可用多段攻击触发追加伤害',
   },
   旅骨: {
     skills: [
@@ -933,7 +937,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 1,
     alt: 2,
-    note: '18技力双充能高频减速法伤，道中泛用；打高重领袖可换2技针对',
+    note: '短轴双充能，持续减速并造成法伤，适合道中；对重量高的领袖可用2技',
   },
   风絮: {
     skills: [
@@ -987,7 +991,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '双浮游单元高频索敌并概率挂寒冷，联动【谢拉格】冻结与【奥术】',
+    note: '双浮游单元高频索敌并概率施加寒冷，适合联动【谢拉格】冻结；转【奥术】后可用多段攻击触发追加伤害',
   },
   初雪: {
     skills: [
@@ -1148,7 +1152,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     note: '回旋附着四连斩带停顿，单点压制与多段触发兼备',
     variants: [
       {
-        context: '高频弹射清杂',
+        context: '配华法琳叠灵巧和维多利亚，兼顾弹射清杂',
         skill: 1,
       },
     ],
@@ -1174,10 +1178,11 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 1,
     alt: 3,
-    note: '4技力攻回四目标散射，全自动高频清杂极吃【精准】【奥术】红利',
+    contextualRecommendation: true,
+    note: '1技攻回消耗低，适合近距离高频散射；四合院或维多利亚需要更长射程和拦漏时可带3技',
     variants: [
       {
-        context: '超远双目标打Boss',
+        context: '四合院或维多利亚道中，拉长射程拦漏',
         skill: 3,
       },
     ],
@@ -1216,7 +1221,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '短轴翻倍束缚触发率，配合多目标持续控场',
+    note: '短轴提高天赋束缚的触发率，适合多目标持续控场',
   },
   罗比菈塔: {
     skills: [
@@ -1270,7 +1275,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '持续刷新全队高额屏障，大幅抬升【维多利亚】【坚守】坦度',
+    note: '持续为支援装置的目标补充屏障，受天赋屏障上限约束',
   },
   '盟约·辅助干员': {
     skills: [
@@ -1300,7 +1305,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '主动扣血召替身并高攻输出，稳定触发傀儡替换叠【不屈】层数',
+    note: '主动扣血并召傀儡协战；实际发生傀儡替换时可触发【不屈】叠层',
   },
   至简: {
     skills: [
@@ -1318,7 +1323,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '6技力三充能自动二连法伤，高频爆发吃满加成',
+    note: '低技力充能并自动打出二连法伤，适合高频触发额外伤害',
   },
   奥尔佳: {
     skills: [
@@ -1534,7 +1539,8 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '高攻速常驻奶并精准秒解队友晕眩冻结等控制，全自动容错极高',
+    note: '3技启动后加快治疗并解除异常，只有解除异常时才消耗弹药；常规范围治疗可用1技',
+    variants: [{context: '伊比利亚常规续航，小范围持续治疗', skill: 1}],
   },
   余: {
     skills: [
@@ -1557,10 +1563,10 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '全屏火墙赋予全队法伤挂灼燃并拦截敌方弹幕，炎队核心质变技',
+    note: '友方穿过火墙造成法术伤害时附加灼燃，穿过火墙的敌方弹丸有概率被清除',
     variants: [
       {
-        context: '聚怪阻挡抗线',
+        context: '杜遥夜、拜松走地炎：聚怪阻挡并抗线',
         skill: 2,
       },
     ],
@@ -1615,7 +1621,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 3,
-    note: '7技力超短轴范围寒冷/冻结，高频控场叠【谢拉格】层数最稳',
+    note: '低技力范围寒冷，蓄力可再加一层寒冷；配合依赖冻结的【谢拉格】队友或装备时可频繁触发联动',
     variants: [
       {
         context: '延长冻结高额破冰爆发',
@@ -1644,7 +1650,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 3,
-    note: '锁血输出后主动切替身，稳定触发特质给周围【阿戈尔】回5点技力',
+    note: '锁血输出后切换替身，触发特质给周围【阿戈尔】干员回技力，初始5点、精锐10点',
   },
   水月: {
     skills: [
@@ -1667,7 +1673,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '19技力短轴双目标束缚控场；3技目标少于3人会自扣血，自动下易暴毙',
+    note: '短轴对多个目标施加束缚；3技命中目标过少时会流失生命，自动开启有风险',
   },
   远牙: {
     skills: [
@@ -1713,7 +1719,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '五目标高额范围真伤附加，卡西米尔绝对主力决战技',
+    note: '大范围多目标物伤；范围内敌人受到【卡西米尔】干员攻击时附加真实伤害',
   },
   涤火杰西卡: {
     skills: [
@@ -1735,8 +1741,12 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     defaultSkill: 3,
     recommended: 3,
-    alt: 1,
+    alt: 2,
     note: '高防盾牌配合高倍率眩晕炮击兼顾抗线与爆发；纯挂机懒人可选1技永续',
+    variants: [
+      {context: '维多利亚道中，配X模组补输出和闪避', skill: 2},
+      {context: '长轴站场与盾牌防御', skill: 1},
+    ],
   },
   白铁: {
     skills: [
@@ -1782,7 +1792,9 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 3,
     alt: 1,
-    note: '受回瞬开满额屏障与超高攻击反打，单路抗压战神',
+    contextualRecommendation: true,
+    note: '受击回满技力后开启并获得大量屏障，适合单路抗压；二本叙打终盘输出可带1技',
+    variants: [{context: '二本叙终盘输出', skill: 1}],
   },
   W: {
     skills: [
@@ -1828,7 +1840,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '9连发多段法伤吃满【奥术】附加伤害；配华法琳叠层强烈建议改1技（8技力双充能高频开技）',
+    note: '2技多段法伤适合输出，开启两次即可叠满自身特质；配华法琳叠层时用1技，靠低消耗和充能提高开技频率',
     variants: [
       {
         context: '配华法琳高频开技叠层',
@@ -1861,7 +1873,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 2,
     alt: 3,
-    note: '8技力自动切换永续群攻自回血架势，配合弱点伤害省心站场',
+    note: '低技力切换到永续群攻和自疗架势，适合站场打弱点伤害',
   },
   淬羽赫默: {
     skills: [
@@ -1884,7 +1896,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '长持续全范围增伤加防并提供一次免死锁血，高难防漏怪神技',
+    note: '提高攻击范围内队友的庇护，每次开技能可保住一名受到致命伤害的队友',
   },
   赫德雷: {
     skills: [
@@ -1962,7 +1974,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     note: '大范围三目标法伤叠攻速，配合【灵巧】与铃兰/华法琳清场极猛',
     variants: [
       {
-        context: '高频束缚控制',
+        context: '走地炎高频束缚，配华法琳叠层',
         skill: 1,
       },
     ],
@@ -2017,7 +2029,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '大范围五目标高伤附带全场失重；打单核吃【奥术】多段可选2技微粒模式',
+    note: '大范围多目标法伤并使全场敌人失重；转【奥术】打单体时可选2技提高触发频率',
   },
   华法琳: {
     skills: [
@@ -2038,7 +2050,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     note: '4技力充能百分比救急奶且不扣队友血，安心做身前叠层拐；单核爆发可改2技加攻',
     variants: [
       {
-        context: '拐单核攻击力',
+        context: '单核增攻，调整站位让范围内仅主力可吃拐',
         skill: 2,
       },
     ],
@@ -2081,12 +2093,14 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 1,
     alt: 3,
-    note: '暖机后永续双奶并全范围秒回元素损伤，自动挂机最省心',
+    contextualRecommendation: true,
+    note: '1技启动后持续双目标治疗，并每秒为攻击范围内的友方回复元素损伤；短波次急救用3技全场治疗',
     variants: [
       {
-        context: '全图爆发群奶救场',
+        context: '短波次全场救急',
         skill: 3,
       },
+      {context: '针对元素损伤、需要提前铺屏障', skill: 2},
     ],
   },
   怒潮凛冬: {
@@ -2178,7 +2192,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 1,
-    note: '攻奶一体加攻速并通过播种传送留怪，阵地战绝对核心',
+    note: '扩大治疗范围并用播种格传送留怪；地面敌人处于播种格时，为攻击范围内队友加攻和攻速',
   },
   佩佩: {
     skills: [
@@ -2204,7 +2218,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     note: '大范围群晕越打越痛，自触发周围眩晕叠【萨尔贡】【灵巧】层数',
     variants: [
       {
-        context: '配华法琳6技力极速开技叠层',
+        context: '配华法琳低技力频繁开技叠层',
         skill: 1,
       },
     ],
@@ -2230,10 +2244,11 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 2,
     alt: 3,
-    note: '永续大范围铺雪高频触发冻结，疯狂叠【谢拉格】层数并回技力',
+    contextualRecommendation: true,
+    note: '2技适合长波次、有回技力支援的永续铺雪；短波次优先3技，初动快，可聚怪并加快积雪生成',
     variants: [
       {
-        context: '聚怪破抗决战爆发',
+        context: '短波次早启动，聚怪并加快铺雪',
         skill: 3,
       },
       {
@@ -2263,7 +2278,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '直线大范围真群攻挂25%脆弱并反隐；纯谢拉格高频补寒冷可带2技',
+    note: '直线大范围群攻并施加脆弱、反隐；谢拉格需要高频补寒冷时可带2技',
     variants: [
       {
         context: '17技力短轴寒冷反隐',
@@ -2321,7 +2336,8 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 2,
     alt: 3,
-    note: '永续高攻高血阻挡+1稳守吞噬阵位；3技爆发高但自动位移易脱离原站位',
+    contextualRecommendation: true,
+    note: '长波次或有回技力支援时用2技守吞噬阵位，初始84、精锐78技力启动；短波次可用3技更早爆发，留人接住位移后的防线',
     variants: [
       {
         context: '砸锚群晕爆发（注意位移）',
@@ -2401,9 +2417,10 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     defaultSkill: 2,
     recommended: 2,
-    alt: 3,
-    note: '三目标高频削甲叠满持续停顿，且不会像3技自动位移乱跑脱奶',
+    alt: 1,
+    note: '三目标削甲与持续停顿，扩大射程方便覆盖领袖；二本叙打终盘输出优先用攻回二连的1技',
     variants: [
+      {context: '二本叙／谢叙终盘输出', skill: 1},
       {
         context: '锁血位移单切精英',
         skill: 3,
@@ -2460,7 +2477,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 3,
     alt: 2,
-    note: '空投双战术装备阻挡减防眩晕并高速双打，阵地控制与物理输出兼备',
+    note: '投放可阻挡、减防的战术装备；技能期间只攻击被阻挡的敌人，需给召唤物或近战干员留阻挡位置',
     variants: [
       {
         context: '大范围余震眩晕清杂',
@@ -2489,7 +2506,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '高攻速大范围召唤心烛双倍穿刺扣血，对高血量精英与Boss杀伤极快',
+    note: '在范围内为地面敌人召出心烛；攻击心烛会使对应敌人等量流失生命，适合攻坚高血量目标',
   },
   塞雷娅: {
     skills: [
@@ -2512,7 +2529,8 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 1,
     recommended: 2,
     alt: 3,
-    note: '8技力自动大范围群奶，前排稳血零空窗；法系爆发队可改3技钙质化增伤减速',
+    contextualRecommendation: true,
+    note: '2技短轴大范围群奶；高压单点急救用1技，给法伤主力增伤并留怪用3技',
     variants: [
       {
         context: '法伤增幅与大范围减速',
@@ -2568,7 +2586,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 3,
     alt: 2,
-    note: '永续攻防加成推开周围杂兵并高闪避嘲讽，单人稳控路口',
+    note: '永续加攻防并推开周围杂兵，嘲讽配合对范围外攻击的物法闪避，适合守路口',
   },
   Mon3tr: {
     skills: [
@@ -2591,7 +2609,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '位移至重构体化身真伤群攻巨坦自回血；纯留高台做攻速链奶可选2技或1技',
+    note: '3技移到重构体位置输出真伤并阻挡，这段时间承担前排而非队友治疗；作为专职治疗时用2技',
     variants: [
       {
         context: '高台治疗链拐队友',
@@ -2646,7 +2664,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     note: '大范围高频高倍率物理点杀领袖核心；需频繁开技叠【萨尔贡】【精准】可换2技',
     variants: [
       {
-        context: '10技力充能高频开技叠层',
+        context: '低技力充能，高频开技叠层',
         skill: 2,
       },
     ],
@@ -2672,7 +2690,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '19技力短轴阻挡+1配80%双闪避与高攻速，前排抗压回转极快',
+    note: '短轴加阻挡，提供物理和法术闪避，适合前排抗压',
   },
   冻河: {
     skills: [
@@ -2695,7 +2713,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 1,
-    note: '25技力短轴四目标群晕高伤并联动队友；高压保排或配华法琳可选1技触发屏障眩晕',
+    note: '短轴多目标群晕并联动队友；高压保排或配华法琳可用1技，挨打时触发屏障与晕眩',
     variants: [
       {
         context: '全自动套盾反晕保前排',
@@ -2748,14 +2766,14 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '移动炼金单元兼顾大范围持续法伤与群奶；纯高频奶盾可选1技',
+    note: '移动的炼金单元兼顾范围持续法伤和群体治疗；需要高频加防与持续群疗可选1技',
     variants: [
       {
-        context: '6技力自动加防群奶',
+        context: '低技力投掷炼金单元，加防并持续群疗',
         skill: 1,
       },
       {
-        context: '大范围双削打Boss',
+        context: '区域内降低敌人攻击、防御和法抗',
         skill: 3,
       },
     ],
@@ -2781,10 +2799,10 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '群体高频攻击引爆灼燃附加高额元素伤；纯道中铺火减速清杂可选2技',
+    note: '高频群攻，对已处于灼燃爆发的目标追加元素伤害，爆发可补弹；需要主动铺火时用2技',
     variants: [
       {
-        context: '道中常驻铺火减速',
+        context: '道中铺火挂灼燃并减速',
         skill: 2,
       },
     ],
@@ -2810,7 +2828,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '80%攻击力巨额鼓舞配范围真实伤害，决战爆发首选；纯挂机稳血可选2技永续鼓舞',
+    note: '高额攻击鼓舞配范围真实伤害，适合决战爆发；持续稳血用2技永续鼓舞',
     variants: [
       {
         context: '永续攻防鼓舞挂机',
@@ -2839,7 +2857,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 3,
-    note: '20技力短轴高攻速六目标群伤并推聚地面怪海；打侵蚀爆发联动可选3技',
+    note: '短轴高攻速多目标群伤并推聚地面敌人；打侵蚀爆发联动可选3技',
     variants: [
       {
         context: '配合侵蚀爆发收割',
@@ -2868,10 +2886,10 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '召唤耀阳阻挡眩晕并打高额真伤；走不占部署位快切叠层可带2技',
+    note: '召唤耀阳阻挡、晕眩并打真伤；2技适合落地快切，卫戍开战时按初始阵型上场仍占部署位',
     variants: [
       {
-        context: '不占部署位落地快切',
+        context: '战斗中落地快切（开战自动部署仍占部署位）',
         skill: 2,
       },
     ],
@@ -2897,7 +2915,9 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '全图追猎浮游单元持续范围法伤与恐惧控场，清杂叠【叙拉古】极快',
+    contextualRecommendation: true,
+    note: '3技全图追猎，适合覆盖分散目标；二本叙与谢叙优先2技，回转更快，浮游单元高频攻击兼顾恐惧',
+    variants: [{context: '二本叙／谢叙高频输出', skill: 2}],
   },
   酒神: {
     skills: [
@@ -2978,7 +2998,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '大范围反隐、麻痹减半并联动队友开技叠麻痹与神经爆发，萨尔贡终盘大核',
+    note: '扩大范围并反隐，范围内敌人的麻痹层数上限降至2；范围内干员开技时叠加麻痹，溢出时造成跳跃元素伤害',
   },
   妮芙: {
     skills: [
@@ -3001,7 +3021,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 3,
-    note: '14技力短轴溅射恐惧5秒，高频触发特质叠满【迅捷】层数；配凋亡队友打元素真伤选3技',
+    note: '短轴范围恐惧5秒，适合高频触发【迅捷】叠层特质；配凋亡队友打元素伤害时用3技',
     variants: [
       {
         context: '配合凋亡爆发打双目标元素伤',
@@ -3059,7 +3079,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 2,
     alt: 3,
-    note: '10秒快初动提供80%攻击鼓舞与微尘伤害；3技初动慢且均摊生命在自动下易连坐减员',
+    note: '2技持续提供攻击鼓舞与微尘伤害；3技均摊生命，要给阵容留出保血手段',
   },
   史尔特尔: {
     skills: [
@@ -3082,7 +3102,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '8秒极速拔剑高攻多目标锁血强杀领袖与精英，自动作战稳定触发',
+    note: '短初动、高攻多目标与锁血，适合攻坚领袖和精英；需敌人进入指定范围才自动开启',
   },
   锏: {
     skills: [
@@ -3151,10 +3171,10 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 1,
-    note: '五排全屏簇火轰炸引爆灼燃；走【乌萨斯】配华法琳/妮芙叠层可改1技（8技力高伤恐惧）',
+    note: '簇火向部署方向轰击，命中已进入灼燃爆发的目标时转为元素伤害；乌萨斯配华法琳或妮芙叠层时可带1技',
     variants: [
       {
-        context: '8技力短轴范围高伤恐惧叠层',
+        context: '短轴范围恐惧，配华法琳叠层',
         skill: 1,
       },
     ],
@@ -3209,7 +3229,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 2,
     alt: 3,
-    note: '高攻速锁定狙杀精英与领袖且高破甲不卡手；大范围定点轰炸群怪可选3技',
+    note: '对已被通缉的目标瞄准，狙击无视闪避；需要在大范围内标记多个目标轰炸时可选3技',
     variants: [
       {
         context: '多目标锁定范围轰炸',
@@ -3242,7 +3262,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '远程流形多连击束缚控场、近战流形聚怪持续眩晕，复制核心上限极高',
+    note: '刷新远程流形，攻击附加束缚；近战流形拉拽周围敌人并晕眩被阻挡的目标',
   },
   帕拉斯: {
     skills: [
@@ -3283,7 +3303,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     defaultSkill: 2,
     recommended: 2,
     alt: 1,
-    note: '双目标加攻并附带半血斩杀追击，对空清杂覆盖更广',
+    note: '增加攻击并同时打两个目标，对半血以下敌人额外造成一次物理伤害',
   },
   乌有: {
     skills: [
@@ -3351,7 +3371,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 2,
-    note: '陷阱群体停顿挂25%脆弱，配合40发高攻速弹药物理爆发极高',
+    note: '陷阱施加范围停顿与脆弱，配合高攻速弹药连射打物理爆发',
   },
   阿斯卡纶: {
     skills: [
@@ -3373,7 +3393,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 2,
     alt: 3,
-    note: '24技力快回转高伤减速并传染叠层，道中清杂压制力极稳',
+    note: '短轴提高伤害和减速，向范围内敌人扩散天赋效果，适合道中压制',
     variants: [
       {
         context: '大范围降命中自回抗压',
@@ -3445,7 +3465,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 2,
-    note: '全图双浮游索敌停顿自爆，不挑站位通吃全场；长线省心挂机可选2技永续',
+    note: '全图索敌并由浮游单元附加停顿，卫戍仅由己方战场的敌人触发开启；长线可用2技永续扩距',
     variants: [
       {
         context: '暖机后永续扩距锁敌',
@@ -3611,7 +3631,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 2,
-    note: '大范围双音色四音符自动索敌高双抗目标，混伤输出全面',
+    note: '大范围混伤，钢琴音符以物理伤害攻击法抗最高的敌人，风琴音符以法术伤害攻击防御最高的敌人',
   },
   风笛: {
     skills: [
@@ -3711,7 +3731,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 2,
-    note: '直线高倍率100%破甲点杀重甲领袖，摆在直道输出极稳',
+    note: '长直线高倍率点杀，必定触发天赋削防，适合沿直道打重甲领袖',
   },
   煌: {
     skills: [
@@ -3754,7 +3774,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 2,
     alt: 1,
-    note: '落地晕眩瞬间倾泻31发高倍率弹药秒杀精英；纯长线挂机可选1技永续二连',
+    note: '落地晕眩后以高攻速发射弹药，对晕眩目标有额外伤害；长线可选1技永续二连',
   },
   缄默德克萨斯: {
     skills: [
@@ -3848,10 +3868,10 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 2,
-    note: '19技力超快回转Mon3tr高防高额真实伤害，专治高双抗领袖',
+    note: '短轴强化Mon3tr防御并打真实伤害，适合高双抗目标；技能期间没有击倒敌人时，Mon3tr会在结束后流失生命',
     variants: [
       {
-        context: '常驻群攻清杂不掉血',
+        context: '短轴群攻清杂',
         skill: 2,
       },
     ],
@@ -3876,7 +3896,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 2,
     alt: 3,
-    note: '扩大范围射出医疗单元打350%范围真伤+5秒停顿+群奶，全自动攻奶控一体神技',
+    note: '2技用医疗单元打范围真伤、施加停顿并治疗队友；3技在卫戍无法布置战术锚点，主要用于治疗',
   },
   刻俄柏: {
     skills: [
@@ -4028,7 +4048,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 1,
-    note: '远程无人机大范围物理群攻；需高频群体束缚控场可改1技',
+    note: '远程无人机打范围物伤，可能自动触发回收而提前离场；需要群体束缚控场可改1技',
   },
   玛露西尔: {
     skills: [
@@ -4094,7 +4114,8 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 2,
     alt: 3,
-    note: '高攻高攻速四目标法伤配卡尔顿沉睡联动；需大范围铺召唤物爆破可选3技',
+    note: '2技适合沉睡联动；作为维多利亚奥术主输出时用3技，大范围轰击并由卡尔顿分担伤害',
+    variants: [{context: '维多利亚转奥术主输出', skill: 3}],
   },
   莫斯提马: {
     skills: [
@@ -4254,7 +4275,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 2,
     alt: 3,
-    note: '落地16段高伤锁敌乱舞单切Boss极稳；对空穿透群怪可选3技',
+    note: '落地连续攻击前方一格内的所有敌人，共16段；对空或穿过成排敌人可用3技',
   },
   琴柳: {
     skills: [
@@ -4276,7 +4297,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 2,
-    note: '短轴投旗眩晕并挂周围停顿与25%脆弱增伤，团队增幅上限高',
+    note: '短轴投旗施加晕眩，旗帜周围持续提供停顿与脆弱，适合留怪和增伤',
   },
   珊比: {
     skills: [
@@ -4364,7 +4385,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 1,
-    note: '落地隐匿范围群晕高伤切入，不吃仇恨稳定打控制爆发',
+    note: '落地隐匿，烟雾中周期攻击并晕眩一名地面敌人，同一目标有重复触发间隔',
   },
   死芒: {
     skills: [
@@ -4386,7 +4407,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 2,
-    note: '短轴650%范围法伤爆发并持续升级专属精英仆役抗线',
+    note: '短轴范围法伤爆发，并持续升级专属仆役以强化抗线能力',
   },
   司霆惊蛰: {
     skills: [
@@ -4430,7 +4451,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 2,
-    note: '扩大范围高频触发凋亡爆发并拐队友攻防血，元素辅助核心',
+    note: '停止普攻，扩大施加凋亡的范围，分别增益范围内攻击、防御和生命上限最高的队友',
   },
   提丰: {
     skills: [
@@ -4544,7 +4565,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
       },
     ],
     recommended: 3,
-    note: '自动召唤魂灵之影配6发核弹全屏轰炸眩晕，自选物理输出天花板',
+    note: '召唤魂灵之影并用大溅射弹药打物理爆发，余震引爆残影后可晕眩敌人',
   },
   星熊: {
     skills: [
@@ -4588,7 +4609,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 2,
     alt: 3,
-    note: '45发弹药高攻防并带免死抵挡，正面硬扛高压领袖极肉',
+    note: '以弹药维持攻防加成，搭配免死机制抗住高压领袖',
   },
   新约能天使: {
     skills: [
@@ -4610,7 +4631,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 2,
     alt: 3,
-    note: '高额双人屏障与超高射速爆发清场；需空投再部署队友支援可选3技',
+    note: '2技靠自身和队友的屏障保命，并用高射速打爆发；3技可自动打五连射，卫戍无法布置投递坐标',
   },
   焰狐龙梓兰: {
     skills: [
@@ -4632,7 +4653,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 2,
     alt: 1,
-    note: '落地即放且三充能起飞多段群射，爆发密度极高；短轴5技力连射眩晕可选1技',
+    note: '落地可开，充能起飞后多段群射；需要更短回转和晕眩时用1技',
   },
   焰影苇草: {
     skills: [
@@ -4654,7 +4675,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 2,
-    note: '群体法伤灼痕连环爆破带群奶，清怪海神技；保双前排贴脸融化Boss可选2技',
+    note: '双目标法伤和灼痕连环爆破，攻击兼顾特性治疗；用双前排夹住领袖时可选2技集中火球',
     variants: [
       {
         context: '双前排火球贴脸攻坚',
@@ -4725,7 +4746,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 2,
-    note: '真银斩大范围五目标反隐爆发；缺纯肉盾单守小路可切2技回血抗线',
+    note: '扩大射程后攻击多个目标并利用天赋反隐；需要守一路抗线时可用2技回血',
   },
   予愿安洁莉娜: {
     skills: [
@@ -4790,7 +4811,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 2,
     alt: 3,
-    note: '7技力攻回自动旋盾群法停顿自回血，挂机极稳；决战高攻双打选3技',
+    note: '低技力攻回旋盾，兼顾范围法伤、停顿和自疗；需要决战爆发时可用3技',
   },
   止颂: {
     skills: [
@@ -4834,7 +4855,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     ],
     recommended: 3,
     alt: 2,
-    note: '七连范围高伤末击长晕并刷满自身高额屏障，单路攻防一体',
+    note: '七连范围物伤，末击施加长晕眩，技能期间命中产生的治疗转为屏障',
   },
   '领主·Sharp': {
     skills: [
@@ -4941,7 +4962,7 @@ export const S1_OPERATOR_SKILLS: Readonly<
     substituteSkill: 3,
     recommended: 3,
     alt: 2,
-    note: '自选推荐3技大范围挂20%脆弱与虚弱；补多目标停顿可选2技（作替补锁定3技）',
+    note: '自选推荐3技大范围施加脆弱与虚弱；补多目标停顿可选2技，作替补时固定3技',
     wikiPage: 'Raidian(卫戍协议)',
   },
   Sharp: {

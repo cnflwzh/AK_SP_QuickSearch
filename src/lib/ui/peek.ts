@@ -101,6 +101,12 @@ function skillPeekRow(
   const resolved = resolveOperatorSkill(name, {slotSkill, asSubstitute});
   if (!resolved) return '';
   const {meta, profile, differsFromDefault} = resolved;
+  if (
+    profile.contextualRecommendation &&
+    !asSubstitute &&
+    slotSkill === undefined
+  )
+    return row('技能', '按阵容选用');
   const src = skillIconSrc(meta.icon);
   const icon = src
     ? `<img class="pk-sk-ic" src="${src}" alt="" width="18" height="18">`

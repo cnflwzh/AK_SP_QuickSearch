@@ -6,7 +6,7 @@ import {
   BORROW_LIMIT,
   operatorSkillProfile,
   OWN_OPERATOR_BONUS,
-  resolveOperatorSkill,
+  hasGeneralOperatorSkillSwap,
   rosterOf,
   TIER_LABELS,
   TIERS,
@@ -115,7 +115,7 @@ const GROUP_MODE_OPTIONS: readonly SelectOption<number>[] = GROUP_MODES.map(
 const FILTER_LABELS: Readonly<Record<CategoryFilter, string>> = {
   all: '全部干员',
   owned: '已持有（全部）',
-  'skill-swap': '已持有 · 建议改技能',
+  'skill-swap': '已持有 · 通用改技',
   missing: '未持有（全部）',
   e260: '已持有 · 精二 60',
   e2: '已持有 · 精英二',
@@ -300,7 +300,7 @@ const rankCounts = computed(() => {
   let skillSwap = 0;
   for (const op of BOX_OPERATORS) {
     const rank = boxRankOf(operatorBox, op.avatar);
-    if (rank >= 0 && resolveOperatorSkill(op.name)?.differsFromDefault) {
+    if (rank >= 0 && hasGeneralOperatorSkillSwap(op.name)) {
       skillSwap++;
     }
     if (rank === 3) e260++;
@@ -494,10 +494,7 @@ function matchesCategory(op: Operator, filter: CategoryFilter): boolean {
   if (filter === 'all') return true;
   if (filter === 'owned') return opRank(op) >= 0;
   if (filter === 'skill-swap') {
-    return (
-      opRank(op) >= 0 &&
-      Boolean(resolveOperatorSkill(op.name)?.differsFromDefault)
-    );
+    return opRank(op) >= 0 && hasGeneralOperatorSkillSwap(op.name);
   }
   if (filter === 'missing') return opRank(op) < 0;
   return opBucketId(op) === filter;
@@ -879,9 +876,9 @@ function resetFilters(): void {
                     {on: categoryFilter === 'skill-swap'},
                   ]"
                   :aria-pressed="categoryFilter === 'skill-swap'"
-                  title="筛选已持有且推荐技能与固定池默认技能不同的干员，便于开局前在物资调配处统一切换"
+                  title="仅看已持有且有通用改技建议的干员。取决于阵容的技能请查看干员详情或流派。"
                   @click="toggleCategory('skill-swap')">
-                  建议改技 {{ rankCounts.skillSwap }}
+                  通用改技 {{ rankCounts.skillSwap }}
                 </button>
                 <button
                   type="button"

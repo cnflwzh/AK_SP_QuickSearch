@@ -47,8 +47,10 @@ export interface OperatorSkillProfile {
   readonly defaultSkill?: SkillNumber;
   /** 系统原型/预备干员作为未持有替补出战时锁定的技能序号（1–3）。 */
   readonly substituteSkill?: SkillNumber;
-  /** 卫戍自动作战下的通用首选技能序号（1–3）。 */
+  /** 卫戍自动作战下优先展示的技能序号（1–3）。 */
   readonly recommended: SkillNumber;
+  /** 首选依赖阵容、定位或战斗时长，不能作为通用改技建议。 */
+  readonly contextualRecommendation?: true;
   /** 次选或特定对策备选技能序号（1–3）。 */
   readonly alt?: SkillNumber;
   /** 简短推荐理由，支持 <时机> 与 【盟约】 富文本标记。 */
@@ -278,7 +280,7 @@ export interface Covenant {
 export interface BuildDetails {
   /** 主选干员名到同位置备选名单；载入预设时写入规划器的备选栏。 */
   readonly alternatives?: Readonly<Record<string, readonly string[]>>;
-  /** 该流派下与干员通用推荐不同的特化技能配置（干员名 → 1/2/3 技能）。 */
+  /** 该流派指定的携带技能，可用于主力或备选（干员名 → 1/2/3 技能）。 */
   readonly skills?: Readonly<Record<string, SkillNumber>>;
   /** 低本过渡时优先留的干员，可包含后期会换下的干员。 */
   readonly openingPicks?: readonly string[];

@@ -431,6 +431,16 @@ export const operatorSkillProfile = (
   name: string,
 ): OperatorSkillProfile | undefined => own(OPERATOR_SKILLS, name);
 
+/** 给定干员名，判断站内是否有可作为开局前通用提示的固定池改技建议。 */
+export function hasGeneralOperatorSkillSwap(name: string): boolean {
+  const profile = operatorSkillProfile(name);
+  return Boolean(
+    profile?.defaultSkill &&
+    !profile.contextualRecommendation &&
+    profile.recommended !== profile.defaultSkill,
+  );
+}
+
 /** 返回干员对应 1-based 序号的技能元数据；越界或未知返回 undefined。 */
 export function operatorSkillMeta(
   name: string,

@@ -1201,7 +1201,11 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                       <em
                         v-if="
                           settings.showSkillRecommendations &&
-                          slotEffectiveSkill.differsFromDefault
+                          slotEffectiveSkill.differsFromDefault &&
+                          (slot.skill ||
+                            slotEffectiveSkill.isOverride ||
+                            !slotEffectiveSkill.profile
+                              .contextualRecommendation)
                         "
                         class="pl-skill-swap"
                         title="与固定池系统默认技能不同，自持该干员建议在物资调配处切换">

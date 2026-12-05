@@ -31,6 +31,12 @@ const runSlot = computed(() => runSlotMap.value.get(props.operator.name));
 const resolvedSkill = computed(() =>
   resolveRunOperatorSkill(props.operator.name),
 );
+const skillNeedsContext = computed(
+  () =>
+    resolvedSkill.value?.profile.contextualRecommendation &&
+    !resolvedSkill.value.isOverride &&
+    !runSlot.value?.skill,
+);
 const altTargets = computed(
   () => runAltTargets.value.get(props.operator.name) ?? [],
 );
@@ -61,8 +67,9 @@ const wikiSelected = computed(
     :data-t="operator.tier"
     :data-op="operator.name"
     :data-op-skill="
-      settings.showSkillRecommendations && resolvedSkill?.isOverride
-        ? resolvedSkill.meta.index
+      settings.showSkillRecommendations &&
+      (resolvedSkill?.isOverride || runSlot?.skill)
+        ? resolvedSkill?.meta.index
         : undefined
     ">
     <NavigationLink
@@ -120,20 +127,27 @@ const wikiSelected = computed(
               'op-sk-pill',
               {
                 override: resolvedSkill.isOverride,
-                swap: resolvedSkill.differsFromDefault,
+                swap: resolvedSkill.differsFromDefault && !skillNeedsContext,
               },
             ]"
-            :title="`推荐携带 ${resolvedSkill.meta.index}技能「${resolvedSkill.meta.name}」${resolvedSkill.differsFromDefault ? `（系统默认 ${resolvedSkill.profile.defaultSkill}技能，自持建议在调配处切换）` : ''}`">
-            <img
-              v-if="skillIconSrc(resolvedSkill.meta.icon)"
-              :src="skillIconSrc(resolvedSkill.meta.icon)"
-              alt=""
-              width="14"
-              height="14"
-              loading="lazy"
-              decoding="async" />
-            <b>{{ resolvedSkill.meta.index }}技</b>
-            <span class="op-sk-name">{{ resolvedSkill.meta.name }}</span>
+            :title="
+              skillNeedsContext
+                ? '按阵容选用，点击查看技能详情'
+                : `推荐携带 ${resolvedSkill.meta.index}技能「${resolvedSkill.meta.name}」${resolvedSkill.differsFromDefault ? `（系统默认 ${resolvedSkill.profile.defaultSkill}技能，可在物资调配处切换）` : ''}`
+            ">
+            <b v-if="skillNeedsContext">按阵容</b>
+            <template v-else>
+              <img
+                v-if="skillIconSrc(resolvedSkill.meta.icon)"
+                :src="skillIconSrc(resolvedSkill.meta.icon)"
+                alt=""
+                width="14"
+                height="14"
+                loading="lazy"
+                decoding="async" />
+              <b>{{ resolvedSkill.meta.index }}技</b>
+              <span class="op-sk-name">{{ resolvedSkill.meta.name }}</span>
+            </template>
           </span>
         </div>
       </div>

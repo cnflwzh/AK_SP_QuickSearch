@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue';
 import {
+  hasGeneralOperatorSkillSwap,
   resolveOperatorSkill,
   TIER_LABELS,
   type Operator,
@@ -67,7 +68,7 @@ const showSkillTag = computed(
     tone.value !== 'rank-unborrowed',
 );
 const needsSkillSwap = computed(
-  () => props.rank >= 0 && Boolean(skillRec.value?.differsFromDefault),
+  () => props.rank >= 0 && hasGeneralOperatorSkillSwap(props.op.name),
 );
 
 const title = computed(() => {
@@ -79,7 +80,9 @@ const title = computed(() => {
       : `点击标为「${BOX_RANK_META[brush].label}」`;
   const skillText =
     showSkillTag.value && skillRec.value
-      ? ` · 推荐${skillRec.value.meta.index}技能「${skillRec.value.meta.name}」${needsSkillSwap.value ? '（与系统默认不同，建议调配切换）' : ''}`
+      ? skillRec.value.profile.contextualRecommendation
+        ? ' · 携带技能视阵容而定，详情可查看各带法'
+        : ` · 推荐${skillRec.value.meta.index}技能「${skillRec.value.meta.name}」${needsSkillSwap.value ? '（与系统默认不同，可在物资调配处切换）' : ''}`
       : '';
   return `${op.name}（${TIER_LABELS[op.tier]}阶 ${op.stars}★）：${primaryTag.value} · ${subText.value}${skillText}｜${action}`;
 });
@@ -122,14 +125,17 @@ const title = computed(() => {
           <span
             v-if="showSkillTag && skillRec"
             :class="['bx-sk-tag', {swap: needsSkillSwap}]">
-            <img
-              :src="skillIconSrc(skillRec.meta.icon)"
-              alt=""
-              width="13"
-              height="13"
-              loading="lazy"
-              decoding="async" />
-            <b>{{ skillRec.meta.index }}技</b>
+            <b v-if="skillRec.profile.contextualRecommendation">按阵容</b>
+            <template v-else>
+              <img
+                :src="skillIconSrc(skillRec.meta.icon)"
+                alt=""
+                width="13"
+                height="13"
+                loading="lazy"
+                decoding="async" />
+              <b>{{ skillRec.meta.index }}技</b>
+            </template>
           </span>
         </span>
         <small class="bx-sub-text">{{ subText }}</small>

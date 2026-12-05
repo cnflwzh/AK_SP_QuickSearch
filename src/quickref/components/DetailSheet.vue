@@ -96,6 +96,12 @@ const skillResolved = computed(() => {
   return resolveRunOperatorSkill(name);
 });
 const skillProfile = computed(() => skillResolved.value?.profile);
+const skillNeedsContext = computed(
+  () =>
+    skillProfile.value?.contextualRecommendation &&
+    !skillResolved.value?.isOverride &&
+    !runSlotMap.value.get(activeOperatorName.value)?.skill,
+);
 const buildSkillVariants = computed(() =>
   activeOperatorName.value
     ? operatorBuildSkillVariants(activeOperatorName.value)
@@ -692,7 +698,7 @@ onBeforeUnmount(() => dialog.value?.close());
                       <span
                         v-else-if="sk.index === skillResolved.meta.index"
                         class="sh-sk-tag rec">
-                        ★ 推荐
+                        {{ skillNeedsContext ? '按阵容选用' : '★ 推荐' }}
                       </span>
                       <span
                         v-else-if="sk.index === skillProfile.recommended"
@@ -721,6 +727,7 @@ onBeforeUnmount(() => dialog.value?.close());
                 <span
                   v-if="
                     skillResolved.differsFromDefault &&
+                    !skillNeedsContext &&
                     skillProfile.skills.length > 1
                   "
                   class="sh-sk-swap">

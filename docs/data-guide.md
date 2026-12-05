@@ -49,6 +49,7 @@ data/
   - 按 `source` 区分 `'operator'`（自有 6★ 自选）、`'system'`（6★ 系统特派原型，可自选或作替补）与 `'reserve'`（4★ 罗德岛预备干员，仅作替补）。
   - 固定商店概率、阵容推荐与分享编码只读取 `OPERATORS`，自选与替补按身份通过 `ADDITIONAL_OPERATORS` 与 `SELECTION_LIMITS` 独立提供。
 - **装备（`equipment.ts`）**：`roles`（提供给阵容诊断与对策反查的实战职能）、`mechanics`（如赋予同伴盟约、增加部署上限等）。
+- **干员技能（`operatorSkills.ts`）**：区分游戏默认、替补锁定与站内推荐。推荐依赖阵容时设置 `contextualRecommendation: true`，并用 `variants` 写明携带条件。整套流派明确指定的技能放在 `builds.ts` 的 `skills` 中。
 - **策略（`strategies.ts`）**：`advisor` 字段配置局内抓取推荐的策略打分规则。
 - 装备和策略的 `shareId` 是稳定正整数，范围为 1–65535。两类分别编号，增补时不得复用下架条目的编号。更换图标不影响分享码。干员槽位与 `shareLayerIds` 的盟约槽位仅在末尾追加，退出者保留位置。S1 旧码沿用最初 22 个盟约槽的位图，其他赛季或超出旧位宽的方案使用带赛季标识的新码。
 - Box 短码 `WB` 及 `#b=` 链接使用 `meta.boxShare` 的槽位表。S1 沿用已发布的无赛季头格式。其他赛季将赛季 ID 写入校验覆盖的包头，只有赛季和 1–15 的码表版本均匹配才能导入。每季最多 511 个槽位，保留下架干员的原位置，新干员追加在末尾。

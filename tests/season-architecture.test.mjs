@@ -32,6 +32,7 @@ import {
   STRATEGY,
   STRATEGY_CATEGORIES,
   TRAINING,
+  hasGeneralOperatorSkillSwap,
   isBannableCovenant,
   isValidSkillNumber,
   matchOperatorSkillIndex,
@@ -647,6 +648,19 @@ test('all 225 usable operators have valid skill profiles, build overrides, and P
     1,
   );
   assert.equal(resolveOperatorSkill('魔王')?.differsFromDefault, true);
+  assert.equal(hasGeneralOperatorSkillSwap('白铁'), true);
+  assert.equal(hasGeneralOperatorSkillSwap('圣聆初雪'), false);
+  assert.equal(hasGeneralOperatorSkillSwap('地灵'), false);
+  for (const [name, skill] of [
+    ['荒芜拉普兰德', 2],
+    ['贝洛内', 1],
+    ['斥罪', 1],
+  ]) {
+    assert.equal(
+      resolveOperatorSkill(name, {buildName: '叙拉古'})?.meta.index,
+      skill,
+    );
+  }
   assert.equal(
     resolveOperatorSkill('Raidian', {asSubstitute: true})?.meta.index,
     OPERATOR_SKILLS['Raidian'].substituteSkill,
