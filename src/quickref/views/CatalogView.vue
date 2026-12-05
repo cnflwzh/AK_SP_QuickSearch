@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import {computed, ref, watch} from 'vue';
+import {computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch, type ObjectDirective} from 'vue';
+import {useRouter} from 'vue-router';
 import LiveStatus from '../../lib/ui/LiveStatus.vue';
 import {
   ADDITIONAL_OPERATORS,
@@ -26,7 +27,8 @@ import {
 } from '../../lib/numbers/equipmentCraft.ts';
 import {equipIconSrc} from '../../lib/ui/assets.ts';
 import {queryText, rosterOperator} from '../../router/location.ts';
-import {routeQuery, updateQuery} from '../../router/navigation.ts';
+import {cardLocation, routeQuery, updateQuery} from '../../router/navigation.ts';
+import {settings} from '../../lib/settings/index.ts';
 import {state, useQuickrefActions} from '../state.ts';
 import {
   inRunAny,
@@ -36,6 +38,7 @@ import {
   runEquipMaterials,
   runEquipRecommended,
   runStrategies,
+  resolveRunOperatorSkill,
 } from '../planStore.ts';
 import {useCatalogEntrance} from '../catalogEntrance.ts';
 import Segmented from '../components/Segmented.vue';
@@ -79,6 +82,7 @@ const eqTierDir = ref<SubTabDirection>('');
 const stDir = ref<SubTabDirection>('');
 const vEnter = useCatalogEntrance();
 const actions = useQuickrefActions();
+const router = useRouter();
 
 const opTierTabs: readonly SubTabItem<number>[] = [
   '全部',
@@ -111,6 +115,66 @@ const opRoleOptions: readonly SelectOption<string>[] = [
 
 /* ---------- 干员 ---------- */
 const onlyRunOps = ref(false);
+// 先保留可搜索的轻量卡片，靠近视口后才创建包含多个响应式依赖的完整卡片。
+// 已加载的卡片不卸载，避免返回详情或滚动时反复改变布局。
+const mountedOperators = shallowReactive(new Set<string>());
+const pendingOperators = new Set<HTMLElement>();
+function activateOperator(element: HTMLElement): void {
+  // 浏览器查找选区和键盘焦点不能随占位节点被替换而消失。
+  const selection = window.getSelection();
+  if (element.contains(document.activeElement) || (selection?.rangeCount && selection.containsNode(element, true))) {
+    pendingOperators.add(element);
+    return;
+  }
+  pendingOperators.delete(element);
+  if (element.dataset.op) mountedOperators.add(element.dataset.op);
+  operatorObserver?.unobserve(element);
+}
+function activatePendingOperators(): void {
+  for (const element of pendingOperators) {
+    if (element.isConnected) activateOperator(element);
+    else pendingOperators.delete(element);
+  }
+}
+function onOperatorFocusOut(): void {
+  if (pendingOperators.size) queueMicrotask(activatePendingOperators);
+}
+const operatorObserver: IntersectionObserver | undefined = typeof IntersectionObserver === 'undefined'
+  ? undefined
+  : new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const element = entry.target as HTMLElement;
+        activateOperator(element);
+      }
+    }, {rootMargin: '600px 0px'});
+const vLazyOperator: ObjectDirective<HTMLElement> = {
+  mounted(element) {
+    if (operatorObserver) operatorObserver.observe(element);
+    else if (element.dataset.op) mountedOperators.add(element.dataset.op);
+  },
+  beforeUnmount(element) {
+    operatorObserver?.unobserve(element);
+    pendingOperators.delete(element);
+  },
+};
+onMounted(() => {
+  document.addEventListener('selectionchange', activatePendingOperators);
+});
+onBeforeUnmount(() => {
+  operatorObserver?.disconnect();
+  document.removeEventListener('selectionchange', activatePendingOperators);
+});
+function followOperator(event: MouseEvent, name: string): void {
+  if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  actions.openDetail('op', name);
+}
+function placeholderSkill(name: string): string {
+  if (!settings.showSkillRecommendations) return '';
+  const skill = resolveRunOperatorSkill(name);
+  return skill && skill.profile.skills.length > 1 ? skill.meta.name : '';
+}
 const hideBannedOps = ref(false);
 const filterToRunOps = computed(
   () => onlyRunOps.value && !!run.value && inRunAny.value.size > 0,
@@ -274,6 +338,11 @@ const operatorGroups = computed(() =>
     items: operators.value.filter((o) => o.tier === tier),
   })).filter((group) => group.items.length),
 );
+// 首批直接渲染，避免首屏出现占位闪烁；筛选后也按新的结果顺序处理。
+watch(operatorGroups, (groups) => {
+  for (const operator of groups.flatMap((group) => group.items).slice(0, 12))
+    mountedOperators.add(operator.name);
+}, {immediate: true});
 const equipmentGroups = computed(() => {
   if (selectedMaterials.value.length) {
     return [...craftGroups.value, {kind: 'material', title: '已选散件'}]
@@ -491,13 +560,28 @@ const equipmentGroups = computed(() => {
             <span>{{ group.items.length }}</span>
           </div>
           <div class="qg" :data-key="`tier:${group.tier}`">
-            <OperatorCard
-              v-enter
-              v-for="operator in group.items"
-              :key="operator.name"
-              :operator="operator"
-              :show-elite="state.opElite"
-              show-wiki-link />
+            <template v-for="operator in group.items" :key="operator.name">
+              <OperatorCard
+                v-if="mountedOperators.has(operator.name)"
+                :operator="operator"
+                :show-elite="state.opElite"
+                show-wiki-link />
+              <a
+                v-else
+                v-lazy-operator
+                class="oc op-card op-placeholder"
+                :data-key="`op:${operator.name}`"
+                :data-t="operator.tier"
+                :data-op="operator.name"
+                :href="router.resolve(cardLocation('op', operator.name)).href"
+                :aria-label="`查看${operator.name}详情`"
+                @focusout="onOperatorFocusOut"
+                @click="followOperator($event, operator.name)">
+                <b>{{ operator.name }}</b>
+                <span>{{ operator.covenants.join(' · ') }} · {{ operator.type }} {{ placeholderSkill(operator.name) }}</span>
+                <span class="op-placeholder-trait">{{ (state.opElite ? operator.elite : operator.trait).replace(/[<>【】]/g, '') }}</span>
+              </a>
+            </template>
           </div>
         </template>
       </div>
@@ -773,6 +857,22 @@ const equipmentGroups = computed(() => {
 </template>
 
 <style scoped>
+.op-placeholder {
+  min-height: 105px;
+  padding: 10px 12px;
+  gap: 4px;
+  color: var(--ink2);
+  text-decoration: none;
+}
+.op-placeholder b {
+  font-size: 15px;
+  color: var(--ink);
+}
+.op-placeholder-trait {
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+}
 .op-filter-bar {
   display: flex;
   flex-wrap: wrap;

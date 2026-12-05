@@ -13,14 +13,14 @@ export function useCatalogEntrance(): ObjectDirective<HTMLElement> {
       : new IntersectionObserver((entries) => {
           let order = 0;
           for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
             const element = entry.target as HTMLElement;
-            observer?.unobserve(element);
-            pending.delete(element);
-            if (reduced()) {
-              clear(element);
+            if (!entry.isIntersecting) {
+              pending.add(element);
               continue;
             }
+            observer?.unobserve(element);
+            // 首屏卡片直接可读；只有原本在视口外、滚动进入的卡片才渐入。
+            if (!pending.delete(element) || reduced()) continue;
             element.style.setProperty(
               '--entry-order',
               String(Math.min(order++, 10)),
@@ -54,14 +54,8 @@ export function useCatalogEntrance(): ObjectDirective<HTMLElement> {
     for (const element of [...pending, ...active]) clear(element);
   });
   return {
-    beforeMount(element) {
-      if (observer && !reduced()) element.dataset.catalogEnter = 'pending';
-    },
     mounted(element) {
-      if (element.dataset.catalogEnter) {
-        pending.add(element);
-        observer?.observe(element);
-      }
+      if (!reduced()) observer?.observe(element);
     },
     beforeUnmount: clear,
   };

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import type {RouteLocationRaw} from 'vue-router';
+import {computed} from 'vue';
+import {useRouter, type RouteLocationRaw} from 'vue-router';
 
 defineOptions({inheritAttrs: false});
 const props = defineProps<{to: RouteLocationRaw; activate?: () => void}>();
+const router = useRouter();
+// 卡片通过 activate 管理详情历史，只需真实 href，无需为每张卡创建 RouterLink。
+const href = computed(() => router.resolve(props.to).href);
 
 /** Preserve native new-tab/copy-link behavior; plain clicks may also coordinate dialog history. */
-function follow(
-  event: MouseEvent,
-  navigate: (event: MouseEvent) => unknown,
-): void {
+function activateLink(event: MouseEvent): void {
   if (
     event.button !== 0 ||
     event.ctrlKey ||
@@ -17,15 +18,16 @@ function follow(
     event.altKey
   )
     return;
-  if (props.activate) {
-    event.preventDefault();
-    props.activate();
-  } else void navigate(event);
+  event.preventDefault();
+  props.activate?.();
 }
 </script>
 <template>
-  <RouterLink :to="to" custom v-slot="{href, navigate}">
-    <a v-bind="$attrs" :href="href" @click="follow($event, navigate)">
+  <a v-if="activate" v-bind="$attrs" :href="href" @click="activateLink">
+    <slot />
+  </a>
+  <RouterLink v-else :to="to" custom v-slot="{href: targetHref, navigate}">
+    <a v-bind="$attrs" :href="targetHref" @click="navigate">
       <slot />
     </a>
   </RouterLink>

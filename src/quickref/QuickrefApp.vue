@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  TransitionGroup,
   computed,
   defineAsyncComponent,
   nextTick,
@@ -45,7 +46,7 @@ import {
   type DetailKind,
   type TabId,
 } from './state.ts';
-import {navigationError, routeNotice, PAGE_LABELS} from '../router/index.ts';
+import {loadCatalogView, navigationError, pendingPage, routeNotice, PAGE_LABELS} from '../router/index.ts';
 import {detailFromId} from '../router/entities.ts';
 import {
   enemyListLocation,
@@ -274,16 +275,46 @@ const tabLayoutSignature = computed(
     `${settings.showTabCounts ? 1 : 0}:${barSearchMode.value}:` +
     tabs.value.map((t) => `${t.id}|${t.label}|${t.count}`).join(','),
 );
+const pendingTab = computed(() => pendingPage.value?.meta.tab);
+const loadingOperators = computed(() => pendingTab.value === 'op');
+const activeTab = computed(() => pendingTab.value ?? currentRoute.value.meta.tab);
+let skeletonShownAt = 0;
+function markSkeletonShown(): void {
+  skeletonShownAt = performance.now();
+}
+function fadeOperatorSkeleton(element: Element, done: () => void): void {
+  // 缓存命中时直接交付卡片，避免只为播放离场动画而让一闪而过的骨架停留。
+  if (activeTab.value !== 'op' || performance.now() - skeletonShownAt < 80 ||
+      prefersReducedMotion() || !element.animate) {
+    done();
+    return;
+  }
+  const fade = element.animate([{opacity: 1}, {opacity: 0}], {
+    duration: 150,
+    easing: 'ease-out',
+    fill: 'forwards',
+  });
+  fade.onfinish = fade.oncancel = () => done();
+}
+function preloadTab(tab: TabId): void {
+  if (tab === 'op' || tab === 'eq' || tab === 'st') {
+    void loadCatalogView().catch(() => {});
+  }
+}
 const {
   pill: tabPill,
   animated: tabPillAnimated,
-  pillStyle: tabPillStyle,
 } = useSlidingPill({
   trackRef: tabBar,
   activeSelector: 'a.on',
-  activeSource: () => currentRoute.value.meta.tab ?? '',
+  activeSource: activeTab,
   layoutSource: tabLayoutSignature,
 });
+// 以 100px 为基准，把位置和宽度写入同一个 transform；背景和下划线随同一层移动。
+const tabPillStyle = computed(() => ({
+  height: `${tabPill.height}px`,
+  transform: `translate3d(${tabPill.left}px, ${tabPill.top}px, 0) scaleX(${tabPill.width / 100})`,
+}));
 const detail = computed(() =>
   showingRouteStatus.value
     ? null
@@ -430,6 +461,11 @@ function scheduleTabScroll(): void {
 watch(
   () => state.tab,
   (tab, previous) => {
+    // 长图鉴已用导航滑块和骨架反馈，直接呈现可用卡片，避免整页叠加淡入。
+    if (tab === 'op' || tab === 'eq' || tab === 'st') {
+      slide.value = '';
+      return;
+    }
     const order = tabs.value.map((item) => item.id);
     const nextIndex = order.indexOf(tab);
     const prevIndex = order.indexOf(previous);
@@ -719,6 +755,26 @@ async function onSearchEnter(event: KeyboardEvent): Promise<void> {
   else if (hit.kind === 'training') void openTraining(hit.id);
   else void openLeader(hit.id);
 }
+// 详情和编辑面板可能挂在 body 下，通过冒泡统一拦截图片的原生拖动。
+let imageDragGuard: AbortController | undefined;
+function preventImageDrag(event: DragEvent): void {
+  if (!(event.target instanceof HTMLImageElement)) return;
+  event.preventDefault();
+  // Chrome 取消图片拖动后仍可能在松手时触发卡片链接，仅忽略这一次点击。
+  imageDragGuard?.abort();
+  const guard = new AbortController();
+  imageDragGuard = guard;
+  const options = {capture: true, once: true, signal: guard.signal};
+  document.addEventListener('pointerdown', () => guard.abort(), options);
+  document.addEventListener('click', (click) => {
+    if (click.detail > 0) {
+      click.preventDefault();
+      click.stopPropagation();
+    }
+    guard.abort();
+  }, options);
+}
+
 onMounted(() => {
   initBoxStorageSync();
   scheduleTabScroll();
@@ -767,6 +823,7 @@ onMounted(() => {
   }
   document.addEventListener('keydown', keydown);
   document.addEventListener('click', outsidePicker);
+  document.addEventListener('dragstart', preventImageDrag);
 });
 onUnmounted(() => {
   cancelAnimationFrame(tabScrollFrame);
@@ -779,6 +836,8 @@ onUnmounted(() => {
   document.documentElement.style.removeProperty('--qbar-height');
   document.removeEventListener('keydown', keydown);
   document.removeEventListener('click', outsidePicker);
+  document.removeEventListener('dragstart', preventImageDrag);
+  imageDragGuard?.abort();
 });
 </script>
 <template>
@@ -871,22 +930,28 @@ onUnmounted(() => {
                 ]"
                 aria-hidden="true"
                 :style="tabPillStyle" />
-              <TransitionGroup
-                :css="false"
-                :name="
-                  currentRoute.meta.tab === 'se' ? 'top-tab-sort' : undefined
+              <!-- 仅设置页可调整导航顺序，普通切页无需测量每个链接的移动动画。 -->
+              <component
+                :is="currentRoute.meta.tab === 'se' ? TransitionGroup : 'div'"
+                class="tabs-items"
+                v-bind="
+                  currentRoute.meta.tab === 'se'
+                    ? {tag: 'div', css: false, name: 'top-tab-sort'}
+                    : {}
                 ">
                 <RouterLink
                   v-for="tab in tabs"
                   :key="tab.id"
                   :to="tabLocation(tab.id)"
                   :data-tab="tab.id"
+                  @pointerenter="preloadTab(tab.id)"
+                  @focus="preloadTab(tab.id)"
                   :data-analytics-action="tab.label"
                   data-analytics-group="主导航"
                   :class="{
-                    on: currentRoute.meta.tab === tab.id,
+                    on: activeTab === tab.id,
                     'is-pill-fallback':
-                      currentRoute.meta.tab === tab.id && !tabPill.visible,
+                      activeTab === tab.id && !tabPill.visible,
                   }"
                   :aria-current="
                     currentRoute.meta.tab === tab.id ? 'page' : undefined
@@ -894,7 +959,7 @@ onUnmounted(() => {
                   {{ tab.label }}
                   <i v-if="tab.count">{{ tab.count }}</i>
                 </RouterLink>
-              </TransitionGroup>
+              </component>
             </nav>
           </div>
           <Transition name="qbar-chip">
@@ -1062,19 +1127,32 @@ onUnmounted(() => {
         <PwaInstallNotice
           v-if="!showingRouteStatus && !renderedQuery"
           :in-settings="currentRoute.meta.tab === 'se'" />
-        <div
-          class="pane"
-          :data-key="renderedQuery ? 'search' : state.tab"
-          :data-slide="slide || undefined"
-          @animationend.self="slide = ''">
-          <SearchView
-            v-if="renderedQuery"
-            v-model:hide-banned="hideBannedSearchOperators"
-            :query="renderedQuery" />
-          <div v-if="mountBackground" v-show="!renderedQuery">
-            <RouterView v-slot="{Component}">
-              <component :is="Component" />
-            </RouterView>
+        <div class="route-stage" :class="{'route-pending': loadingOperators, 'showing-operators': activeTab === 'op'}">
+          <Transition :css="false" @before-enter="markSkeletonShown" @leave="fadeOperatorSkeleton">
+            <div v-if="loadingOperators" class="route-skeleton" role="status">
+              <span class="sr-only">正在加载干员</span>
+              <div class="skeleton-toolbar" aria-hidden="true" />
+              <div class="skeleton-grid" aria-hidden="true">
+                <div v-for="n in 6" :key="n" class="skeleton-card"><i /><i /></div>
+              </div>
+            </div>
+          </Transition>
+          <div
+            class="pane"
+            :aria-busy="!!pendingTab"
+            :inert="loadingOperators"
+            :data-key="renderedQuery ? 'search' : state.tab"
+            :data-slide="slide || undefined"
+            @animationend.self="slide = ''">
+            <SearchView
+              v-if="renderedQuery"
+              v-model:hide-banned="hideBannedSearchOperators"
+              :query="renderedQuery" />
+            <div v-if="mountBackground" v-show="!renderedQuery">
+              <RouterView v-slot="{Component}">
+                <component :is="Component" />
+              </RouterView>
+            </div>
           </div>
         </div>
       </main>

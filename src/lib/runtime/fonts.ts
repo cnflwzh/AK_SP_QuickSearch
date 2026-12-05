@@ -213,11 +213,6 @@ const byteDownloads = new Map<
 >();
 const decodedFaces = new Map<string, Promise<FontFace | null>>();
 const registeredRuleKeys = new Set<string>();
-const checkedDynamicCodes = new Map<Family, Set<number>>(
-  [...DYNAMIC_FAMILIES].map((family) => [family, new Set<number>()]),
-);
-let observerDispose: (() => void) | null = null;
-
 function openFontCache(): Promise<Cache | undefined> {
   if (!fontCachePromise) {
     fontCachePromise =
@@ -333,146 +328,28 @@ function matchingRules(
   });
 }
 
-function collectDynamicDisplaySamples(roots: Iterable<Node>): Samples {
-  const pending = new Map<Family, Set<number>>(
-    [...DYNAMIC_FAMILIES].map((family) => [family, new Set<number>()]),
-  );
-
-  const inspectElementText = (element: Element, text: string) => {
-    if (!text) return;
-    if (element.closest('script,style,noscript,#load-screen')) return;
-    const stack = getComputedStyle(element).fontFamily;
-    for (const family of DYNAMIC_FAMILIES) {
-      if (!stack.includes(family)) continue;
-      const seen = checkedDynamicCodes.get(family)!;
-      const bucket = pending.get(family)!;
-      for (const ch of text) {
-        const code = ch.codePointAt(0)!;
-        if (!seen.has(code)) {
-          seen.add(code);
-          bucket.add(code);
-        }
-      }
-    }
-  };
-
-  for (const root of roots) {
-    if (!root.isConnected) continue;
-    if (root.nodeType === Node.TEXT_NODE) {
-      const parent = root.parentElement;
-      if (parent && root.nodeValue?.trim()) {
-        inspectElementText(parent, root.nodeValue);
-      }
+/** 注册展示字体的 Unicode 分片。浏览器会为后续出现的标题选取字形，首屏只等待已用的分片。 */
+function registerDisplayFonts(rules: readonly ParsedRule[], initial: Samples) {
+  const visible: Promise<FontFace>[] = [];
+  for (const rule of rules) {
+    if (!DYNAMIC_FAMILIES.has(rule.family) || registeredRuleKeys.has(rule.key))
       continue;
-    }
-    if (!(root instanceof Element)) continue;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const parent = node.parentElement;
-      if (parent && node.nodeValue?.trim()) {
-        inspectElementText(parent, node.nodeValue);
-      }
-    }
-    if (
-      root instanceof HTMLInputElement ||
-      root instanceof HTMLTextAreaElement
-    ) {
-      inspectElementText(root, root.value || root.placeholder);
-    }
-    for (const input of root.querySelectorAll<
-      HTMLInputElement | HTMLTextAreaElement
-    >('input,textarea')) {
-      inspectElementText(input, input.value || input.placeholder);
-    }
+    const face = new FontFace(
+      screenFamily(rule.family),
+      'url(' + JSON.stringify(rule.url) + ')',
+      rule.descriptors,
+    );
+    registerFaceOnce(rule, face);
+    if (spansCoverSortedCodes(rule.ranges, initial.get(rule.family) ?? []))
+      visible.push(face.load());
   }
-
-  return new Map(
-    [...pending].map(([family, codes]) => [
-      family,
-      [...codes].sort((a, b) => a - b),
-    ]),
-  );
-}
-
-function startDynamicDisplayFontObserver(
-  allRules: readonly ParsedRule[],
-): void {
-  if (
-    observerDispose ||
-    !allRules.length ||
-    typeof MutationObserver === 'undefined' ||
-    !document.body
-  ) {
-    return;
-  }
-
-  const dirtyNodes = new Set<Node>();
-  let rafId = 0;
-
-  const flush = () => {
-    rafId = 0;
-    if (!dirtyNodes.size) return;
-    const batch = [...dirtyNodes];
-    dirtyNodes.clear();
-    const samples = collectDynamicDisplaySamples(batch);
-    const needed = matchingRules(allRules, samples);
-    for (const rule of needed) {
-      void decodeRuleFace(rule).then((face) => registerFaceOnce(rule, face));
-    }
-  };
-
-  const schedule = () => {
-    if (!rafId) rafId = window.requestAnimationFrame(flush);
-  };
-
-  const observer = new MutationObserver((records) => {
-    for (const record of records) {
-      if (record.type === 'characterData') {
-        dirtyNodes.add(record.target);
-      } else {
-        for (const added of record.addedNodes) {
-          if (
-            added.nodeType === Node.ELEMENT_NODE ||
-            added.nodeType === Node.TEXT_NODE
-          ) {
-            dirtyNodes.add(added);
-          }
-        }
-      }
-    }
-    if (dirtyNodes.size) schedule();
-  });
-
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  });
-
-  // 首帧空闲时顺带补齐首屏视口下方已挂载章节标题中的展示字形（如图解教程下方的长章节标题）
-  dirtyNodes.add(document.body);
-  schedule();
-
-  // 监听标题输入框（如自建流派重命名）实时输入的新汉字
-  const onInput = (event: Event) => {
-    if (event.target instanceof Element) {
-      dirtyNodes.add(event.target);
-      schedule();
-    }
-  };
-  document.addEventListener('input', onInput, {passive: true});
-
-  observerDispose = () => {
-    observer.disconnect();
-    document.removeEventListener('input', onInput);
-    if (rafId) window.cancelAnimationFrame(rafId);
-  };
+  return Promise.allSettled(visible);
 }
 
 /**
  * 在启动遮罩揭开前统一结算首屏字体：
  * 1. 正文字体（Noto Sans SC）原子化提交：预算内或本地缓存全部就绪则一次性挂载，避免长图鉴滚动中重排；
- * 2. 展示标题与数字字体（ZCOOL / Saira）永不丢弃慢分片，并在揭罩后持续监听路由切页、导入攻略与流派重命名，
+ * 2. 展示标题与数字字体（ZCOOL / Saira）永不丢弃慢分片，由浏览器按 Unicode 范围补齐切页、导入攻略与流派重命名产生的新字形，
  *    首次访问即可完整加载「池」「洛」「变」「暴」「炸」等任意标题分片，无需二次刷新。
  */
 export async function settleInitialFonts(): Promise<void> {
@@ -492,33 +369,22 @@ export async function settleInitialFonts(): Promise<void> {
     const manifestTask = preloadFontManifest();
     const initial = currentCharacters();
 
-    // 记录首屏已采样的展示字体码点
-    for (const family of DYNAMIC_FAMILIES) {
-      const seen = checkedDynamicCodes.get(family)!;
-      for (const code of initial.get(family) ?? []) seen.add(code);
-    }
-
     const allRules = await Promise.race([manifestTask, deadline]);
     if (!allRules) {
       // 极端慢网下分片表晚于遮罩预算到达：后台继续补齐展示标题分片并预热正文字体缓存
       void manifestTask
         .then((lateRules) => {
           if (!lateRules.length) return;
+          void registerDisplayFonts(lateRules, initial);
           for (const rule of matchingRules(lateRules, initial)) {
-            if (DYNAMIC_FAMILIES.has(rule.family)) {
-              void decodeRuleFace(rule).then((face) =>
-                registerFaceOnce(rule, face),
-              );
-            } else {
-              void loadFontBytes(rule.url).catch(() => {});
-            }
+            void loadFontBytes(rule.url).catch(() => {});
           }
-          startDynamicDisplayFontObserver(lateRules);
         })
         .catch(() => {});
       return;
     }
 
+    const displayReady = registerDisplayFonts(allRules, initial);
     const required = matchingRules(allRules, initial);
     const bodyEntries: {
       rule: ParsedRule;
@@ -527,12 +393,6 @@ export async function settleInitialFonts(): Promise<void> {
       settled: boolean;
     }[] = [];
     const tasks = required.map(async (rule) => {
-      if (DYNAMIC_FAMILIES.has(rule.family)) {
-        const face = await decodeRuleFace(rule);
-        // 标题/数字分片即使略微晚于首屏预算完成，也照常注册补齐，杜绝同一标题内半截回退字体
-        registerFaceOnce(rule, face);
-        return;
-      }
       const entry = {
         rule,
         cached: false,
@@ -551,7 +411,7 @@ export async function settleInitialFonts(): Promise<void> {
       }
     });
 
-    await Promise.race([Promise.all(tasks), deadline]);
+    await Promise.race([Promise.all([...tasks, displayReady]), deadline]);
     // 已命中本地缓存的正文字体分片即使超出网络预算也等待本地解码完成，确保离线刷新排版一致
     await Promise.all(
       bodyEntries.map(async (entry) => {
@@ -577,8 +437,6 @@ export async function settleInitialFonts(): Promise<void> {
         registerFaceOnce(entry.rule, entry.face);
       }
     }
-
-    startDynamicDisplayFontObserver(allRules);
   } catch {
     // 字体 API 或存储异常绝不能卡死启动遮罩
   } finally {

@@ -354,6 +354,7 @@ body:has(.sticky-toolbar.is-stuck) .qbar.is-scrolled:not(.is-tucked) {
   margin-top: 0;
 }
 
+.tabs-items { display: contents; }
 .tabs {
   position: relative;
   display: flex;
@@ -371,6 +372,8 @@ body:has(.sticky-toolbar.is-stuck) .qbar.is-scrolled:not(.is-tucked) {
   position: absolute;
   top: 0;
   left: 0;
+  width: 100px;
+  transform-origin: left center;
   z-index: 0;
   pointer-events: none;
   background: transparent;
@@ -379,7 +382,7 @@ body:has(.sticky-toolbar.is-stuck) .qbar.is-scrolled:not(.is-tucked) {
 .tabs-pill::before {
   content: "";
   position: absolute;
-  inset: 3px 2px 0;
+  inset: 3px 2% 0;
   border-radius: var(--r-inner) var(--r-inner) 0 0;
   background: color-mix(in srgb, var(--accent) 7.5%, transparent);
   transition: opacity 0.16s ease;
@@ -388,8 +391,8 @@ body:has(.sticky-toolbar.is-stuck) .qbar.is-scrolled:not(.is-tucked) {
 .tabs-pill::after {
   content: "";
   position: absolute;
-  left: 9px;
-  right: 9px;
+  left: 9%;
+  right: 9%;
   bottom: 0;
   height: 2.5px;
   border-radius: 2px 2px 0 0;
@@ -407,10 +410,7 @@ body:has(.sticky-toolbar.is-stuck) .qbar.is-scrolled:not(.is-tucked) {
 }
 
 .tabs-pill.animated {
-  transition:
-    transform 0.25s var(--ease-spring),
-    width 0.18s var(--ease-snappy),
-    height 0.18s var(--ease-snappy);
+  transition: transform 200ms cubic-bezier(.22, 1, .36, 1);
 }
 
 .tabs-wrap.more-r .tabs {
@@ -561,6 +561,28 @@ body:has(.sticky-toolbar.is-stuck) .qbar.is-scrolled:not(.is-tucked) {
     padding-block: 5px 32px;
   }
 }
+
+/* 骨架与原页面占同一格，等待路由时保留当前文档的滚动高度。 */
+.route-stage:has(> .route-skeleton) { display: grid; }
+.route-stage > * { grid-area: 1 / 1; min-width: 0; }
+.route-pending > .pane { visibility: hidden; }
+.route-skeleton {
+  position: sticky;
+  top: var(--top-chrome-height);
+  z-index: 1;
+  pointer-events: none;
+  background: var(--bg);
+  align-self: start;
+  display: grid;
+  gap: 12px;
+}
+.route-stage:not(.showing-operators) > .route-skeleton { display: none; }
+.skeleton-toolbar, .skeleton-card i { background: var(--surface2); border-radius: var(--r-sm); }
+.skeleton-toolbar { width: min(100%, 28rem); height: 34px; }
+.skeleton-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 10px; }
+.skeleton-card { display: grid; gap: 12px; padding: 15px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.skeleton-card i { width: 45%; height: 14px; }
+.skeleton-card i + i { width: 82%; height: 10px; }
 
 .panel-reveal {
   animation: pin .18s ease-out;
@@ -3425,7 +3447,6 @@ mark {
 .qbar.searching .tabs a.on.is-pill-fallback::after { display: none; }
 
 /* 干员 / 装备 / 策略：卡片轻快依次浮现，档位标题从左滑入 */
-.qg > .oc[data-catalog-enter=pending] { opacity: 0; }
 .qg > .oc[data-catalog-enter=active] { animation: oc-in .22s var(--ease-spring) calc(var(--entry-order, 0) * .016s) backwards; }
 @keyframes oc-in { from { opacity: 0; transform: translate3d(0, 7px, 0) scale(.985); } }
 .pane .tierh { animation: tierh-in .22s var(--ease-spring) backwards; }
@@ -3968,7 +3989,6 @@ mark {
 }
 @media (prefers-reduced-motion: reduce) {
   .pane[data-slide], .qg > .oc[data-catalog-enter], .pane .tierh, .subtab-panel, .subbar-cascade, .cvside.open .cvp, .qbar:not([data-search-layout="split"]).is-search-open .search { animation: none; }
-  .qg > .oc[data-catalog-enter=pending] { opacity: 1; }
   .qbar, .tabs-pill, .tabs a, .search-anchor, .search, .cvside, .cvtg i, .pl-pool, .top-tab-sort-move, .subtab-next-enter-active, .subtab-next-leave-active, .subtab-prev-enter-active, .subtab-prev-leave-active, .q-drawer, .q-drawer-inner, .q-expand-enter-active, .q-expand-leave-active, .q-expand-enter-active > .q-expand-inner, .q-expand-leave-active > .q-expand-inner, .runb .nm, .runb .c, .runb-ban-btn, .runb-ld, .runb-bans .bc, .sh-x, .sr, .lwr, .lwr .go, :is(a, button).oc, .oc.op-card { transition: none !important; }
 }
 :root[data-motion="reduce"] .pane[data-slide],

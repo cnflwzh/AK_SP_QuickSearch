@@ -10,7 +10,9 @@ import {
   OPERATORS,
   SELECTION_LIMITS,
   TIER_LABELS,
+  operatorSkillProfile,
   resolveOperatorSkill,
+  type ResolvedOperatorSkill,
   type AdditionalOperator,
   type Operator,
 } from '../../../data/index.ts';
@@ -176,6 +178,25 @@ const sourceTabs = computed(() => [
   },
 ]);
 
+// 技能资料是赛季静态数据，同一张卡片的多个字段共享一次解析结果。
+const skillCache = new Map<string, ResolvedOperatorSkill | undefined>();
+const substituteSkillCache = new Map<
+  string,
+  ResolvedOperatorSkill | undefined
+>();
+function rosterSkill(
+  name: string,
+  substitute = false,
+): ResolvedOperatorSkill | undefined {
+  const cache = substitute ? substituteSkillCache : skillCache;
+  if (!cache.has(name))
+    cache.set(
+      name,
+      resolveOperatorSkill(name, substitute ? {asSubstitute: true} : undefined),
+    );
+  return cache.get(name);
+}
+
 const matchesName = (name: string) =>
   !search.value || nameScore(name, search.value) > 0;
 const matchesCovenants = (names: readonly string[]) =>
@@ -188,7 +209,6 @@ const focusedName = computed(() =>
 );
 const filteredChoices = computed(() =>
   choices.filter((op) => {
-    const rec = resolveOperatorSkill(op.name);
     return (
       (!focusedName.value || op.name === focusedName.value) &&
       (selectableScope.value === 'all' ||
@@ -196,7 +216,9 @@ const filteredChoices = computed(() =>
       matchesCovenants(op.covenants) &&
       (matchesName(op.name) ||
         op.covenants.some(matchesName) ||
-        !!rec?.profile.skills.some((sk) => matchesName(sk.name)))
+        !!operatorSkillProfile(op.name)?.skills.some((sk) =>
+          matchesName(sk.name),
+        ))
     );
   }),
 );
@@ -648,26 +670,21 @@ defineExpose({visibleOwnable, rosterFilters});
                   </span>
                   <span
                     v-if="
-                      settings.showSkillRecommendations &&
-                      resolveOperatorSkill(op.name)
+                      settings.showSkillRecommendations && rosterSkill(op.name)
                     "
                     class="rs-sk-pill"
-                    :title="`推荐携带 ${resolveOperatorSkill(op.name)!.meta.index}技能「${resolveOperatorSkill(op.name)!.meta.name}」`">
+                    :title="`推荐携带 ${rosterSkill(op.name)!.meta.index}技能「${rosterSkill(op.name)!.meta.name}」`">
                     <img
-                      v-if="
-                        skillIconSrc(resolveOperatorSkill(op.name)!.meta.icon)
-                      "
-                      :src="
-                        skillIconSrc(resolveOperatorSkill(op.name)!.meta.icon)
-                      "
+                      v-if="skillIconSrc(rosterSkill(op.name)!.meta.icon)"
+                      :src="skillIconSrc(rosterSkill(op.name)!.meta.icon)"
                       alt=""
                       width="14"
                       height="14"
                       loading="lazy"
                       decoding="async" />
-                    <b>{{ resolveOperatorSkill(op.name)!.meta.index }}技</b>
+                    <b>{{ rosterSkill(op.name)!.meta.index }}技</b>
                     <span class="rs-sk-name">
-                      {{ resolveOperatorSkill(op.name)!.meta.name }}
+                      {{ rosterSkill(op.name)!.meta.name }}
                     </span>
                   </span>
                 </span>
@@ -725,45 +742,31 @@ defineExpose({visibleOwnable, rosterFilters});
                         op.source === 'system' ? '6★ 特派原型' : '4★ 预备干员'
                       }}
                     </span>
-                    <span
-                      v-if="
-                        settings.showSkillRecommendations &&
-                        resolveOperatorSkill(op.name, {asSubstitute: true})
-                      "
-                      class="rs-sk-pill is-sub"
-                      :title="`作为替补登场时固定携带 ${resolveOperatorSkill(op.name, {asSubstitute: true})!.meta.index}技能「${resolveOperatorSkill(op.name, {asSubstitute: true})!.meta.name}」`">
-                      <img
-                        v-if="
-                          skillIconSrc(
-                            resolveOperatorSkill(op.name, {asSubstitute: true})!
-                              .meta.icon,
-                          )
-                        "
-                        :src="
-                          skillIconSrc(
-                            resolveOperatorSkill(op.name, {asSubstitute: true})!
-                              .meta.icon,
-                          )
-                        "
-                        alt=""
-                        width="14"
-                        height="14"
-                        loading="lazy"
-                        decoding="async" />
-                      <b>
-                        替补{{
-                          resolveOperatorSkill(op.name, {asSubstitute: true})!
-                            .meta.index
-                        }}技
-                      </b>
-                      <span class="rs-sk-name">
-                        {{
-                          resolveOperatorSkill(op.name, {asSubstitute: true})!
-                            .meta.name
-                        }}
-                      </span>
-                    </span>
                     <span class="rs-sub-tiers">{{ op.tierSpan }}</span>
+                  </span>
+                  <span
+                    v-if="
+                      settings.showSkillRecommendations &&
+                      rosterSkill(op.name, true)
+                    "
+                    class="rs-sk-pill is-sub"
+                    :title="`作为替补登场时固定携带 ${rosterSkill(op.name, true)!.meta.index}技能「${rosterSkill(op.name, true)!.meta.name}」`">
+                    <img
+                      v-if="
+                        skillIconSrc(rosterSkill(op.name, true)!.meta.icon)
+                      "
+                      :src="
+                        skillIconSrc(rosterSkill(op.name, true)!.meta.icon)
+                      "
+                      alt=""
+                      width="14"
+                      height="14"
+                      loading="lazy"
+                      decoding="async" />
+                    <b>替补{{ rosterSkill(op.name, true)!.meta.index }}技</b>
+                    <span class="rs-sk-name">
+                      {{ rosterSkill(op.name, true)!.meta.name }}
+                    </span>
                   </span>
                   <small class="rs-sub-preview">
                     替补：{{
@@ -1182,10 +1185,9 @@ button.rs-choice-main {
   overflow-wrap: anywhere;
 }
 .rs-choice-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 4px;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
 }
 .rs-covs {
   display: flex;
@@ -1207,6 +1209,7 @@ a.rs-choice-main {
   font-size: 11px;
 }
 .rs-sk-pill {
+  justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: 3.5px;

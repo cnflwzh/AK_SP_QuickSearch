@@ -108,33 +108,33 @@ const wikiSelected = computed(
               class="op-type-label"
               :text="operator.type"
               :focusable="false" />
-            <span
-              v-if="
-                settings.showSkillRecommendations &&
-                resolvedSkill &&
-                resolvedSkill.profile.skills.length > 1
-              "
-              :class="[
-                'op-sk-pill',
-                {
-                  override: resolvedSkill.isOverride,
-                  swap: resolvedSkill.differsFromDefault,
-                },
-              ]"
-              :title="`推荐携带 ${resolvedSkill.meta.index}技能「${resolvedSkill.meta.name}」${resolvedSkill.differsFromDefault ? `（系统默认 ${resolvedSkill.profile.defaultSkill}技能，自持建议在调配处切换）` : ''}`">
-              <img
-                v-if="skillIconSrc(resolvedSkill.meta.icon)"
-                :src="skillIconSrc(resolvedSkill.meta.icon)"
-                alt=""
-                width="14"
-                height="14"
-                loading="lazy"
-                decoding="async" />
-              <b>{{ resolvedSkill.meta.index }}技</b>
-              <span class="op-sk-name">{{ resolvedSkill.meta.name }}</span>
-            </span>
             <span v-if="eliteMatched" class="tag a op-elite-hit">精锐词条</span>
           </div>
+          <span
+            v-if="
+              settings.showSkillRecommendations &&
+              resolvedSkill &&
+              resolvedSkill.profile.skills.length > 1
+            "
+            :class="[
+              'op-sk-pill',
+              {
+                override: resolvedSkill.isOverride,
+                swap: resolvedSkill.differsFromDefault,
+              },
+            ]"
+            :title="`推荐携带 ${resolvedSkill.meta.index}技能「${resolvedSkill.meta.name}」${resolvedSkill.differsFromDefault ? `（系统默认 ${resolvedSkill.profile.defaultSkill}技能，自持建议在调配处切换）` : ''}`">
+            <img
+              v-if="skillIconSrc(resolvedSkill.meta.icon)"
+              :src="skillIconSrc(resolvedSkill.meta.icon)"
+              alt=""
+              width="14"
+              height="14"
+              loading="lazy"
+              decoding="async" />
+            <b>{{ resolvedSkill.meta.index }}技</b>
+            <span class="op-sk-name">{{ resolvedSkill.meta.name }}</span>
+          </span>
         </div>
       </div>
       <div
@@ -257,7 +257,9 @@ const wikiSelected = computed(
   padding: 0 5px;
 }
 .op-sk-pill {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
+  margin-top: 4px;
   align-items: center;
   gap: 3.5px;
   max-width: 100%;
@@ -305,14 +307,6 @@ const wikiSelected = computed(
   white-space: nowrap;
   color: var(--ink2);
   font-size: 10.5px;
-}
-@media (max-height: 600px), (max-width: 420px) {
-  .op-sk-name {
-    display: none;
-  }
-  .op-sk-pill {
-    padding-right: 4px;
-  }
 }
 .op-tx {
   padding-top: 7px;

@@ -2,6 +2,8 @@ import {shallowRef} from 'vue';
 import {
   createRouter,
   createWebHistory,
+  isNavigationFailure,
+  NavigationFailureType,
   type RouteLocationNormalized,
   type RouteRecordRaw,
 } from 'vue-router';
@@ -31,7 +33,8 @@ declare module 'vue-router' {
   }
 }
 
-const catalog = () => import('../quickref/views/CatalogView.vue');
+/** 目录路由和导航预取共用同一个入口，让鼠标或键盘选中栏目时就能开始下载。 */
+export const loadCatalogView = () => import('../quickref/views/CatalogView.vue');
 const builds = () => import('../quickref/views/BuildsView.vue');
 const boxContent = lazyView(() => import('../quickref/numbers/BoxTools.vue'));
 const settingsContent = lazyView(
@@ -87,21 +90,21 @@ const routes: RouteRecordRaw[] = [
     path: PAGE_PATHS.op,
     name: 'operators',
     meta: {tab: 'op'},
-    component: catalog,
+    component: loadCatalogView,
     props: {kind: 'op'},
   },
   {
     path: PAGE_PATHS.eq,
     name: 'equipment',
     meta: {tab: 'eq'},
-    component: catalog,
+    component: loadCatalogView,
     props: {kind: 'eq'},
   },
   {
     path: PAGE_PATHS.st,
     name: 'strategies',
     meta: {tab: 'st'},
-    component: catalog,
+    component: loadCatalogView,
     props: {kind: 'st'},
   },
   {
@@ -171,6 +174,8 @@ function entryPath(hash: string): string {
 
 export const navigationError = shallowRef<{destination: string} | null>(null);
 export const routeNotice = shallowRef('');
+export const pendingPage = shallowRef<RouteLocationNormalized | null>(null);
+let latestDestination: RouteLocationNormalized | undefined;
 let pendingTabScroll: {destination: string; top: number} | undefined;
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -205,13 +210,25 @@ router.beforeResolve((to, from) => {
   if (scrollY > top) pendingTabScroll = {destination: to.fullPath, top};
 });
 
-router.beforeEach((to) => canonicalRoute(to, advisorPreviewEnabled.value, (notice) => {
-  routeNotice.value = notice;
-}));
+router.beforeEach((to) => {
+  latestDestination = to;
+  return canonicalRoute(to, advisorPreviewEnabled.value, (notice) => {
+    routeNotice.value = notice;
+  });
+});
+
+router.beforeEach((to, from) => {
+  pendingPage.value = from.name && to.meta.tab && from.meta.tab !== to.meta.tab
+    ? to
+    : null;
+});
 
 /** Most-recent locations are per-session navigation conveniences, never overrides for external links. */
 export const tabLocations = shallowRef<Partial<Record<TabId, string>>>({});
 router.afterEach((to, from, failure) => {
+  // 点回当前页时，重复导航不会进入前置守卫，但必须撤销正在下载的目标。
+  if (isNavigationFailure(failure, NavigationFailureType.duplicated)) latestDestination = to;
+  if (latestDestination === to) pendingPage.value = null;
   if (failure) return;
   navigationError.value = null;
   const tab = to.meta.tab;
@@ -234,6 +251,8 @@ router.afterEach((to, from, failure) => {
 });
 router.onError((error: unknown, to: RouteLocationNormalized) => {
   recordDiagnosticError(`切换页面失败（${to.path}）`, error);
+  if (latestDestination && latestDestination !== to) return;
+  pendingPage.value = null;
   navigationError.value = {destination: to.fullPath};
 });
 
