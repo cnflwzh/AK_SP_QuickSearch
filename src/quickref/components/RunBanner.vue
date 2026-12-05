@@ -2,6 +2,10 @@
 import {computed, onBeforeUnmount, ref, watch} from 'vue';
 import {BANNABLE_COVENANTS, isBannableCovenant} from '../../../data/index.ts';
 import {leaderSrc} from '../../lib/ui/assets.ts';
+import {
+  scheduleThemeColorSync,
+  setTopChromeSurface,
+} from '../../lib/ui/themeColor.ts';
 import {settings} from '../../lib/settings/index.ts';
 import {color} from '../format.ts';
 import {useQuickrefActions} from '../state.ts';
@@ -27,6 +31,10 @@ defineProps<{focus?: string}>();
 const actions = useQuickrefActions();
 const banPickerOpen = ref(false);
 const dockEl = ref<HTMLElement | null>(null);
+const surfaceEl = ref<HTMLElement | null>(null);
+const dockAccent = computed(() =>
+  run.value ? presetColor(run.value) : 'var(--accent)',
+);
 const hasRunContext = computed(() =>
   Boolean(run.value || runBans.value.length || runLeader.value),
 );
@@ -69,18 +77,33 @@ watch(
 onBeforeUnmount(() => {
   resizeObserver?.disconnect();
   setRunDockHeight(0);
+  setTopChromeSurface(null);
 });
+
+watch(
+  [surfaceEl, dockAccent],
+  ([el]) => {
+    setTopChromeSurface(el);
+    if (el) scheduleThemeColorSync();
+  },
+  {flush: 'post', immediate: true},
+);
+
+function onDockLeave(): void {
+  setRunDockHeight(0);
+  setTopChromeSurface(null);
+}
 </script>
 <template>
-  <Transition name="q-expand" @after-leave="setRunDockHeight(0)">
+  <Transition name="q-expand" @after-leave="onDockLeave">
     <aside
       v-if="visible"
       id="run-dock"
       ref="dockEl"
       class="q-expand-shell run-dock"
       aria-label="本局实时状态栏"
-      :style="{'--c': run ? presetColor(run) : 'var(--accent)'}">
-      <div class="q-expand-inner run-dock-surface">
+      :style="{'--c': dockAccent}">
+      <div ref="surfaceEl" class="q-expand-inner run-dock-surface">
         <div class="wrap runb runb-docked">
           <span class="k">本局</span>
           <button

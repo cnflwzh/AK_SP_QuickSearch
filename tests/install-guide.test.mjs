@@ -128,3 +128,14 @@ test('Firefox 仅在已支持的平台和版本提供本机安装引导', () => 
     'Android · Firefox',
   );
 });
+
+test('Android 浏览器安装步骤包含小窗去地址栏沉浸说明', () => {
+  const guide = getInstallGuide({
+    userAgent: webkit(android, androidChrome),
+    userAgentData: {brands: [{brand: 'Google Chrome'}]},
+    maxTouchPoints: 5,
+  });
+  assert.ok(guide);
+  assert.equal(guide.steps.length, 3);
+  assert.match(guide.steps[2], /游戏工具箱|侧边栏/);
+});

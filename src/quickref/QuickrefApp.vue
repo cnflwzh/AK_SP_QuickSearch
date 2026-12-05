@@ -101,6 +101,7 @@ import RunBanner from './components/RunBanner.vue';
 import {useSlidingPill} from './components/useSlidingPill.ts';
 import {
   setQbarHeight,
+  setSafeTopHeight,
   useRootScrollDock,
   visibleChromeHeight,
 } from './components/useScrollDock.ts';
@@ -226,6 +227,7 @@ function openRecent(item: RecentItem): void {
   }
   openDetail(item.kind, item.name);
 }
+const safeTopCapEl = ref<HTMLElement | null>(null);
 const headerEl = ref<HTMLElement | null>(null);
 const headerOutOfView = ref(false);
 const searchInput = ref<HTMLInputElement | null>(null);
@@ -726,12 +728,19 @@ onMounted(() => {
           const height =
             entry.borderBoxSize?.[0]?.blockSize ?? searchBar.value.offsetHeight;
           setQbarHeight(height);
+        } else if (entry.target === safeTopCapEl.value) {
+          const height =
+            entry.borderBoxSize?.[0]?.blockSize ??
+            safeTopCapEl.value.offsetHeight;
+          setSafeTopHeight(height);
         } else if (entry.target === tabBar.value) {
           updateTabOverflow();
           scheduleTabScroll();
         }
       }
     });
+    if (safeTopCapEl.value)
+      navigationResizeObserver.observe(safeTopCapEl.value, {box: 'border-box'});
     if (searchBar.value)
       navigationResizeObserver.observe(searchBar.value, {box: 'border-box'});
     if (tabBar.value) navigationResizeObserver.observe(tabBar.value);
@@ -763,6 +772,7 @@ onUnmounted(() => {
   releaseDockLock = undefined;
   navigationResizeObserver?.disconnect();
   headerObserver?.disconnect();
+  setSafeTopHeight(0);
   document.documentElement.style.removeProperty('--qbar-height');
   document.removeEventListener('keydown', keydown);
   document.removeEventListener('click', outsidePicker);
@@ -776,6 +786,7 @@ onUnmounted(() => {
     <ViewportSizeBadge v-if="settings.developerMode" />
     <div class="quickref-content" :inert="wikiPanel.isOpen.value && !!detail">
       <SkipLink target-id="view" sticky-header="#qbar" />
+      <div ref="safeTopCapEl" class="top-safe-cap" aria-hidden="true" />
       <RunBanner
         v-if="!showingRouteStatus"
         :focus="
@@ -1104,7 +1115,7 @@ onUnmounted(() => {
 .wiki-open .qhead {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
-  padding-top: max(6px, env(safe-area-inset-top));
+  padding-top: 6px;
   padding-bottom: 5px;
 }
 .wiki-open .qhead h1 {

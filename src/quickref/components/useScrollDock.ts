@@ -6,14 +6,24 @@ const activeToolbars = ref(0);
 const stuckToolbars = ref(0);
 const dockLocks = ref(0);
 const runDockHeight = ref(0);
+const safeTopHeight = ref(0);
 const qbarHeight = ref(44);
+const effectiveDockTop = computed(() =>
+  Math.max(runDockHeight.value, safeTopHeight.value),
+);
 
 export const topChromeHeight = computed(
-  () => runDockHeight.value + qbarHeight.value,
+  () => effectiveDockTop.value + qbarHeight.value,
 );
 export const visibleChromeHeight = computed(
-  () => runDockHeight.value + (qbarTucked.value ? 0 : qbarHeight.value),
+  () => effectiveDockTop.value + (qbarTucked.value ? 0 : qbarHeight.value),
 );
+
+export function setSafeTopHeight(px: number): void {
+  const next = Math.max(0, Math.round(px));
+  if (safeTopHeight.value === next) return;
+  safeTopHeight.value = next;
+}
 
 export function setRunDockHeight(px: number): void {
   const next = Math.max(0, Math.round(px));
@@ -107,8 +117,11 @@ function evaluateScroll(): void {
     return;
   }
 
-  // 仅当页内已有子工具栏真正进入吸顶态（或处于矮窗）时，下滑才收起主导航让位。
-  if (stuckToolbars.value <= 0 && !isShortWindow) {
+  // 仅当页内已有子工具栏真正进入吸顶态（或处于矮窗 / 系统浮窗）时，下滑才收起主导航让位。
+  const inCompactWindow =
+    isShortWindow ||
+    document.documentElement.hasAttribute('data-floating-window');
+  if (stuckToolbars.value <= 0 && !inCompactWindow) {
     setQbarTucked(false);
     return;
   }

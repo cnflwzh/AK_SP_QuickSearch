@@ -125,7 +125,7 @@ defineExpose({
   transform: translate3d(0, var(--dock-shift, 0px), 0);
 }
 
-/* 吸顶背板与顶栏共用同一个 --chrome-bg 色彩，向上微搭 2px 消除高分屏亚像素接缝 */
+/* 吸顶背板与顶栏共用同一个 --chrome-stuck-bg 毛玻璃面，向上微搭 2px 消除高分屏亚像素接缝 */
 .sticky-toolbar::before {
   content: '';
   position: absolute;
@@ -134,9 +134,9 @@ defineExpose({
   right: calc(50% - 50vw);
   z-index: -1;
   pointer-events: none;
-  background: var(--chrome-bg, var(--surface));
-  border-bottom: 1px solid color-mix(in srgb, var(--line2) 55%, var(--line));
-  box-shadow: 0 8px 20px -14px rgba(18, 26, 36, 0.2);
+  background: var(--chrome-bg, var(--bg));
+  border-bottom: 1px solid color-mix(in srgb, var(--line2) 42%, var(--line));
+  box-shadow: 0 8px 20px -14px rgba(18, 26, 36, 0.18);
   opacity: 0;
   transition: opacity 0.16s ease;
 }
@@ -151,12 +151,12 @@ defineExpose({
 }
 
 @supports (
-  (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px))
+  (backdrop-filter: blur(18px)) or (-webkit-backdrop-filter: blur(18px))
 ) {
   .sticky-toolbar.is-stuck::before {
-    background: var(--chrome-stuck-bg, var(--chrome-bg, var(--surface)));
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+    background: var(--chrome-stuck-bg, var(--chrome-bg, var(--bg)));
+    -webkit-backdrop-filter: blur(18px) saturate(1.16);
+    backdrop-filter: blur(18px) saturate(1.16);
   }
 }
 

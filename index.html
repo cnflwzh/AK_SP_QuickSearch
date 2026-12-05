@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="卫戍速查">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script>try{var s=JSON.parse(localStorage.getItem('wsq.settings.v1')||'{}');if(s.theme==='dark'||s.theme==='light')document.documentElement.dataset.theme=s.theme;if(s.fontScale==='large')document.documentElement.dataset.font='large';if(s.reducedMotion===true)document.documentElement.dataset.motion='reduce';}catch{}</script>
+<script>try{var s=JSON.parse(localStorage.getItem('wsq.settings.v1')||'{}'),r=document.documentElement;if(s.theme==='dark'||s.theme==='light'){r.dataset.theme=s.theme;var c=s.theme==='dark'?'#0b0f16':'#f4f6f9',m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].content=c;}if(s.fontScale==='large')r.dataset.font='large';if(s.cornerRadius==='balanced'||s.cornerRadius==='sharp')r.dataset.radius=s.cornerRadius;if(s.reducedMotion===true)r.dataset.motion='reduce';}catch{}</script>
 <!-- boot-screen -->
 <link rel="preload" as="style" data-site-style fetchpriority="high" onerror="this.dataset.failed='true'" href="/assets/css/base.css">
 <link rel="preload" as="style" data-site-style fetchpriority="high" onerror="this.dataset.failed='true'" href="/assets/css/quickref.css">

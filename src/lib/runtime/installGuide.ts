@@ -19,6 +19,8 @@ const homeSummary =
 const desktopTitle = '将「卫戍速查」安装为桌面小窗应用';
 const desktopSummary =
   '独立窗口无浏览器顶栏干扰，紧贴模拟器或端游分屏查牌更清爽，本地缓存秒开。';
+const androidSmallWindowStep =
+  '安装后从桌面图标或系统「游戏工具箱 / 侧边栏」唤起小窗，即可彻底去掉浏览器地址栏，让顶底系统栏一体沉浸。';
 const guides = {
   chrome: {
     title: desktopTitle,
@@ -55,6 +57,7 @@ const guides = {
     steps: [
       '点右上角「⋮」菜单，选择「添加到主屏幕」或「安装应用」。',
       '按提示点「安装 / 添加」，即可在桌面生成独立图标。',
+      androidSmallWindowStep,
     ],
   },
   edgeAndroid: {
@@ -64,6 +67,7 @@ const guides = {
     steps: [
       '打开浏览器菜单，选择「添加到手机」或「添加到主屏幕」。',
       '按系统提示确认，即可在桌面生成独立图标。',
+      androidSmallWindowStep,
     ],
   },
   firefoxAndroid: {
@@ -73,6 +77,7 @@ const guides = {
     steps: [
       '点右上角「⋮」菜单，选择「安装」或「添加到主屏幕」。',
       '在确认面板中点「添加」，或将图标拖放到桌面。',
+      androidSmallWindowStep,
     ],
   },
   samsung: {
@@ -82,6 +87,7 @@ const guides = {
     steps: [
       '点地址栏安装图标，或打开菜单选择「添加页面至 → 主屏幕」。',
       '按提示确认即可生成桌面图标。',
+      androidSmallWindowStep,
     ],
   },
   safariMac: {

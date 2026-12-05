@@ -4,20 +4,34 @@
 
 /* head & unified chrome surface */
 :root {
-  --chrome-bg: color-mix(in srgb, var(--surface) 95%, var(--bg));
-  --chrome-stuck-bg: color-mix(in srgb, var(--chrome-bg) 90%, transparent);
+  --chrome-bg: var(--bg);
+  --chrome-stuck-bg: color-mix(in srgb, var(--bg) 85%, var(--surface) 5%);
   --dock-dur: 0.22s;
   --dock-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --run-dock-height: 0px;
+  --effective-dock-top: max(var(--run-dock-height, 0px), var(--safe-area-top, 0px));
   --qbar-visible-height: var(--qbar-height, 44px);
-  --top-chrome-height: calc(var(--run-dock-height, 0px) + var(--qbar-height, 44px));
-  --top-chrome-visible: calc(var(--run-dock-height, 0px) + var(--qbar-visible-height, 44px));
+  --top-chrome-height: calc(var(--effective-dock-top) + var(--qbar-height, 44px));
+  --top-chrome-visible: calc(var(--effective-dock-top) + var(--qbar-visible-height, 44px));
   --dock-shift: 0px;
   scroll-padding-block-start: calc(var(--top-chrome-visible, 0px) + 8px);
 }
 :root[data-qbar-tucked] {
   --qbar-visible-height: 0px;
   --dock-shift: calc(-1 * var(--qbar-height, 44px));
+}
+
+/* 顶部刘海/沉浸状态栏同色衬底（无「本局」顶坞时单次承接 safe-area-inset-top，杜绝页头与顶栏重复留白） */
+.top-safe-cap {
+  position: sticky;
+  top: 0;
+  z-index: 41;
+  height: var(--safe-area-top, 0px);
+  background: var(--chrome-bg);
+  pointer-events: none;
+}
+body:has(#run-dock) .top-safe-cap {
+  display: none;
 }
 
 /* 速查页省去页首青色径向光晕，保证页头、吸顶栏与画布底色纯净统一，不出现分段色差。 */
@@ -160,10 +174,10 @@ body[data-page="quickref"] {
 /* sticky bar */
 .qbar {
   position: sticky;
-  top: var(--run-dock-height, 0px);
+  top: var(--effective-dock-top);
   z-index: 35;
   background: var(--chrome-bg);
-  border-bottom: 1px solid color-mix(in srgb, var(--line2) 55%, var(--line));
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
   box-shadow: none;
   transform: translate3d(0, 0, 0);
   will-change: transform;
@@ -174,13 +188,14 @@ body[data-page="quickref"] {
 }
 
 .qbar.is-scrolled:not(.is-tucked) {
-  box-shadow: 0 6px 18px -12px rgba(18, 26, 36, 0.18);
+  border-bottom-color: color-mix(in srgb, var(--line2) 42%, var(--line));
+  box-shadow: 0 6px 18px -12px rgba(18, 26, 36, 0.16);
 }
 
-/* 下方紧贴已吸顶的页内工具栏时省去中间阴影，让两层融合为同一块顶栏面板 */
+/* 下方紧贴已吸顶的页内工具栏时抹除中间分割线与阴影，让两层融合为同一块无界顶栏面板 */
 body:has(.sticky-toolbar.is-stuck) .qbar.is-scrolled:not(.is-tucked) {
   box-shadow: none;
-  border-bottom-color: var(--line);
+  border-bottom-color: transparent;
 }
 
 .qbar.is-tucked {
@@ -189,11 +204,11 @@ body:has(.sticky-toolbar.is-stuck) .qbar.is-scrolled:not(.is-tucked) {
   pointer-events: none;
 }
 
-@supports ((backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px))) {
+@supports ((backdrop-filter: blur(18px)) or (-webkit-backdrop-filter: blur(18px))) {
   .qbar.is-scrolled {
     background: var(--chrome-stuck-bg);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(18px) saturate(1.16);
+    backdrop-filter: blur(18px) saturate(1.16);
   }
 }
 
@@ -227,8 +242,8 @@ body:has(.sticky-toolbar.is-stuck) .qbar.is-scrolled:not(.is-tucked) {
   display: flex;
   align-items: center;
   gap: 7px;
-  background: var(--bg);
-  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface2) 72%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--line2) 58%, var(--line));
   border-radius: 999px;
   padding: 0 5px 0 11px;
   height: 34px;
@@ -2042,8 +2057,7 @@ dialog.sheet::backdrop,
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
-  background: linear-gradient(110deg, color-mix(in srgb, var(--tc, var(--teal)) 8%, var(--surface)), var(--surface) 65%);
-  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--tc, var(--teal)) 58%, var(--line));
+  background: linear-gradient(110deg, color-mix(in srgb, var(--tc, var(--teal)) 9%, var(--surface)), var(--surface) 68%);
   z-index: 1;
 }
 
@@ -2313,6 +2327,10 @@ mark {
 
 @media (max-height: 600px) {
   dialog.sheet { --detail-max-height: calc(100dvh - 8px); }
+  .sh-h { padding: 8px 12px; gap: 10px; }
+  .sh-h .pic { width: 52px; height: 52px; }
+  .sh-h h3 { margin: 0 0 3px; font-size: 19px; }
+  .sh-b { padding: 10px 12px 14px; gap: 10px; }
 }
 
 /* small window */
@@ -2501,12 +2519,22 @@ mark {
   }
 }
 
-@media (display-mode:standalone) {
-  .qbar {
-    padding-top: env(safe-area-inset-top);
+/* 桌面 / 平板桌面模式 Window Controls Overlay：顶栏接管系统标题栏空间并避让窗口控制按钮 */
+@media (display-mode: window-controls-overlay) {
+  body:has(#run-dock) .run-dock-surface,
+  body:not(:has(#run-dock)):has(.qhead-band) .qhead-band,
+  body:not(:has(#run-dock)):not(:has(.qhead-band)) .qbar {
+    min-height: env(titlebar-area-height, 36px);
+    padding-left: env(titlebar-area-x, 0px);
+    padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+    -webkit-app-region: drag;
+    app-region: drag;
   }
-  .qhead {
-    padding-top: max(8px,env(safe-area-inset-top));
+  body:has(#run-dock) .run-dock-surface :is(a, button, input, select, label, [role="button"]),
+  body:not(:has(#run-dock)):has(.qhead-band) .qhead-band :is(a, button, input, select, label, [role="button"]),
+  body:not(:has(#run-dock)):not(:has(.qhead-band)) .qbar :is(a, button, input, select, label, [role="button"], .tabs-wrap, .search-anchor) {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
   }
 }
 
@@ -3198,8 +3226,10 @@ mark {
   grid-template-columns: .75fr .75fr .95fr .75fr 1.1fr;
   gap: 5px;
   padding: 10px 0 max(10px, var(--safe-area-bottom));
-  background: var(--bg);
-  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 90%, var(--bg));
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
 }
 .pl-mobile-actions button { min-height: 44px; min-width: 0; padding: 6px 4px; font-size: 12.5px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--surface); white-space: nowrap; }
 .pl-mobile-actions button:disabled { opacity: .45; }
@@ -3451,7 +3481,7 @@ mark {
 .bres .c { cursor: default; }
 .bres .c.lost { border-style: solid; opacity: .6; text-decoration: line-through; --cv-ink: currentColor; }
 
-/* 本局常驻顶栏：一旦触发始终锁定于视口最顶端（top: 0; z-index: 40），不随页面滚动隐藏 */
+/* 本局常驻顶栏：一旦触发始终锁定于视口最顶端（top: 0; z-index: 40），无顶边切线与系统栏一体衔接 */
 .run-dock {
   position: sticky;
   top: 0;
@@ -3459,12 +3489,19 @@ mark {
 }
 .run-dock-surface {
   --c: var(--accent);
-  /* 实色混底确保一级顶栏下滑向上收起穿过后方时零透字 */
-  background: color-mix(in srgb, var(--c) 6%, var(--chrome-bg));
-  border-bottom: 1px solid color-mix(in srgb, var(--c) 24%, var(--line));
-  box-shadow:
-    inset 0 2.5px 0 var(--c),
-    0 4px 14px -10px rgba(18, 26, 36, 0.14);
+  padding-top: var(--safe-area-top, 0px);
+  /* 实色混底确保一级顶栏下滑向上收起穿过后方时零透字，且与动态 theme-color 零色差衔接 */
+  background: color-mix(in srgb, var(--c) 7%, var(--bg));
+  border-bottom: 1px solid color-mix(in srgb, var(--c) 22%, var(--line));
+  box-shadow: 0 4px 14px -10px rgba(18, 26, 36, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .run-dock-surface {
+    background: color-mix(in srgb, var(--c) 10%, var(--bg));
+  }
+}
+:root[data-theme="dark"] .run-dock-surface {
+  background: color-mix(in srgb, var(--c) 10%, var(--bg));
 }
 .runb {
   --c: var(--accent);
@@ -3493,8 +3530,9 @@ mark {
   flex: none;
   padding: 2px 6px;
   border-radius: var(--r-xs);
+  border: 1px solid color-mix(in srgb, var(--c) 32%, transparent);
   background: color-mix(in srgb, var(--c) 14%, var(--surface));
-  color: color-mix(in srgb, var(--c) 55%, var(--ink));
+  color: color-mix(in srgb, var(--c) 58%, var(--ink));
   font-size: 11px;
   font-weight: 700;
   letter-spacing: .05em;
@@ -3694,8 +3732,8 @@ mark {
 @media (min-width: 681px) {
   .runb.runb-docked .runb-tools { padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
 }
-/* 窄屏与竖屏下常驻本局条保持紧凑单行横滚，展开禁池时仅禁池面板折入第二行 */
-@media (max-width: 680px) {
+/* 窄屏、矮横窗与系统浮窗下常驻本局条保持紧凑单行横滚，展开禁池时仅禁池面板折入第二行 */
+@media (max-width: 680px), (max-height: 600px) {
   .runb.runb-docked {
     flex-wrap: nowrap;
     gap: 5px;
@@ -3710,7 +3748,7 @@ mark {
   }
   .runb.runb-docked .nm {
     flex: 0 1 auto;
-    max-width: 7.5em;
+    max-width: 8.5em;
     font-size: 13.5px;
   }
   .runb.runb-docked .cvs {
@@ -3743,6 +3781,24 @@ mark {
   .runb.runb-docked .runb-ld span {
     max-width: 5em;
   }
+}
+:root[data-floating-window] .runb.runb-docked {
+  flex-wrap: nowrap;
+  gap: 5px;
+  padding-block: 3px;
+}
+:root[data-floating-window] .runb.runb-docked:has(> .runb-bans-shell) {
+  flex-wrap: wrap;
+}
+:root[data-floating-window] .runb.runb-docked .cvs {
+  flex: 1 1 48px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 4px;
+}
+:root[data-floating-window] .runb.runb-docked .cvs::-webkit-scrollbar {
+  display: none;
 }
 @media (max-width: 420px) {
   .runb.runb-docked > .k {

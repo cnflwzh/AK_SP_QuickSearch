@@ -1,4 +1,5 @@
 import {reactive} from 'vue';
+import {setThemeColorPreference} from '../ui/themeColor.ts';
 import {
   CONTENT_TAB_IDS,
   CUSTOMIZABLE_TOOL_IDS,
@@ -34,24 +35,6 @@ function writeStoredSettings(current: UserSettings): boolean {
   }
 }
 
-function updateThemeColorMeta(theme: UserSettings['theme']): void {
-  if (typeof document === 'undefined') return;
-  const lightColor = '#f4f6f9';
-  const darkColor = '#0b0f16';
-  const lightMeta = document.querySelector<HTMLMetaElement>(
-    'meta[name="theme-color"][media*="light"]',
-  );
-  const darkMeta = document.querySelector<HTMLMetaElement>(
-    'meta[name="theme-color"][media*="dark"]',
-  );
-  if (lightMeta) {
-    lightMeta.content = theme === 'dark' ? darkColor : lightColor;
-  }
-  if (darkMeta) {
-    darkMeta.content = theme === 'light' ? lightColor : darkColor;
-  }
-}
-
 export function applySettingsToDom(current: UserSettings = settings): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
@@ -72,7 +55,7 @@ export function applySettingsToDom(current: UserSettings = settings): void {
   else root.dataset.peek = 'off';
   if (current.showFooter) delete root.dataset.hideFooter;
   else root.dataset.hideFooter = '1';
-  updateThemeColorMeta(current.theme);
+  setThemeColorPreference(current.theme);
 }
 
 function replaceSettings(next: unknown, persist = true): boolean {

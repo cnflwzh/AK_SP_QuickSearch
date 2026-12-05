@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="color-scheme" content="light dark">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0f16" media="(prefers-color-scheme: dark)">
   <title>页面未找到 · 卫戍速查</title>
   <script>
     // 自建流派的 ID 仅在玩家设备上可知，交由首页路由恢复原地址、查询和分享片段。
@@ -17,7 +19,7 @@
   </script>
   <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/base.css">
-  <script>try{var theme=JSON.parse(localStorage.getItem('wsq.settings.v1')||'{}').theme;if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme}catch{}</script>
+  <script>try{var s=JSON.parse(localStorage.getItem('wsq.settings.v1')||'{}'),t=s.theme;if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;var c=t==='dark'?'#0b0f16':'#f4f6f9',m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].content=c;}}catch{}</script>
 </head>
 <body>
   <main class="wrap route-status-standalone">

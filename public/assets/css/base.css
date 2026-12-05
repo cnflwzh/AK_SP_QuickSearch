@@ -5,6 +5,9 @@
 /* 主题色：浅色默认，系统深色或 data-theme="dark" 时切换 */
 :root {
   --bg: #f4f6f9;
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
   --safe-area-bottom: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
   --surface: #ffffff;
   --surface2: #edf1f6;
@@ -349,7 +352,17 @@ body {
 .wrap {
   max-width: 1140px;
   margin: 0 auto;
-  padding: 0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));
+  padding: 0 max(16px, var(--safe-area-right)) 0 max(16px, var(--safe-area-left));
+}
+
+:root[data-floating-window] .wrap {
+  padding: 0 max(10px, var(--safe-area-right)) 0 max(10px, var(--safe-area-left));
+}
+
+@media (max-width: 480px), (max-height: 500px) {
+  .wrap {
+    padding: 0 max(10px, var(--safe-area-right)) 0 max(10px, var(--safe-area-left));
+  }
 }
 
 button, select, input {
@@ -1861,6 +1874,13 @@ em.ls {
   transition-duration: .001ms !important;
   scroll-behavior: auto !important;
 }
+:root[data-floating-window] body > footer {
+  font-size: 11px;
+  margin-top: 14px;
+  padding-block: 10px max(14px, var(--safe-area-bottom));
+  border-top-color: color-mix(in srgb, var(--line) 55%, transparent);
+}
+
 :root[data-hide-footer="1"] body > footer {
   display: none;
 }

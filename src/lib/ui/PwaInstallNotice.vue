@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed, ref, useId, watch} from 'vue';
+import {isFloatingWindow} from './windowMode.ts';
 import {
   dismissInstallHint,
   installGuide as guide,
@@ -20,6 +21,20 @@ const visible = computed(
     !installHintDisabled.value &&
     (props.inSettings || !installHintDismissed.value),
 );
+const displayTitle = computed(() => {
+  if (!guide.value) return '';
+  if (isFloatingWindow.value && !props.inSettings) {
+    return '安装到桌面后重开小窗，去掉浏览器地址栏';
+  }
+  return guide.value.title;
+});
+const displaySummary = computed(() => {
+  if (!guide.value) return '';
+  if (isFloatingWindow.value && !props.inSettings) {
+    return '从桌面或侧边栏游戏工具箱唤起独立图标，告别双层顶栏割裂，小窗查牌视野更大。';
+  }
+  return guide.value.summary;
+});
 
 // 设置页一直保留手动入口。点击展开或用键盘操作后不再自动收起打断阅读。
 watch(
@@ -54,7 +69,7 @@ async function install(): Promise<void> {
       v-if="guide && visible"
       class="q-expand-shell pwa-shell"
       role="region"
-      :aria-label="guide.title"
+      :aria-label="displayTitle"
       @click.capture="interacted = true">
       <div class="q-expand-inner">
         <div class="pwa-card">
@@ -83,10 +98,14 @@ async function install(): Promise<void> {
 
             <div class="pwa-copy">
               <div class="pwa-title-row">
-                <strong class="pwa-title">{{ guide.title }}</strong>
-                <span class="pwa-device-tag">{{ guide.device }}</span>
+                <strong class="pwa-title">{{ displayTitle }}</strong>
+                <span class="pwa-device-tag">
+                  {{
+                    isFloatingWindow && !inSettings ? '小窗沉浸' : guide.device
+                  }}
+                </span>
               </div>
-              <p class="pwa-summary">{{ guide.summary }}</p>
+              <p class="pwa-summary">{{ displaySummary }}</p>
             </div>
 
             <div class="pwa-actions">
@@ -204,6 +223,11 @@ async function install(): Promise<void> {
       var(--surface) 65%
     );
   }
+}
+
+:global(:root[data-floating-window] .pwa-card) {
+  margin-block-end: 8px;
+  padding: 7px 9px;
 }
 
 .pwa-head {
@@ -393,6 +417,11 @@ async function install(): Promise<void> {
       padding: 8px 10px;
       margin-block-end: 7px;
     }
+    :global(:root[data-floating-window] .pwa-card) {
+      margin-block-end: 8px;
+      padding: 7px 9px;
+    }
+
     .pwa-head {
       grid-template-columns: auto minmax(0, 1fr);
       gap: 6px 9px;

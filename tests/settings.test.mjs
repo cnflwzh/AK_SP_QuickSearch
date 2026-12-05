@@ -22,6 +22,13 @@ import {
 
 import {hasFloatingWindowBounds} from '../src/lib/ui/windowMode.ts';
 import {
+  DARK_CHROME_HEX,
+  LIGHT_CHROME_HEX,
+  normalizeCssColorToHex,
+  setThemeColorPreference,
+  setTopChromeSurface,
+} from '../src/lib/ui/themeColor.ts';
+import {
   DEFAULT_BREAKPOINTS,
   normalizeBreakpoints,
   resolveViewportLayout,
@@ -256,4 +263,54 @@ test('settings backup serializes, validates, and preserves optional plans on rou
   );
 
   resetAllSettings();
+});
+
+test('themeColor normalizes CSS Color 4 values and syncs top surface overrides', () => {
+  assert.equal(normalizeCssColorToHex('#F4F6F9'), '#f4f6f9');
+  assert.equal(normalizeCssColorToHex('#0bf'), '#00bbff');
+  assert.equal(normalizeCssColorToHex('rgb(244, 246, 249)'), '#f4f6f9');
+  assert.equal(normalizeCssColorToHex('rgb(11 15 22 / 1)'), '#0b0f16');
+  assert.equal(
+    normalizeCssColorToHex('color(srgb 0.960784 0.94902 0.937255)'),
+    '#f5f2ef',
+  );
+  assert.equal(normalizeCssColorToHex('transparent'), null);
+  assert.equal(normalizeCssColorToHex('rgba(0, 0, 0, 0)'), null);
+
+  const lightMeta = {content: LIGHT_CHROME_HEX};
+  const darkMeta = {content: DARK_CHROME_HEX};
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  let computedBg = 'color(srgb 0.960784 0.94902 0.937255)';
+  try {
+    globalThis.document = {
+      querySelector(selector) {
+        if (selector.includes('light')) return lightMeta;
+        if (selector.includes('dark')) return darkMeta;
+        return null;
+      },
+    };
+    globalThis.window = {
+      getComputedStyle: () => ({backgroundColor: computedBg}),
+    };
+
+    setThemeColorPreference('dark');
+    assert.equal(lightMeta.content, DARK_CHROME_HEX);
+    assert.equal(darkMeta.content, DARK_CHROME_HEX);
+
+    const mockSurface = {isConnected: true};
+    setTopChromeSurface(mockSurface);
+    assert.equal(lightMeta.content, '#f5f2ef');
+    assert.equal(darkMeta.content, '#f5f2ef');
+
+    setTopChromeSurface(null);
+    setThemeColorPreference('system');
+    assert.equal(lightMeta.content, LIGHT_CHROME_HEX);
+    assert.equal(darkMeta.content, DARK_CHROME_HEX);
+  } finally {
+    setTopChromeSurface(null);
+    setThemeColorPreference('system');
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+  }
 });
