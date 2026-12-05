@@ -1059,7 +1059,7 @@ function handleResetAll(): void {
       <!-- 4. 备份、同步与重置 -->
       <section
         class="panel settings-card"
-        :class="{'mirror-only': mirrorOnly, 'new-site-backup': newSite}"
+        :class="{'mirror-only': mirrorOnly}"
         :aria-label="mirrorOnly ? '存档交接' : undefined"
         :aria-labelledby="mirrorOnly ? undefined : 'set-backup'">
         <header v-if="!mirrorOnly" class="settings-card-head">
@@ -1563,9 +1563,6 @@ function handleResetAll(): void {
 }
 .mirror-only {
   grid-column: 1 / -1;
-}
-.new-site-backup {
-  order: -1;
 }
 .mirror-only .settings-backup-grid {
   grid-template-columns: minmax(0, 1fr);

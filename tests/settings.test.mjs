@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {builtinPlan} from '../src/lib/plans/index.ts';
 import {
@@ -305,6 +306,7 @@ test('themeColor normalizes CSS Color 4 values and syncs top surface overrides',
   assert.equal(normalizeCssColorToHex('transparent'), null);
   assert.equal(normalizeCssColorToHex('rgba(0, 0, 0, 0)'), null);
 
+  const colorSchemeMeta = {content: 'light dark'};
   const lightMeta = {content: LIGHT_CHROME_HEX};
   const darkMeta = {content: DARK_CHROME_HEX};
   const prevDoc = globalThis.document;
@@ -313,6 +315,7 @@ test('themeColor normalizes CSS Color 4 values and syncs top surface overrides',
   try {
     globalThis.document = {
       querySelector(selector) {
+        if (selector === 'meta[name="color-scheme"]') return colorSchemeMeta;
         if (selector.includes('light')) return lightMeta;
         if (selector.includes('dark')) return darkMeta;
         return null;
@@ -323,6 +326,7 @@ test('themeColor normalizes CSS Color 4 values and syncs top surface overrides',
     };
 
     setThemeColorPreference('dark');
+    assert.equal(colorSchemeMeta.content, 'dark');
     assert.equal(lightMeta.content, DARK_CHROME_HEX);
     assert.equal(darkMeta.content, DARK_CHROME_HEX);
 
@@ -332,7 +336,13 @@ test('themeColor normalizes CSS Color 4 values and syncs top surface overrides',
     assert.equal(darkMeta.content, '#f5f2ef');
 
     setTopChromeSurface(null);
+    setThemeColorPreference('light');
+    assert.equal(colorSchemeMeta.content, 'light');
+    assert.equal(lightMeta.content, LIGHT_CHROME_HEX);
+    assert.equal(darkMeta.content, LIGHT_CHROME_HEX);
+
     setThemeColorPreference('system');
+    assert.equal(colorSchemeMeta.content, 'light dark');
     assert.equal(lightMeta.content, LIGHT_CHROME_HEX);
     assert.equal(darkMeta.content, DARK_CHROME_HEX);
   } finally {
@@ -341,6 +351,17 @@ test('themeColor normalizes CSS Color 4 values and syncs top surface overrides',
     globalThis.document = prevDoc;
     globalThis.window = prevWin;
   }
+
+  // 页面按用户设置提供 theme-color；安装清单为冷启动提供系统配色。
+  const manifest = JSON.parse(
+    readFileSync(
+      new URL('../public/manifest.webmanifest', import.meta.url),
+      'utf8',
+    ),
+  );
+  assert.equal('theme_color' in manifest, false);
+  assert.equal(manifest.background_color, LIGHT_CHROME_HEX);
+  assert.equal(manifest.color_scheme_dark.background_color, DARK_CHROME_HEX);
 });
 
 test('modalScrollLock allows inner scrollable containers and blocks backdrop or exhausted boundaries', () => {

@@ -138,6 +138,11 @@ export function scheduleThemeColorSync(): void {
 
 export function setThemeColorPreference(theme: ThemePreference): void {
   preferredTheme = theme;
+  const schemeMeta = globalThis.document?.querySelector<HTMLMetaElement>(
+    'meta[name="color-scheme"]',
+  );
+  const scheme = theme === 'system' ? 'light dark' : theme;
+  if (schemeMeta && schemeMeta.content !== scheme) schemeMeta.content = scheme;
   syncThemeColorMeta();
   if (activeTopSurface) scheduleThemeColorSync();
 }
