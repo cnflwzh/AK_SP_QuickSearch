@@ -5,6 +5,7 @@ import {
   ALL_COVENANTS,
   BUILD_NAMES,
   buildByName,
+  operatorSkillProfile,
   EQUIPMENT,
   OPERATORS,
   STRATEGIES,
@@ -18,6 +19,7 @@ import {
   newSlot,
   shareUrl,
   usesLayers,
+  builtinPlan,
 } from '../src/lib/plans/index.ts';
 import {
   BitWriter,
@@ -63,6 +65,38 @@ test('built-in lineups and every operator, equipment and strategy survive sharin
   }
   for (const strategy of STRATEGIES)
     roundTrip({...empty(), strategy: strategy.name});
+});
+
+test('sharing snapshots built-in skill overrides across final and staged lineups', () => {
+  let overrides = 0;
+  for (const name of BUILD_NAMES) {
+    const plan = builtinPlan(name);
+    const skills = buildByName(name).skills ?? {};
+    plan.stages = [{from: 1, to: 3, ops: structuredClone(plan.ops), note: '', layers: {}}];
+    const original = structuredClone(plan);
+    const decoded = decodePlan(encodePlan(plan)).plan;
+    for (const section of [decoded, ...decoded.stages]) {
+      for (const slot of section.ops) {
+        if (Object.hasOwn(skills, slot.name)) {
+          overrides++;
+          assert.equal(slot.skill, skills[slot.name]);
+        } else assert.equal(slot.skill, undefined);
+      }
+    }
+    assert.deepEqual(plan, original);
+  }
+  assert.ok(overrides > 0);
+  const name = BUILD_NAMES.find((key) => {
+    const plan = builtinPlan(key);
+    return plan.ops.some((slot) => Object.hasOwn(buildByName(key).skills ?? {}, slot.name));
+  });
+  const preset = builtinPlan(name);
+  const slot = preset.ops.find((item) => Object.hasOwn(buildByName(name).skills, item.name));
+  const count = operatorSkillProfile(slot.name).skills.length;
+  slot.skill = buildByName(name).skills[slot.name] % count + 1;
+  assert.equal(decodePlan(encodePlan(preset)).plan.ops.find((item) => item.name === slot.name).skill, slot.skill);
+  const custom = {...empty(), ops: [newSlot(OPERATORS[0].name)]};
+  roundTrip(custom);
 });
 
 test('full roster preserves order, elite and core flags, two equipment and three alternates', () => {

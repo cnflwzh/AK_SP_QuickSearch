@@ -160,6 +160,23 @@ export function builtinPlan(name: string): Plan | null {
     note: build.tips.join('\n').slice(0, MAX_NOTE),
   };
 }
+
+/** 快照流派专属技能，供分享或移除 base 时保留各阶段实际配置；不修改原方案。 */
+export function snapshotPlanSkills<T extends Pick<Plan, 'ops' | 'stages' | 'base'>>(plan: T): T {
+  const skills = plan.base ? buildByName(plan.base)?.skills : undefined;
+  if (!skills) return plan;
+  const snapshotOps = (ops: PlanOp[]): PlanOp[] =>
+    ops.map((slot) => {
+      if (!Object.hasOwn(skills, slot.name) || cleanOpSkill(slot.name, slot.skill) !== undefined) return slot;
+      const skill = cleanOpSkill(slot.name, skills[slot.name]);
+      return skill === undefined ? slot : {...slot, skill};
+    });
+  return {
+    ...plan,
+    ops: snapshotOps(plan.ops),
+    ...(plan.stages ? {stages: plan.stages.map((stage) => ({...stage, ops: snapshotOps(stage.ops)}))} : {}),
+  };
+}
 function lineupContent(lineup: Pick<Plan, 'ops' | 'note' | 'layers'>) {
   return [
     lineup.ops.map((slot) => [

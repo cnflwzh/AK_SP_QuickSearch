@@ -9,6 +9,7 @@ import {
   cleanStages,
   cleanStrategyAlternates,
   readPlanIcon,
+  snapshotPlanSkills,
   type Plan,
 } from './model.ts';
 import {isSklandGuide, migrateLegacyGuidePlan} from './skland.ts';
@@ -130,7 +131,10 @@ export function loadPlans(
       .map((p) => {
         if (ids.has(p.id)) p.id = newId();
         // 每个内置流派只认一份修改版，多出来的当作自建流派
-        if (p.base && bases.has(p.base)) delete p.base;
+        if (p.base && bases.has(p.base)) {
+          p = snapshotPlanSkills(p);
+          delete p.base;
+        }
         if (p.base) bases.add(p.base);
         ids.add(p.id);
         return p;

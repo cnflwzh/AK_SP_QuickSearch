@@ -5,7 +5,7 @@ import {decodePlan, type Decoded} from '../../lib/plans/sharing.ts';
 import {planShareSource} from '../../lib/plans/shareInput.ts';
 import {readGuideReference} from '../../lib/plans/guideReference.ts';
 import {MAX_BACKUP_BYTES, parsePlanBackup} from '../../lib/plans/backup.ts';
-import type {Plan} from '../../lib/plans/model.ts';
+import {snapshotPlanSkills, type Plan} from '../../lib/plans/model.ts';
 import {buildLocation, navigate} from '../../router/navigation.ts';
 import {hasPlanOperators, saveGuidePlan, setRun} from '../planStore.ts';
 import PlanImportPreview from './PlanImportPreview.vue';
@@ -99,7 +99,7 @@ function acceptImport(andRun = false): void {
   if (!d || (andRun && !hasPlanOperators(d.plan))) return;
   // 导入一份独立副本，不复用文件里的本机 ID 或覆盖同名内置流派。
   const next: Plan = {
-    ...d.plan,
+    ...snapshotPlanSkills(d.plan),
     id: newId(),
     updated: Date.now(),
     name: d.plan.name || '导入的流派',

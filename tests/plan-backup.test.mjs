@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EQUIPMENT, STRATEGIES } from '../data/index.ts';
+import { BUILD_NAMES, EQUIPMENT, STRATEGIES, buildByName } from '../data/index.ts';
 import { blankPlan, builtinPlan, newSlot } from '../src/lib/plans/index.ts';
 import { mergePlanBackup, parsePlanBackup, serializePlanBackup } from '../src/lib/plans/backup.ts';
 import {loadPlans} from '../src/lib/plans/storage.ts';
@@ -37,6 +37,19 @@ test('restore merges different versions without overwriting and repeated restore
   assert.notEqual(merged.additions[0].id, local.id);
   assert.deepEqual(local, snapshot);
   assert.deepEqual(mergePlanBackup([local, ...merged.additions], [incoming]), { additions: [], skipped: 1, conflicts: 0 });
+});
+
+test('preset conflicts retain built-in skills when detached from the base', () => {
+  for (const name of BUILD_NAMES) {
+    const plan = builtinPlan(name);
+    plan.stages = [{from: 1, to: 3, ops: structuredClone(plan.ops), note: '', layers: {}}];
+    const detached = mergePlanBackup([{...plan, note: 'local'}], [plan]).additions[0];
+    assert.equal(detached.base, undefined);
+    const skills = buildByName(name).skills ?? {};
+    for (const section of [detached, ...detached.stages])
+      for (const slot of section.ops)
+        assert.equal(slot.skill, skills[slot.name]);
+  }
 });
 
 test('a custom icon survives local, plan and settings backups and distinguishes otherwise identical plans', () => {

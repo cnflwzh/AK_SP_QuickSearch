@@ -1,6 +1,6 @@
 import {applyDelta, createDelta, getDeltaTargetSize} from 'fossil-delta';
 import {readBackupPlans} from './backup.ts';
-import type {Plan} from './model.ts';
+import {snapshotPlanSkills, type Plan} from './model.ts';
 import {
   MAX_EXTENDED_PAYLOAD,
   packSharePayload,
@@ -12,7 +12,8 @@ import {guidePlanFields, sklandUrl, type SklandGuide} from './skland.ts';
 export {readGuideReference, type GuideReference} from './guideReference.ts';
 
 /** v1 基准只含可编辑字段。固定排列和空值约定使本地存档、Vue 代理和新拉取的原文生成相同字节。 */
-function shareFields(plan: Shared): Shared {
+function shareFields(source: Shared & Partial<Pick<Plan, 'base'>>): Shared {
+  const plan = snapshotPlanSkills(source);
   function lineup(section: Pick<Shared, 'ops' | 'note' | 'layers'>) {
     return {
       ops: section.ops.map(({name, elite, core, skill, eq, alt}) => ({

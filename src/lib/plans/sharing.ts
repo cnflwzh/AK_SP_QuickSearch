@@ -37,6 +37,7 @@ import {
   cleanOps,
   cleanStrategyAlternates,
   readPlanIcon,
+  snapshotPlanSkills,
   validStageRange,
   type Layers,
   type Plan,
@@ -260,7 +261,8 @@ const referenceBits = (count: number): number =>
  * 每种不同配置的干员仅完整写一次；引用还原为独立对象，编辑一个阶段不会影响另一个。
  * 完整说明按原 UTF-16 码元保存，超出领域上限时报错。
  */
-export function encodePlan(plan: Shared): string {
+export function encodePlan(source: Shared & Partial<Pick<Plan, 'base'>>): string {
+  const plan = snapshotPlanSkills(source);
   const icon = readPlanIcon(plan.icon);
   if (plan.icon && (!icon || icon.name.length > 63))
     throw new Error('Invalid plan icon');
@@ -608,7 +610,8 @@ function formatSection(section: Section, lines: string[]): void {
  * 整理分段抓牌、策略和打法要点，末行链接可还原完整方案。
  * 省略 link 时生成分享码或链接；传入空字符串可在编码失败时仍复制可读文案。
  */
-export function formatPlanShareText(plan: Shared, link?: string): string {
+export function formatPlanShareText(source: Shared & Partial<Pick<Plan, 'base'>>, link?: string): string {
+  const plan = snapshotPlanSkills(source);
   const lines = [`【卫戍流派】${plan.name.trim() || '自建流派'}`];
   if (Object.hasOwn(STRATEGY, plan.strategy)) {
     const st = STRATEGY[plan.strategy];

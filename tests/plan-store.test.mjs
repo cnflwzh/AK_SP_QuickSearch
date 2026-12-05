@@ -29,6 +29,13 @@ test('preset storage retains configured drafts, flushes on exit and follows cros
     removeItem: (key) => values.delete(key),
   };
   const store = await import('../src/quickref/planStore.ts');
+  const copiedId = store.copyPreset('炎');
+  const copied = store.plans.find((plan) => plan.id === copiedId);
+  assert.equal(copied.base, undefined);
+  const {buildByName} = await import('../data/index.ts');
+  for (const slot of copied.ops)
+    assert.equal(slot.skill, buildByName('炎').skills?.[slot.name]);
+  store.removePreset(copiedId);
   assert.deepEqual(
     store.plans.map((p) => p.id),
     [draft.id],

@@ -37,6 +37,7 @@ import {
   effectivePlanIcon,
   newSlot,
   samePlan,
+  snapshotPlanSkills,
   type Plan,
   type PlanStage,
 } from '../lib/plans/model.ts';
@@ -308,7 +309,7 @@ export function copyPreset(key: string): string | undefined {
   const source = presetOf(key);
   if (!source) return;
   const copy = {
-    ...clone(source.plan),
+    ...snapshotPlanSkills(clone(source.plan)),
     id: newId(),
     name: source.plan.name.slice(0, 13) + ' 副本',
     updated: Date.now(),

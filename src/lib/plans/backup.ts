@@ -20,6 +20,7 @@ import {
   cleanStrategyAlternates,
   editablePlanKey,
   readPlanIcon,
+  snapshotPlanSkills,
   usesLayers,
   validStageRange,
   type Plan,
@@ -302,7 +303,7 @@ export function parsePlanBackup(text: string): PlanBackup {
 
 /** 内容去重忽略 ID、修改时间和预设归属，层数字段的写入顺序不影响判定。 */
 function contentKey(plan: Plan): string {
-  return JSON.stringify([plan.skland ?? null, editablePlanKey(plan)]);
+  return JSON.stringify([plan.skland ?? null, editablePlanKey(snapshotPlanSkills(plan))]);
 }
 
 /**
@@ -326,11 +327,12 @@ export function mergePlanBackup(
       result.skipped++;
       continue;
     }
-    const copy: Plan = JSON.parse(JSON.stringify(plan));
+    let copy: Plan = JSON.parse(JSON.stringify(plan));
     const conflict =
       (!!copy.base && bases.has(copy.base)) || sourceIds.has(copy.id);
     if (conflict) {
       result.conflicts++;
+      copy = snapshotPlanSkills(copy);
       delete copy.base;
     }
     if (copy.base) bases.add(copy.base);
