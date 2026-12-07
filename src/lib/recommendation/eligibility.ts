@@ -1,4 +1,8 @@
-import {OPERATOR, buildByName, isCoreCovenant} from '../../../data/index.ts';
+import {
+  ACTIVE_PLAN_OPERATOR,
+  buildByName,
+  isCoreCovenant,
+} from '../../../data/index.ts';
 import {isBuildUnderReview} from '../../../data/rosterUpdates.ts';
 
 /** 按名称读取可用于推荐的内置流派。待校订或未知的流派返回 undefined。 */
@@ -10,7 +14,7 @@ export const recommendedBuild = (name: string) =>
  * guide_auto_chess_mode_training_2_stage_info.txt；装备赋予的盟约不改变招募资格。
  */
 export const isBanned = (name: string, bans: ReadonlySet<string>): boolean => {
-  const covenants = OPERATOR[name]?.covenants;
+  const covenants = ACTIVE_PLAN_OPERATOR[name]?.covenants;
   if (!covenants) return false;
   if (covenants.some((c) => isCoreCovenant(c) && bans.has(c))) return true;
   const addons = covenants.filter((c) => !isCoreCovenant(c));

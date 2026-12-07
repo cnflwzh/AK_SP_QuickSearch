@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import {computed} from 'vue';
-import {BANNABLE_COVENANTS, OPERATOR, STRATEGY} from '../../../data/index.ts';
+import {
+  BANNABLE_COVENANTS,
+  ACTIVE_PLAN_OPERATOR,
+  STRATEGY,
+} from '../../../data/index.ts';
 import {hasAnyBox, operatorBox} from '../../lib/box/store.ts';
 import {
   blankPlan,
@@ -115,7 +119,7 @@ function saveBan(): void {
       <div v-for="pk in ban.picks" :key="pk.replaces" class="bpk">
         <span
           class="av off"
-          :data-t="OPERATOR[pk.replaces].tier"
+          :data-t="ACTIVE_PLAN_OPERATOR[pk.replaces].tier"
           :data-op="pk.replaces"
           :title="`${pk.replaces} 不会出现`">
           <img :src="avatarSrc(pk.replaces)" alt="" width="36" height="36" />
@@ -125,7 +129,7 @@ function saveBan(): void {
         <button
           type="button"
           class="av to"
-          :data-t="OPERATOR[pk.name].tier"
+          :data-t="ACTIVE_PLAN_OPERATOR[pk.name].tier"
           :data-op="pk.name"
           @click="actions.openDetail('op', pk.name)">
           <img :src="avatarSrc(pk.name)" alt="" width="36" height="36" />
@@ -143,7 +147,7 @@ function saveBan(): void {
             v-for="a in pk.alts"
             :key="a"
             type="button"
-            :data-t="OPERATOR[a].tier"
+            :data-t="ACTIVE_PLAN_OPERATOR[a].tier"
             :data-op="a"
             :aria-label="`换成 ${a}`"
             @click="pickAlt(pk.replaces, a)">
@@ -157,7 +161,10 @@ function saveBan(): void {
         )"
         :key="n"
         class="bpk">
-        <span class="av off" :data-t="OPERATOR[n].tier" :data-op="n">
+        <span
+          class="av off"
+          :data-t="ACTIVE_PLAN_OPERATOR[n].tier"
+          :data-op="n">
           <img :src="avatarSrc(n)" alt="" width="36" height="36" />
           <small>{{ n }}</small>
         </span>

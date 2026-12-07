@@ -3,6 +3,7 @@ import {
   ALL_COVENANTS,
   COVENANTS,
   OPERATOR,
+  ACTIVE_PLAN_OPERATOR,
   OPERATORS,
   RESERVE_COVENANTS,
   isCoreCovenant,
@@ -25,6 +26,7 @@ import {
   MAX_ALT,
   MAX_OPS,
   newSlot,
+  planSlotTier,
   type Layers,
   type PlanOp,
 } from '../plans/model.ts';
@@ -132,7 +134,7 @@ function lineupCounts(
   const counts = new Uint8Array(ALL_COVENANTS.length),
     seen = new Set<string>();
   for (const slot of ops) {
-    if (seen.has(slot.name) || !OPERATOR[slot.name]) continue;
+    if (seen.has(slot.name) || !ACTIVE_PLAN_OPERATOR[slot.name]) continue;
     seen.add(slot.name);
     for (const index of slotCovenants(slot)) counts[index]++;
     if (slot.elite) {
@@ -269,13 +271,13 @@ function replacement(slot: PlanOp, name: string): PlanOp {
   return {name, elite: false, core: false, eq: [...slot.eq], alt: []};
 }
 function slotAffinity(slot: PlanOp, op: Operator): number {
-  const original = OPERATOR[slot.name],
+  const original = ACTIVE_PLAN_OPERATOR[slot.name],
     alt = slot.alt.indexOf(op.name);
   // type 是叠层/作战/整备等特质类型，不是职业或战力评级。
   return (
     (alt >= 0 ? 6 - alt : 0) +
     (op.type === original.type ? 1.5 : 0) -
-    Math.abs(op.tier - original.tier) * 0.45
+    Math.abs(op.tier - planSlotTier(slot)) * 0.45
   );
 }
 function changedCovenants(
@@ -413,7 +415,7 @@ export function alternatesFor(
   layers: Layers = {},
   box?: Readonly<OperatorBox>,
 ): Operator[] {
-  if (!OPERATOR[slot.name]) return [];
+  if (!ACTIVE_PLAN_OPERATOR[slot.name]) return [];
   const taken = new Set([...ops.map((op) => op.name), ...slot.alt]);
   const evaluate = createCountScorer(ops, layers);
   const boxAffinity = createBoxAffinityScorer(box);
@@ -551,8 +553,9 @@ export function banReplace(
     .filter((slot) => !assignments.has(slot.name))
     .sort(
       (a, b) =>
-        OPERATOR[b.name].tier - OPERATOR[a.name].tier ||
-        OP_INDEX.get(a.name)! - OP_INDEX.get(b.name)!,
+        planSlotTier(b) - planSlotTier(a) ||
+        (OP_INDEX.get(a.name) ?? OPERATORS.length) -
+          (OP_INDEX.get(b.name) ?? OPERATORS.length),
     );
   const available = OPERATORS.filter(
     (op) => !taken.has(op.name) && !isBanned(op.name, banned),

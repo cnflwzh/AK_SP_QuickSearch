@@ -47,7 +47,7 @@ data/
   - `backupOperator?: string`（未持有且未借用时局内替补上场的原型/预备干员名）
 - **自选与替补干员（`additionalOperators.ts`）**：
   - 按 `source` 区分 `'operator'`（自有 6★ 自选）、`'system'`（6★ 系统特派原型，可自选或作替补）与 `'reserve'`（4★ 罗德岛预备干员，仅作替补）。
-  - 固定商店概率、阵容推荐与分享编码只读取 `OPERATORS`，自选与替补按身份通过 `ADDITIONAL_OPERATORS` 与 `SELECTION_LIMITS` 独立提供。
+  - 固定商店概率与自动推荐候选取自 `OPERATORS`。流派编辑还可手动选入自有六星与系统原型，按 `SELECTION_LIMITS` 设置自选等阶。含自选的流派分享码按官方干员 ID 保存阵容及备选。
 - **装备（`equipment.ts`）**：`roles`（提供给阵容诊断与对策反查的实战职能）、`mechanics`（如赋予同伴盟约、增加部署上限等）。
 - **干员技能（`operatorSkills.ts`）**：区分游戏默认、替补锁定与站内推荐。推荐依赖阵容时设置 `contextualRecommendation: true`，并用 `variants` 写明携带条件。整套流派明确指定的技能放在 `builds.ts` 的 `skills` 中。
 - **策略（`strategies.ts`）**：`advisor` 字段配置局内抓取推荐的策略打分规则。

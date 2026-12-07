@@ -2,6 +2,7 @@ import {
   ADDITIONAL_OPERATORS,
   BORROW_LIMIT,
   OPERATOR,
+  ACTIVE_PLAN_OPERATOR,
   type CombatRole,
   type Operator,
 } from '../../../data/index.ts';
@@ -216,7 +217,7 @@ export function evaluateLineupBox(
   for (const slot of ops) {
     if (seen.has(slot.name)) continue;
     seen.add(slot.name);
-    const op = OPERATOR[slot.name];
+    const op = ACTIVE_PLAN_OPERATOR[slot.name];
     if (!op || !op.stars) continue;
     const rank = boxRankOf(box, op.avatar);
     if (rank === 0) {

@@ -2,7 +2,8 @@ import {
   COMBAT_ROLES,
   COVENANTS,
   EQUIP,
-  OPERATOR,
+  ACTIVE_PLAN_OPERATOR,
+  isSelectablePlanOperator,
   operatorRolesAtElite,
   type CombatRole,
   type ElementalCondition,
@@ -201,8 +202,10 @@ function visitCombatSources(
   }
 
   for (const slot of field) {
-    const op = OPERATOR[slot.name];
-    if (op.combatAction !== '无伤害') hasDamage = true;
+    const op = ACTIVE_PLAN_OPERATOR[slot.name];
+    // 自选名单未收录攻击方式，不能据此断言能触发伤害或攻击类装备。
+    const unknownAction = isSelectablePlanOperator(op.name);
+    if (!unknownAction && op.combatAction !== '无伤害') hasDamage = true;
     const minimumField = op.minimumFieldRoles;
     for (const role of operatorRolesAtElite(op, slot.elite)) {
       if (
@@ -228,6 +231,7 @@ function visitCombatSources(
       artsMembers.has(slot.name) ||
       equipment.some((eq) => eq.grantsArtsOnDamage);
     for (const eq of equipment) {
+      if (unknownAction && eq.roleTrigger) continue;
       if (!canTrigger(eq.roleTrigger, op, gainsArts)) continue;
       for (const role of eq.roles ?? []) {
         if (role === '阻挡' && !op.melee) continue;
@@ -280,7 +284,11 @@ export function diagnoseLineup(
   const activeBox = hasBoxEntries(box) ? box : undefined;
   const field = ops.filter(isActiveSlot);
   const candidates = activeBox
-    ? field.slice(0, MAX_OPS).filter((slot) => isBoxSubstitute(OPERATOR[slot.name], activeBox))
+    ? field
+        .slice(0, MAX_OPS)
+        .filter((slot) =>
+          isBoxSubstitute(ACTIVE_PLAN_OPERATOR[slot.name], activeBox),
+        )
     : [];
   const bodyBits = new Map(candidates.map((slot, i) => [slot.name, 1 << i]));
   const requiredBody = (op: Operator): number => bodyBits.get(op.name) ?? 0;
@@ -333,7 +341,7 @@ export function diagnoseLineup(
         )
         .map(({name}) => ({
           name,
-          backupOperator: OPERATOR[name]?.backupOperator,
+          backupOperator: ACTIVE_PLAN_OPERATOR[name]?.backupOperator,
         })),
     }));
   return {

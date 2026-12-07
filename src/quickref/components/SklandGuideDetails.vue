@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue';
-import {OPERATOR, PLAN_OPERATOR} from '../../../data/index.ts';
+import {ACTIVE_PLAN_OPERATOR, PLAN_OPERATOR} from '../../../data/index.ts';
 import {
   guideCandidates,
   guidePlanFields,
@@ -60,7 +60,7 @@ const listedOperators = computed(() =>
     retired:
       isCurrentGuideSeason(props.guide) &&
       PLAN_OPERATOR[op.name]?.avatar === op.id &&
-      !OPERATOR[op.name],
+      !ACTIVE_PLAN_OPERATOR[op.name],
   })),
 );
 const hasRoster = computed(

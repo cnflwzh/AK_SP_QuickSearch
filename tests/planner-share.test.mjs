@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {blankPlan, loadPlans} from '../src/lib/plans/storage.ts';
+import {parsePlanBackup, serializePlanBackup} from '../src/lib/plans/backup.ts';
+import {activePlanOps} from '../src/lib/plans/activeRoster.ts';
+import {covenantStats} from '../src/lib/plans/covenants.ts';
+import {planCost} from '../src/lib/plans/costs.ts';
 import {deflateSync} from 'fflate';
 import {
+  ADDITIONAL_OPERATORS,
+  isSelectablePlanOperator,
+  SELECTION_LIMITS,
   ALL_COVENANTS,
   BUILD_NAMES,
   buildByName,
@@ -65,6 +73,52 @@ test('built-in lineups and every operator, equipment and strategy survive sharin
   }
   for (const strategy of STRATEGIES)
     roundTrip({...empty(), strategy: strategy.name});
+});
+
+test('selectable mains and alternates survive saves, backup and share across independent stages', () => {
+  const own = ADDITIONAL_OPERATORS.find((op) => op.source === 'operator');
+  const system = ADDITIONAL_OPERATORS.find((op) => op.source === 'system');
+  const reserve = ADDITIONAL_OPERATORS.find((op) => op.source === 'reserve');
+  const [lower, upper] = SELECTION_LIMITS;
+  const main = {
+    ...newSlot(own.name),
+    selectionTier: upper.tier,
+    elite: true,
+    core: true,
+    eq: [EQUIPMENT[0].name],
+    alt: [system.name],
+  };
+  const stage = {
+    from: 1,
+    to: 2,
+    note: '',
+    layers: {},
+    ops: [{...main, selectionTier: lower.tier}, newSlot(system.name)],
+  };
+  const shared = {...empty(), name: '自选流派', ops: [main], stages: [stage]};
+  roundTrip(shared);
+  roundTrip({
+    ...empty(),
+    ops: [{...newSlot(OPERATORS[0].name), alt: [system.name]}],
+  });
+  const local = {...blankPlan(), ...shared};
+  assert.deepEqual(loadPlans(JSON.stringify([local])), [local]);
+  assert.deepEqual(parsePlanBackup(serializePlanBackup([local])).plans, [
+    local,
+  ]);
+  assert.deepEqual(activePlanOps([main, newSlot(reserve.name)]), [main]);
+  assert.equal(isSelectablePlanOperator(reserve.name), false);
+  assert.ok(
+    covenantStats([main]).some(
+      (stat) =>
+        own.covenants.includes(stat.name) && stat.members.includes(own.name),
+    ),
+  );
+  assert.equal(planCost([main]).maxTier, upper.tier);
+  assert.equal(
+    planCost([main]).recruit,
+    SEASON_META.tierBasePrices[upper.tier] * SEASON_META.defaultEliteCopies,
+  );
 });
 
 test('sharing snapshots built-in skill overrides across final and staged lineups', () => {

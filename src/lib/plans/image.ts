@@ -10,6 +10,7 @@ import {
   buildByName,
   covenantColor,
   isRetiredPlanOperator,
+  isSelectablePlanOperator,
   resolveOperatorSkill,
 } from '../../../data/index.ts';
 import {
@@ -27,7 +28,7 @@ import {
 } from '../ui/canvasPoster.ts';
 import {covenantStats} from './covenants.ts';
 import {planCost} from './costs.ts';
-import {effectivePlanIcon, type Plan} from './model.ts';
+import {effectivePlanIcon, planSlotTier, type Plan} from './model.ts';
 import {settings} from '../settings/index.ts';
 import {canShareViaQr, stageRoundLabel} from './sharing.ts';
 
@@ -358,7 +359,9 @@ async function drawPlanImage(
       const tier = PLAN_OPERATOR[a]?.tier ?? 0;
       const label = isRetiredPlanOperator(a)
         ? '已离池'
-        : (TIER_LABELS[tier] ?? tier);
+        : isSelectablePlanOperator(a)
+          ? '自选'
+          : (TIER_LABELS[tier] ?? tier);
       return `${a}(${label}) → 替 ${slot.name}`;
     }),
   );
@@ -734,7 +737,7 @@ async function drawPlanImage(
       const row = Math.floor(i / opCols);
       const cx = X0 + col * (OP_W + OP_GAP_X);
       const cy = y + row * (OP_H + OP_GAP_Y);
-      const tier = PLAN_OPERATOR[slot.name]?.tier ?? 0;
+      const tier = planSlotTier(slot);
       const tierColor = TIER[tier] ?? TIER[0];
 
       // 干员迷你卡底框

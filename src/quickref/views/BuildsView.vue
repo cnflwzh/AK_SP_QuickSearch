@@ -5,10 +5,11 @@ import {
   CORE_BUILDS,
   COVENANTS,
   DEFAULT_BUILD_ID,
-  OPERATOR,
+  ACTIVE_PLAN_OPERATOR,
   PLAN_OPERATOR,
   STRATEGY,
   TIER_LABELS,
+  isSelectablePlanOperator,
   buildByName,
   isBannableCovenant,
   resolveOperatorSkill,
@@ -84,7 +85,7 @@ import {covenantEffectCard} from '../covenantEffect.ts';
 import Chip from '../components/Chip.vue';
 import CovenantIcon from '../components/CovenantIcon.vue';
 import PlanEmblem from '../components/PlanEmblem.vue';
-import {effectivePlanIcon} from '../../lib/plans/model.ts';
+import {effectivePlanIcon, planSlotTier} from '../../lib/plans/model.ts';
 import OperatorTile from '../components/OperatorTile.vue';
 import BuildPicker from '../components/BuildPicker.vue';
 import BuildSwitchButton from '../components/BuildSwitchButton.vue';
@@ -446,9 +447,13 @@ const buildOriginLabel = computed(() => {
   return coreBase.value ? '核心预设' : '补充预设';
 });
 const accent = computed(() => presetColor(p.value));
+function operatorForSlot(slot: PlanOp): Operator {
+  const op = PLAN_OPERATOR[slot.name];
+  return slot.selectionTier ? {...op, tier: planSlotTier(slot)} : op;
+}
 const slotEntries = computed(() =>
   formation.value.ops
-    .map((slot) => ({slot, operator: PLAN_OPERATOR[slot.name]}))
+    .map((slot) => ({slot, operator: operatorForSlot(slot)}))
     .filter(
       (entry): entry is {slot: PlanOp; operator: Operator} => !!entry.operator,
     ),
@@ -474,14 +479,14 @@ const GRAB_STAGES: readonly {
 const grabStages = computed(() => {
   const mainNames = new Set(activeSlots.value.map((slot) => slot.name));
   const items: GrabItem[] = activeSlots.value.map((slot) => ({
-    operator: OPERATOR[slot.name],
+    operator: operatorForSlot(slot),
     slot,
     replaces: [],
   }));
   const altTargets = new Map<string, string[]>();
   for (const slot of activeSlots.value) {
     for (const altName of slot.alt) {
-      if (mainNames.has(altName) || !OPERATOR[altName]) continue;
+      if (mainNames.has(altName) || !ACTIVE_PLAN_OPERATOR[altName]) continue;
       const list = altTargets.get(altName);
       if (list) {
         if (!list.includes(slot.name)) list.push(slot.name);
@@ -491,7 +496,7 @@ const grabStages = computed(() => {
     }
   }
   for (const [altName, replaces] of altTargets) {
-    items.push({operator: OPERATOR[altName], replaces});
+    items.push({operator: ACTIVE_PLAN_OPERATOR[altName], replaces});
   }
   items.sort(
     (a, b) => a.operator.tier - b.operator.tier || +!!b.slot - +!!a.slot,
@@ -1540,12 +1545,16 @@ watch(
                     type="button"
                     class="balt-chip"
                     :data-t="PLAN_OPERATOR[altName]?.tier"
-                    :data-op="OPERATOR[altName] ? altName : undefined"
+                    :data-op="
+                      ACTIVE_PLAN_OPERATOR[altName] ? altName : undefined
+                    "
                     :title="
-                      OPERATOR[altName] ? undefined : '编辑这个备选所在的槽位'
+                      ACTIVE_PLAN_OPERATOR[altName]
+                        ? undefined
+                        : '编辑这个备选所在的槽位'
                     "
                     @click="
-                      OPERATOR[altName]
+                      ACTIVE_PLAN_OPERATOR[altName]
                         ? actions.openDetail('op', altName)
                         : editBuild(p.key, slot.name)
                     ">
@@ -1557,17 +1566,21 @@ watch(
                       height="20"
                       loading="lazy" />
                     <i class="tn">
-                      {{ TIER_LABELS[PLAN_OPERATOR[altName]?.tier ?? 0] }}
+                      {{
+                        isSelectablePlanOperator(altName)
+                          ? '自选'
+                          : TIER_LABELS[PLAN_OPERATOR[altName]?.tier ?? 0]
+                      }}
                     </i>
                     <b>{{ altName }}</b>
-                    <small v-if="!OPERATOR[altName]">已离池</small>
+                    <small v-if="!ACTIVE_PLAN_OPERATOR[altName]">已离池</small>
                   </button>
                   <span class="balt-to">→ 替</span>
                   <button
                     type="button"
                     class="balt-target"
                     @click="
-                      OPERATOR[slot.name]
+                      ACTIVE_PLAN_OPERATOR[slot.name]
                         ? actions.openDetail('op', slot.name)
                         : editBuild(p.key, slot.name)
                     ">
@@ -1743,7 +1756,7 @@ watch(
                   type="button"
                   class="b-eq-op"
                   @click="
-                    OPERATOR[slot.name]
+                    ACTIVE_PLAN_OPERATOR[slot.name]
                       ? actions.openDetail('op', slot.name)
                       : editBuild(p.key, slot.name)
                   ">
