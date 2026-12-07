@@ -3,7 +3,11 @@ import {computed, nextTick, onMounted, ref, watch} from 'vue';
 import {
   BORROW_LIMIT,
   OPERATORS,
-  OPERATOR,
+  SELECTABLE_PLAN_OPERATORS,
+  SELECTION_LIMITS,
+  ADDITIONAL_OPERATOR,
+  isSelectablePlanOperator,
+  ACTIVE_PLAN_OPERATOR,
   PLAN_OPERATOR,
   OPERATOR_TYPES,
   COMBAT_ROLE_LABELS,
@@ -29,6 +33,7 @@ import {
   boxSeasonBorrowedCount,
   hasAnyBox,
   operatorBox,
+  rankOfOperator,
   setOperatorRanks,
 } from '../../lib/box/store.ts';
 import {
@@ -57,6 +62,8 @@ import {
 } from '../../lib/plans/core.ts';
 import {
   effectivePlanIcon,
+  planSlotTier,
+  validSelectionTier,
   MAX_STRATEGIES,
   type PlanIcon,
   type PlanStage,
@@ -354,6 +361,19 @@ const replaceMode = computed(
     !!slot.value &&
     (compact.value ? mobilePanel.value === 'replace' : replacing.value),
 );
+const selectionTierLabels = SELECTION_LIMITS.map(
+  ({tier}) => `${TIER_LABELS[tier]} 阶`,
+);
+const selectionTierIndex = computed(() => {
+  const tier = slot.value && planSlotTier(slot.value);
+  return SELECTION_LIMITS.findIndex((limit) => limit.tier === tier);
+});
+function setSelectionTier(index: number): void {
+  const tier = SELECTION_LIMITS[index]?.tier;
+  if (!slot.value || !validSelectionTier(slot.value.name, tier)) return;
+  slot.value.selectionTier = tier;
+  touch();
+}
 const lineupFull = computed(() => ops.value.length >= MAX_OPS);
 function toggle(name: string): void {
   if (picking.value === 'alt') return addAlt(name);
@@ -361,6 +381,9 @@ function toggle(name: string): void {
     if (!slot.value || inPlan.value.has(name)) return;
     // 和换上备选一致：保留位置与装备，新干员重新设置精锐、核心标记与技能。
     slot.value.name = name;
+    delete slot.value.selectionTier;
+    if (validSelectionTier(name, poolTier.value))
+      slot.value.selectionTier = poolTier.value;
     slot.value.elite = false;
     slot.value.core = false;
     delete slot.value.skill;
@@ -378,7 +401,12 @@ function toggle(name: string): void {
       picking.value = '';
       replacing.value = false;
     } else if (editing.value > i) editing.value--;
-  } else if (ops.value.length < MAX_OPS) ops.value.push(newSlot(name));
+  } else if (ops.value.length < MAX_OPS) {
+    const added = newSlot(name);
+    if (validSelectionTier(name, poolTier.value))
+      added.selectionTier = poolTier.value;
+    ops.value.push(added);
+  }
   touch();
 }
 function move(d: number): void {
@@ -410,7 +438,7 @@ function dropEquip(i: number): void {
 /* 备选：主选抓不到时的次级选择。点备选 = 和主选互换（看换人后的盟约），× = 移除 */
 const activeBox = computed(() => (hasAnyBox.value ? operatorBox : undefined));
 const altSuggest = computed(() =>
-  slot.value && OPERATOR[slot.value.name]
+  slot.value && ACTIVE_PLAN_OPERATOR[slot.value.name]
     ? alternatesFor(
         slot.value,
         ops.value,
@@ -422,8 +450,8 @@ const altSuggest = computed(() =>
 );
 const earlyTransitionSuggest = computed(() => {
   const s = slot.value;
-  if (!s || !OPERATOR[s.name] || OPERATOR[s.name].tier < 3) return [];
-  const targetCovs = OPERATOR[s.name].covenants;
+  if (!s || !ACTIVE_PLAN_OPERATOR[s.name] || planSlotTier(s) < 3) return [];
+  const targetCovs = ACTIVE_PLAN_OPERATOR[s.name].covenants;
   return OPERATORS.filter(
     (o) =>
       o.tier <= 2 &&
@@ -460,10 +488,12 @@ function dropAlt(i: number): void {
 }
 function swapAlt(i: number): void {
   const s = slot.value;
-  if (!s || !OPERATOR[s.alt[i]] || inPlan.value.has(s.alt[i])) return;
+  if (!s || !ACTIVE_PLAN_OPERATOR[s.alt[i]] || inPlan.value.has(s.alt[i]))
+    return;
   const next = s.alt[i];
   s.alt.splice(i, 1, s.name);
   s.name = next;
+  delete s.selectionTier;
   s.elite = false;
   s.core = false;
   delete s.skill;
@@ -471,7 +501,7 @@ function swapAlt(i: number): void {
 }
 
 function slotResolvedSkill(item: PlanOp) {
-  return OPERATOR[item.name]
+  return ACTIVE_PLAN_OPERATOR[item.name]
     ? resolveOperatorSkill(item.name, {
         slotSkill: item.skill,
         buildName: plan.value.base,
@@ -611,7 +641,7 @@ const riskBorrowTargets = computed(() => {
   }
   return [...rolesByOperator].map(([name, roles]) => ({
     name,
-    backup: OPERATOR[name].backupOperator,
+    backup: ACTIVE_PLAN_OPERATOR[name].backupOperator,
     roles,
   }));
 });
@@ -684,12 +714,19 @@ const poolQuery = computed({
     void updateQuery({poolQuery: value || null}, true);
   },
 });
+const poolSource = ref<'' | 'fixed' | 'selectable'>('');
+const poolSources = [
+  {value: '', label: '全部来源'},
+  {value: 'fixed', label: '固定干员'},
+  {value: 'selectable', label: '自选干员'},
+] as const;
 const poolType = ref('');
 const poolRole = ref<CombatRole | ''>('');
 const poolAvailableOnly = ref(false);
 const hasPoolFilter = computed(
   () =>
     !!(
+      poolSource.value ||
       poolQuery.value ||
       poolCovenant.value ||
       poolType.value ||
@@ -699,6 +736,7 @@ const hasPoolFilter = computed(
     ),
 );
 function resetPoolFilters(): void {
+  poolSource.value = '';
   poolType.value = '';
   poolRole.value = '';
   poolAvailableOnly.value = false;
@@ -721,14 +759,27 @@ const substitutesInBox = computed(() => {
   return names;
 });
 const isOpSub = (name: string) => substitutesInBox.value.has(name);
+const allCandidates = [...OPERATORS, ...SELECTABLE_PLAN_OPERATORS];
+function availableInBox(name: string): boolean {
+  if (isSelectablePlanOperator(name))
+    return (
+      ADDITIONAL_OPERATOR[name].source === 'system' || rankOfOperator(name) >= 0
+    );
+  return !isOpSub(name);
+}
 const pool = computed(() => {
   const raw = poolQuery.value.trim();
   const q = normalize(poolQuery.value);
   const filterSub = hasAnyBox.value && poolAvailableOnly.value;
-  return OPERATORS.filter(
+  return allCandidates.filter(
     (o) =>
-      (!filterSub || !isOpSub(o.name)) &&
-      (!poolTier.value || o.tier === poolTier.value) &&
+      (!poolSource.value ||
+        isSelectablePlanOperator(o.name) ===
+          (poolSource.value === 'selectable')) &&
+      (!filterSub || availableInBox(o.name)) &&
+      (!poolTier.value ||
+        o.tier === poolTier.value ||
+        validSelectionTier(o.name, poolTier.value)) &&
       (!poolCovenant.value || o.covenants.includes(poolCovenant.value)) &&
       (!poolType.value || o.type === poolType.value) &&
       (!poolRole.value || Boolean(o.roles?.includes(poolRole.value))) &&
@@ -747,10 +798,20 @@ const pool = computed(() => {
   );
 });
 const poolGroups = computed(() =>
-  TIERS.map((tier) => ({
-    tier,
-    items: pool.value.filter((o) => o.tier === tier),
-  })).filter((g) => g.items.length),
+  [
+    ...TIERS.map((tier) => ({
+      tier,
+      label: TIER_LABELS[tier],
+      items: pool.value.filter(
+        (o) => !isSelectablePlanOperator(o.name) && o.tier === tier,
+      ),
+    })),
+    {
+      tier: 0,
+      label: '自选干员',
+      items: pool.value.filter((o) => isSelectablePlanOperator(o.name)),
+    },
+  ].filter((g) => g.items.length),
 );
 function poolDisabled(name: string): boolean {
   if (picking.value === 'alt')
@@ -994,8 +1055,8 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                   : undefined
               "
               :aria-haspopup="compact ? 'dialog' : undefined"
-              :data-t="PLAN_OPERATOR[s.name].tier"
-              :data-op="OPERATOR[s.name] ? s.name : undefined"
+              :data-t="planSlotTier(s)"
+              :data-op="ACTIVE_PLAN_OPERATOR[s.name] ? s.name : undefined"
               :data-op-skill="slotResolvedSkill(s)?.meta.index"
               :data-op-sub="isOpSub(s.name) ? '1' : undefined"
               :style="{'--i': i}"
@@ -1003,8 +1064,8 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
               <i class="no">{{ i + 1 }}</i>
               <span class="av">
                 <img :src="avatarSrc(s.name)" alt="" width="56" height="56" />
-                <b class="tr" :title="`${PLAN_OPERATOR[s.name].tier} 阶`">
-                  {{ TIER_LABELS[PLAN_OPERATOR[s.name].tier] }}
+                <b class="tr" :title="`${planSlotTier(s)} 阶`">
+                  {{ TIER_LABELS[planSlotTier(s)] }}
                 </b>
                 <i
                   v-if="
@@ -1033,10 +1094,12 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                 </b>
                 {{ s.name }}
               </span>
-              <small v-if="!OPERATOR[s.name]" class="hint">已离池</small>
+              <small v-if="!ACTIVE_PLAN_OPERATOR[s.name]" class="hint">
+                已离池
+              </small>
               <span v-else class="dots">
                 <u
-                  v-for="c in OPERATOR[s.name].covenants"
+                  v-for="c in ACTIVE_PLAN_OPERATOR[s.name].covenants"
                   :key="c"
                   :style="{'--c': color(c)}"></u>
               </span>
@@ -1110,9 +1173,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
               class="pl-edit">
               <template v-if="!compact || mobilePanel === 'slot'">
                 <div class="pl-edit-head">
-                  <span
-                    class="pl-edit-av"
-                    :data-t="PLAN_OPERATOR[slot.name].tier">
+                  <span class="pl-edit-av" :data-t="planSlotTier(slot)">
                     <img
                       :src="avatarSrc(slot.name)"
                       alt=""
@@ -1121,13 +1182,14 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                   </span>
                   <span class="pl-edit-id">
                     <b>{{ slot.name }}</b>
-                    <small v-if="!OPERATOR[slot.name]">
+                    <small v-if="!ACTIVE_PLAN_OPERATOR[slot.name]">
                       已离开固定池 · 可在下方更换或移出
                     </small>
                     <small v-else>
-                      {{ TIER_LABELS[OPERATOR[slot.name].tier] }} 阶 ·
+                      {{ TIER_LABELS[planSlotTier(slot)] }} 阶 ·
                       <template
-                        v-for="(c, k) in OPERATOR[slot.name].covenants"
+                        v-for="(c, k) in ACTIVE_PLAN_OPERATOR[slot.name]
+                          .covenants"
                         :key="c">
                         <template v-if="k">·</template>
                         <span :style="{color: color(c)}">{{ c }}</span>
@@ -1136,7 +1198,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                   </span>
                   <span class="pl-edit-flags">
                     <button
-                      v-if="OPERATOR[slot.name]"
+                      v-if="ACTIVE_PLAN_OPERATOR[slot.name]"
                       type="button"
                       class="pl-detail-btn"
                       @click="actions.openDetail('op', slot.name)">
@@ -1164,18 +1226,29 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                   </span>
                 </div>
                 <p
-                  v-if="OPERATOR[slot.name]"
+                  v-if="ACTIVE_PLAN_OPERATOR[slot.name]?.trait"
                   class="pl-trait"
                   v-html="
                     fx(
                       slot.elite
-                        ? OPERATOR[slot.name].elite
-                        : OPERATOR[slot.name].trait,
+                        ? ACTIVE_PLAN_OPERATOR[slot.name].elite
+                        : ACTIVE_PLAN_OPERATOR[slot.name].trait,
                     )
                   "></p>
                 <div
+                  v-if="isSelectablePlanOperator(slot.name)"
+                  class="pl-edit-line">
+                  <span class="k">自选等阶</span>
+                  <Segmented
+                    :labels="selectionTierLabels"
+                    :active="selectionTierIndex"
+                    attr="selection-tier"
+                    aria-label="自选等阶"
+                    @change="setSelectionTier" />
+                </div>
+                <div
                   v-if="
-                    OPERATOR[slot.name] &&
+                    ACTIVE_PLAN_OPERATOR[slot.name] &&
                     slotSkillProfile &&
                     slotSkillProfile.skills.length > 1 &&
                     slotEffectiveSkill
@@ -1263,10 +1336,14 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                     <span
                       v-for="(a, k) in slot.alt"
                       :key="a"
-                      :class="OPERATOR[a] ? 'pl-alt' : 'retired-alt'"
+                      :class="
+                        ACTIVE_PLAN_OPERATOR[a] ? 'pl-alt' : 'retired-alt'
+                      "
                       :data-t="PLAN_OPERATOR[a].tier"
-                      :data-op="OPERATOR[a] ? a : undefined">
-                      <span v-if="!OPERATOR[a]" class="retired-alt-name">
+                      :data-op="ACTIVE_PLAN_OPERATOR[a] ? a : undefined">
+                      <span
+                        v-if="!ACTIVE_PLAN_OPERATOR[a]"
+                        class="retired-alt-name">
                         <img
                           :src="avatarSrc(a)"
                           alt=""
@@ -1289,7 +1366,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                         <b>⇄</b>
                       </button>
                       <ConfirmButton
-                        v-if="!OPERATOR[a]"
+                        v-if="!ACTIVE_PLAN_OPERATOR[a]"
                         label="移除"
                         confirm-label="确认移除"
                         :reset-key="a"
@@ -1873,6 +1950,12 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
               placeholder="名字 / 拼音 / 特质词"
               aria-label="搜索干员" />
             <SelectInput
+              v-if="SELECTABLE_PLAN_OPERATORS.length"
+              v-model="poolSource"
+              :options="poolSources"
+              highlight-active
+              aria-label="干员来源" />
+            <SelectInput
               v-model="poolCovenant"
               :options="POOL_COVENANT_OPTIONS"
               highlight-active
@@ -1899,7 +1982,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
               type="button"
               :class="['pl-box-filter', {on: poolAvailableOnly}]"
               :aria-pressed="poolAvailableOnly"
-              title="隐藏未持有且未借用（将变替补）的非特许 6★"
+              title="只显示当前 Box 可以用本体出战的干员"
               @click="poolAvailableOnly = !poolAvailableOnly">
               {{ poolAvailableOnly ? '✓ 仅看本体可用' : '仅看本体可用' }}
             </button>
@@ -1930,7 +2013,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
           </div>
           <template v-for="g in poolGroups" :key="g.tier">
             <div class="tierh" :data-t="g.tier">
-              <i>{{ TIER_LABELS[g.tier] }}</i>
+              <i>{{ g.label }}</i>
               <span>{{ g.items.length }}</span>
             </div>
             <div class="pl-tiles">
@@ -1949,7 +2032,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                     'is-sub': isOpSub(o.name),
                   },
                 ]"
-                :data-t="o.tier"
+                :data-t="g.tier || poolTier || o.tier"
                 :data-op="o.name"
                 :title="
                   isOpSub(o.name)

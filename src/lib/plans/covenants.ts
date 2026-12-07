@@ -3,7 +3,7 @@ import {
   ALL_COVENANTS,
   COVENANTS,
   EQUIP,
-  OPERATOR,
+  ACTIVE_PLAN_OPERATOR,
   RESERVE_COVENANTS,
   isCoreCovenant,
 } from '../../../data/index.ts';
@@ -44,7 +44,7 @@ export function covenantsOf(slot: PlanOp): {
   granted: string[];
 } {
   if (!isActiveSlot(slot)) return {own: [], granted: []};
-  const own = OPERATOR[slot.name].covenants;
+  const own = ACTIVE_PLAN_OPERATOR[slot.name].covenants;
   const hasCompanion = slot.eq.some(
     (eqName) => EQUIP[eqName]?.mechanics?.grantsCompanionCovenant,
   );

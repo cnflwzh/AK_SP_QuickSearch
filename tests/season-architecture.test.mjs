@@ -23,6 +23,7 @@ import {
   OPERATOR,
   OPERATOR_SKILLS,
   PLAN_OPERATOR,
+  isSelectablePlanOperator,
   OPERATORS,
   RESERVE_COVENANTS,
   REGISTERED_SEASON_IDS,
@@ -181,12 +182,18 @@ test('season bundle integrity: references, covenants, IDs, share IDs, and defaul
   }
   assert.equal(Object.keys(MIXED_BUILD_IDS).length, MIXED_BUILDS.length);
 
-  // Share IDs cover all operators without duplicates
+  // 固定池和历史棋子沿用短编号；含自选的流派使用唯一的 16 位官方 char ID。
   const shareSet = new Set(SHARE_OPERATOR_IDS);
   assert.equal(shareSet.size, SHARE_OPERATOR_IDS.length);
+  const charIds = new Set();
   for (const op of Object.values(PLAN_OPERATOR)) {
     const charId = Number(op.avatar.match(/^char_(\d+)_/)?.[1] ?? 0);
-    assert.ok(charId > 0, `Invalid avatar id on ${op.name}`);
+    assert.ok(
+      charId > 0 && charId <= 65535 && !charIds.has(charId),
+      `Invalid or duplicate avatar id on ${op.name}`,
+    );
+    charIds.add(charId);
+    if (isSelectablePlanOperator(op.name)) continue;
     assert.ok(
       shareSet.has(charId),
       `${op.name} (${charId}) missing from SHARE_OPERATOR_IDS`,

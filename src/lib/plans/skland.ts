@@ -1,5 +1,6 @@
 import {
   PLAN_OPERATOR,
+  isSelectablePlanOperator,
   SEASON_META,
   STRATEGY,
   matchOperatorSkillIndex,
@@ -250,7 +251,10 @@ export async function fetchSklandGuide(
 }
 
 const operatorNames = new Map(
-  Object.values(PLAN_OPERATOR).map((op) => [op.avatar, op.name]),
+  // 森空岛 v1 差异链接依赖既有的原文基准。手动加入的自选棋子随编辑内容保存。
+  Object.values(PLAN_OPERATOR)
+    .filter((op) => !isSelectablePlanOperator(op.name))
+    .map((op) => [op.avatar, op.name]),
 );
 export const isCurrentGuideSeason = (guide: SklandGuide): boolean =>
   SEASON_META.skland?.season === guide.season &&

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue';
 import {
-  OPERATOR,
+  ACTIVE_PLAN_OPERATOR,
   PLAN_OPERATOR,
   STRATEGY,
   TIER_LABELS,
@@ -10,7 +10,7 @@ import {isActiveSlot} from '../../lib/plans/activeRoster.ts';
 import {avatarSrc, equipIconSrc, portraitSrc} from '../../lib/ui/assets.ts';
 import {covenantStats, planCost, type PlanOp} from '../../lib/plans/core.ts';
 import PlanCovenants from './PlanCovenants.vue';
-import type {PlanIcon} from '../../lib/plans/model.ts';
+import {planSlotTier, type PlanIcon} from '../../lib/plans/model.ts';
 import PlanEmblem from './PlanEmblem.vue';
 import GlossaryText from './GlossaryText.vue';
 import RosterChangeNotice from './RosterChangeNotice.vue';
@@ -60,8 +60,8 @@ const retiredCount = computed(
           'pls-op',
           {el: slot.elite, core: slot.core, hi: highlight?.has(slot.name)},
         ]"
-        :data-t="PLAN_OPERATOR[slot.name]?.tier"
-        :data-op="OPERATOR[slot.name] ? slot.name : undefined"
+        :data-t="planSlotTier(slot)"
+        :data-op="ACTIVE_PLAN_OPERATOR[slot.name] ? slot.name : undefined"
         :data-op-skill="slot.skill">
         <img
           :src="avatarSrc(slot.name)"
@@ -69,7 +69,7 @@ const retiredCount = computed(
           width="44"
           height="44"
           loading="lazy" />
-        <b class="tr">{{ TIER_LABELS[PLAN_OPERATOR[slot.name]?.tier ?? 0] }}</b>
+        <b class="tr">{{ TIER_LABELS[planSlotTier(slot)] }}</b>
         <i v-if="slot.skill" class="pls-sk">{{ slot.skill }}技</i>
         <small>
           <b
@@ -80,7 +80,7 @@ const retiredCount = computed(
             ★
           </b>
           {{ slot.name }}
-          <span v-if="!OPERATOR[slot.name]">· 已离池</span>
+          <span v-if="!ACTIVE_PLAN_OPERATOR[slot.name]">· 已离池</span>
         </small>
         <span v-if="slot.eq.length" class="eqs">
           <img
@@ -98,8 +98,8 @@ const retiredCount = computed(
             :key="a"
             :src="avatarSrc(a)"
             :data-t="PLAN_OPERATOR[a]?.tier"
-            :data-op="OPERATOR[a] ? a : undefined"
-            :alt="`${a}${OPERATOR[a] ? '' : '，已离池'}`"
+            :data-op="ACTIVE_PLAN_OPERATOR[a] ? a : undefined"
+            :alt="`${a}${ACTIVE_PLAN_OPERATOR[a] ? '' : '，已离池'}`"
             width="14"
             height="14" />
         </span>

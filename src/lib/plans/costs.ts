@@ -2,12 +2,12 @@
 import {
   EQUIP,
   EQUIPMENT_COMBOS,
-  OPERATOR,
+  ACTIVE_PLAN_OPERATOR,
   operatorEliteCopies,
   operatorPrice,
 } from '../../../data/index.ts';
 import {covenantsOf} from './covenants.ts';
-import {type PlanOp} from './model.ts';
+import {planSlotTier, type PlanOp} from './model.ts';
 import {isActiveSlot} from './activeRoster.ts';
 /* ---------- 费用、装备 ---------- */
 
@@ -28,12 +28,13 @@ export function planCost(ops: readonly PlanOp[]): PlanCost {
     elites = 0,
     copies = 0;
   for (const slot of ops) {
-    const op = OPERATOR[slot.name];
+    const op = ACTIVE_PLAN_OPERATOR[slot.name];
     if (!op) continue;
     const n = copiesFor(slot);
-    recruit += operatorPrice(op) * n;
+    const tier = planSlotTier(slot);
+    recruit += operatorPrice({...op, tier}) * n;
     copies += n;
-    maxTier = Math.max(maxTier, op.tier);
+    maxTier = Math.max(maxTier, tier);
     if (slot.elite) elites++;
     for (const name of slot.eq) {
       equipment += EQUIP[name]?.price ?? 0;

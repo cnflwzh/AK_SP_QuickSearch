@@ -16,14 +16,17 @@ function shareFields(source: Shared & Partial<Pick<Plan, 'base'>>): Shared {
   const plan = snapshotPlanSkills(source);
   function lineup(section: Pick<Shared, 'ops' | 'note' | 'layers'>) {
     return {
-      ops: section.ops.map(({name, elite, core, skill, eq, alt}) => ({
-        name,
-        elite,
-        core,
-        ...(skill ? {skill} : {}),
-        eq,
-        alt,
-      })),
+      ops: section.ops.map(
+        ({name, elite, core, skill, selectionTier, eq, alt}) => ({
+          name,
+          elite,
+          core,
+          ...(skill ? {skill} : {}),
+          ...(selectionTier ? {selectionTier} : {}),
+          eq,
+          alt,
+        }),
+      ),
       note: section.note,
       layers: Object.fromEntries(
         Object.keys(section.layers)

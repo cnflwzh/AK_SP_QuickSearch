@@ -1,4 +1,11 @@
-import {ADDITIONAL_OPERATORS, OPERATOR, OPERATORS, type Operator} from '../../../data/index.ts';
+import {
+  ADDITIONAL_OPERATORS,
+  ACTIVE_PLAN_OPERATOR,
+  isSelectablePlanOperator,
+  ADDITIONAL_OPERATOR,
+  OPERATORS,
+  type Operator,
+} from '../../../data/index.ts';
 
 /**
  * 对应干员来源、持有与卫戍「自持干员加成」的状态：
@@ -221,7 +228,11 @@ export function lineupBoxCoverage(
   box: Readonly<OperatorBox>,
 ): LineupBoxCoverage {
   const unique = [...new Set(names)].filter(
-    (name) => Object.hasOwn(OPERATOR, name) && OPERATOR[name].stars > 0,
+    (name) =>
+      Object.hasOwn(ACTIVE_PLAN_OPERATOR, name) &&
+      ACTIVE_PLAN_OPERATOR[name].stars > 0 &&
+      (!isSelectablePlanOperator(name) ||
+        ADDITIONAL_OPERATOR[name].source === 'operator'),
   );
   let owned = 0;
   let activated = 0;
@@ -232,7 +243,7 @@ export function lineupBoxCoverage(
   let maxed = 0;
   let elite2 = 0;
   for (const name of unique) {
-    const op = OPERATOR[name];
+    const op = ACTIVE_PLAN_OPERATOR[name];
     const rank = boxRankOf(box, op.avatar);
     if (rank < 0) {
       missing++;

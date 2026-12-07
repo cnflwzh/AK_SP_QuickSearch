@@ -23,6 +23,7 @@ import {
   snapshotPlanSkills,
   usesLayers,
   validStageRange,
+  validSelectionTier,
   type Plan,
   type PlanOp,
   type PlanStage,
@@ -80,6 +81,8 @@ function readLineup(
       names.has(slot.name) ||
       typeof slot.elite !== 'boolean' ||
       typeof slot.core !== 'boolean' ||
+      (slot.selectionTier !== undefined &&
+        !validSelectionTier(slot.name, slot.selectionTier)) ||
       (slot.skill !== undefined &&
         cleanOpSkill(slot.name, slot.skill) !== slot.skill) ||
       !Array.isArray(slot.eq) ||
@@ -100,6 +103,9 @@ function readLineup(
       elite: slot.elite,
       core: slot.core,
       ...(skill ? {skill} : {}),
+      ...(validSelectionTier(slot.name, slot.selectionTier)
+        ? {selectionTier: slot.selectionTier}
+        : {}),
       eq: [...slot.eq],
       alt: [...slot.alt],
     };
@@ -206,7 +212,9 @@ export function needsExtendedPlanBackup(plan: Plan): boolean {
     plan.strategyAlternates !== undefined ||
     plan.stages !== undefined ||
     [plan, ...(plan.stages ?? [])].some((section) =>
-      section.ops.some((slot) => slot.skill !== undefined),
+      section.ops.some(
+        (slot) => slot.skill !== undefined || slot.selectionTier !== undefined,
+      ),
     )
   );
 }

@@ -6,6 +6,8 @@ import {
   EQUIP,
   OPERATOR,
   PLAN_OPERATOR,
+  SELECTION_LIMITS,
+  isSelectablePlanOperator,
   STRATEGY,
   buildByName,
   isValidSkillNumber,
@@ -33,6 +35,8 @@ export interface PlanOp {
   elite: boolean;
   core: boolean;
   skill?: SkillNumber;
+  /** 自选干员的入池等阶；缺省使用赛季首个自选等阶。 */
+  selectionTier?: number;
   eq: string[];
   alt: string[];
 }
@@ -124,6 +128,24 @@ export const cleanLayers = (layers: unknown): Layers =>
       .filter(([, n]) => n),
   );
 
+/** 仅接受当前自选干员及本赛季允许的等阶。 */
+export function validSelectionTier(
+  name: string,
+  tier: unknown,
+): tier is number {
+  return (
+    isSelectablePlanOperator(name) &&
+    SELECTION_LIMITS.some((limit) => limit.tier === tier)
+  );
+}
+
+/** 解析主力当前采用的入池等阶，同时支持只读的历史槽位。 */
+export function planSlotTier(
+  slot: Pick<PlanOp, 'name' | 'selectionTier'>,
+): number {
+  return slot.selectionTier ?? PLAN_OPERATOR[slot.name].tier;
+}
+
 export const newSlot = (name: string): PlanOp => ({
   name,
   elite: false,
@@ -185,7 +207,8 @@ function lineupContent(lineup: Pick<Plan, 'ops' | 'note' | 'layers'>) {
       slot.core,
       slot.eq,
       slot.alt,
-      ...(slot.skill ? [slot.skill] : []),
+      slot.skill ?? null,
+      slot.selectionTier ?? null,
     ]),
     lineup.note,
     Object.entries(cleanLayers(lineup.layers)).sort(([a], [b]) =>
@@ -306,6 +329,9 @@ export function cleanOps(
     result.push({
       name: slot.name,
       elite: !!slot.elite,
+      ...(validSelectionTier(slot.name, slot.selectionTier)
+        ? {selectionTier: slot.selectionTier}
+        : {}),
       core:
         typeof slot.core === 'boolean'
           ? slot.core

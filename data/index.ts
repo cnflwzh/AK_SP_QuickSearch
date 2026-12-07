@@ -291,14 +291,39 @@ export const LEADERS: readonly Leader[] = CURRENT_SEASON.leaders;
 
 /** 名称 → 数据 */
 export const OPERATOR: Readonly<Record<string, Operator>> = byName(OPERATORS);
-/** 流派可引用同赛季历次固定池干员，重返商店后使用当前等阶、盟约和特质。 */
+const defaultSelectionTier = SELECTION_LIMITS[0]?.tier;
+/** 自选棋子只带所属盟约。未指定自选槽时，以本赛季第一个可选等阶估算费用。 */
+export const SELECTABLE_PLAN_OPERATORS: readonly Operator[] =
+  defaultSelectionTier === undefined
+    ? []
+    : ADDITIONAL_OPERATORS.filter(
+        (op) => op.source !== 'reserve' && !Object.hasOwn(OPERATOR, op.name),
+      ).map((op) => ({
+        name: op.name,
+        avatar: op.avatar,
+        covenants: op.covenants,
+        tier: defaultSelectionTier,
+        stars: 6,
+        type: '自选干员',
+        trait: '',
+        elite: '',
+      }));
+export const ACTIVE_PLAN_OPERATOR: Readonly<Record<string, Operator>> = {
+  ...byName(SELECTABLE_PLAN_OPERATORS),
+  ...OPERATOR,
+};
+export const isSelectablePlanOperator = (name: string): boolean =>
+  Object.hasOwn(ACTIVE_PLAN_OPERATOR, name) && !Object.hasOwn(OPERATOR, name);
+
+/** 流派存档可引用现役棋子与同赛季的历史固定池干员。 */
 export const PLAN_OPERATOR: Readonly<Record<string, Operator>> = {
   ...byName(CURRENT_SEASON.historicalOperators ?? []),
-  ...OPERATOR,
+  ...ACTIVE_PLAN_OPERATOR,
 };
 /** 给定流派干员名，仅在有历史记录且当前固定池已移出时返回 true。 */
 export const isRetiredPlanOperator = (name: string): boolean =>
-  Object.hasOwn(PLAN_OPERATOR, name) && !Object.hasOwn(OPERATOR, name);
+  Object.hasOwn(PLAN_OPERATOR, name) &&
+  !Object.hasOwn(ACTIVE_PLAN_OPERATOR, name);
 export const EQUIP: Readonly<Record<string, Equipment>> = byName(EQUIPMENT);
 export const STRATEGY: Readonly<Record<string, Strategy>> = byName(STRATEGIES);
 export const LEADER: Readonly<Record<string, Leader>> = byName(LEADERS);

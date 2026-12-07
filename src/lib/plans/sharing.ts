@@ -5,7 +5,8 @@ import {
   LEGACY_SEASON_ID,
   EQUIP,
   EQUIPMENT,
-  OPERATOR,
+  ACTIVE_PLAN_OPERATOR,
+  isSelectablePlanOperator,
   PLAN_OPERATOR,
   SHARE_OPERATOR_IDS,
   STRATEGIES,
@@ -39,6 +40,8 @@ import {
   readPlanIcon,
   snapshotPlanSkills,
   validStageRange,
+  validSelectionTier,
+  planSlotTier,
   type Layers,
   type Plan,
   type PlanIcon,
@@ -118,14 +121,18 @@ function writeSlot(
   slot: PlanOp,
   hasCore: boolean,
   hasSkill: boolean,
+  hasSelections: boolean,
   format: ShareFormat,
 ): void {
   const writeOp = (name: string): void => {
-    const number = OP_NO.get(name);
-    if (number === undefined) throw new Error('Unknown operator share ID');
+    // 含自选的阵容使用官方 char ID，不占用既有固定池分享码的短编号。
+    const number = hasSelections ? opId(PLAN_OPERATOR[name]) : OP_NO.get(name);
+    if (number === undefined || (hasSelections && (!number || number > 65535)))
+      throw new Error('Unknown operator share ID');
     writer.write(number, format.opBits);
   };
   writeOp(slot.name);
+  if (hasSelections) writer.write(slot.selectionTier ?? 0, 3);
   writer.write(+slot.elite, 1);
   if (hasCore) writer.write(+slot.core, 1);
   if (hasSkill) writer.write(slot.skill ?? 0, 2);
@@ -145,15 +152,20 @@ function readSlot(
   reader: BitReader,
   hasCore: boolean,
   hasSkill: boolean,
+  hasSelections: boolean,
   format: ShareFormat,
 ): PlanOp {
   const readOp = (): string => {
-    const name = OP_BY_NO[reader.read(format.opBits)]?.name;
+    const id = reader.read(format.opBits);
+    const name = (hasSelections ? OP_BY_ID.get(id) : OP_BY_NO[id])?.name;
     if (!name) throw new Error('Unknown operator');
     return name;
   };
-  const name = readOp(),
-    elite = !!reader.read(1),
+  const name = readOp();
+  const selectionTier = hasSelections ? reader.read(3) : 0;
+  if (selectionTier && !validSelectionTier(name, selectionTier))
+    throw new Error('Invalid selection tier');
+  const elite = !!reader.read(1),
     core = hasCore && !!reader.read(1),
     rawSkill = hasSkill ? reader.read(2) : 0;
   const skill = rawSkill ? cleanOpSkill(name, rawSkill) : undefined;
@@ -174,7 +186,15 @@ function readSlot(
       throw new Error('Invalid alternate');
     alt.push(candidate);
   }
-  return {name, elite, core, ...(skill ? {skill} : {}), eq, alt};
+  return {
+    name,
+    elite,
+    core,
+    ...(skill ? {skill} : {}),
+    ...(selectionTier ? {selectionTier} : {}),
+    eq,
+    alt,
+  };
 }
 
 function writeLayers(
@@ -289,7 +309,11 @@ export function encodePlan(source: Shared & Partial<Pick<Plan, 'base'>>): string
   const hasSkill = rosters.some((ops) =>
     ops.some((slot) => slot.skill !== undefined),
   );
+  const hasSelections = rosters.some((ops) =>
+    ops.some((slot) => [slot.name, ...slot.alt].some(isSelectablePlanOperator)),
+  );
   const extended = !!(
+    hasSelections ||
     icon ||
     stages.length ||
     alternatives.length ||
@@ -298,6 +322,7 @@ export function encodePlan(source: Shared & Partial<Pick<Plan, 'base'>>): string
     plan.note.length > LEGACY_NOTE
   );
   const fitsLegacy =
+    !hasSelections &&
     SEASON_META.id === LEGACY_SEASON_ID &&
     [plan.strategy, ...alternatives].every(
       (name) => strategyNumber(name) < 64,
@@ -334,7 +359,10 @@ export function encodePlan(source: Shared & Partial<Pick<Plan, 'base'>>): string
       writer.write(alternatives.length, 3);
       for (const name of alternatives)
         writer.write(strategyNumber(name), format.strategyBits);
-      writer.write(stages.length | (hasSkill ? 64 : 0), 7);
+      writer.write(
+        stages.length | (hasSelections ? 32 : 0) | (hasSkill ? 64 : 0),
+        7,
+      );
     } else {
       writer.write(rosters[0].length, 4);
       writer.write(strategyNumber(plan.strategy), format.strategyBits);
@@ -362,7 +390,7 @@ export function encodePlan(source: Shared & Partial<Pick<Plan, 'base'>>): string
           }
           slots.set(key, slots.size);
         }
-        writeSlot(writer, slot, hasCore, hasSkill, format);
+        writeSlot(writer, slot, hasCore, hasSkill, hasSelections, format);
       }
       writeLayers(writer, section.layers, format);
     }
@@ -380,6 +408,7 @@ export function encodePlan(source: Shared & Partial<Pick<Plan, 'base'>>): string
     if (!best || candidate.length < best.length) best = candidate;
   }
   if (!best) throw new Error('Share data too large');
+  // 扩展阶段头的 bit5 标记自选编队：各槽位用官方 16 位干员 ID 并附 3 位自选等阶。
   // D 的低两位为 3，旧版解码器必定拒绝。保留 WS 与 #p= 两种已有入口。
   const header = format === LEGACY ? '' : `D.${SEASON_META.id}.`;
   return CODE_PREFIX + header + best;
@@ -427,7 +456,9 @@ export function decodePlan(input: string): Decoded | null {
     }
     const rawStageHeader = extended ? reader.read(7) : 0;
     const hasSkill = extended && !!(rawStageHeader & 64);
-    const stageCount = rawStageHeader & 63;
+    const hasSelections = !!(rawStageHeader & 32);
+    if (hasSelections && format !== SEASONAL) return null;
+    const stageCount = rawStageHeader & 31;
     if (stageCount > MAX_STAGE_ROUND) return null;
     const sections: Section[] = [],
       stages: PlanStage[] = [],
@@ -453,7 +484,7 @@ export function decodePlan(input: string): Decoded | null {
           if (!saved) return null;
           slot = {...saved, eq: [...saved.eq], alt: [...saved.alt]};
         } else {
-          slot = readSlot(reader, hasCore, hasSkill, format);
+          slot = readSlot(reader, hasCore, hasSkill, hasSelections, format);
           if (extended) slots.push(slot);
         }
         if (ops.some((o) => o.name === slot.name)) return null;
@@ -543,9 +574,9 @@ function formatSection(section: Section, lines: string[]): void {
   if (extraLayers.length) lines.push(`记录层数：${extraLayers.join(' · ')}`);
 
   const formatSlot = (slot: PlanOp): string => {
-    const tier = PLAN_OPERATOR[slot.name].tier;
+    const tier = planSlotTier(slot);
     const tags = [
-      `${tier}阶`,
+      `${isSelectablePlanOperator(slot.name) ? '自选' : ''}${tier}阶`,
       ...(slot.elite ? ['精锐'] : []),
       ...(slot.skill ? [`${slot.skill}技`] : []),
       ...(slot.eq.length ? [slot.eq.join('/')] : []),
@@ -555,7 +586,7 @@ function formatSection(section: Section, lines: string[]): void {
 
   for (const [label, tiers] of SHARE_STAGES) {
     const matched = ops.filter((slot) =>
-      tiers.includes(OPERATOR[slot.name]?.tier ?? 0),
+      tiers.includes(ACTIVE_PLAN_OPERATOR[slot.name] ? planSlotTier(slot) : 0),
     );
     if (matched.length) {
       lines.push(`${label}：${matched.map(formatSlot).join('、')}`);
@@ -565,7 +596,9 @@ function formatSection(section: Section, lines: string[]): void {
     (slot) =>
       !isRetiredPlanOperator(slot.name) &&
       !SHARE_STAGES.some(([, tiers]) =>
-        tiers.includes(OPERATOR[slot.name]?.tier ?? 0),
+        tiers.includes(
+          ACTIVE_PLAN_OPERATOR[slot.name] ? planSlotTier(slot) : 0,
+        ),
       ),
   );
   if (otherTierOps.length) {
@@ -579,7 +612,9 @@ function formatSection(section: Section, lines: string[]): void {
     slot.alt.map((alt) => {
       const label = isRetiredPlanOperator(alt)
         ? '已离开固定池'
-        : `${PLAN_OPERATOR[alt].tier}阶`;
+        : isSelectablePlanOperator(alt)
+          ? '自选'
+          : `${PLAN_OPERATOR[alt].tier}阶`;
       return `${alt}(${label}→替${slot.name})`;
     }),
   );
