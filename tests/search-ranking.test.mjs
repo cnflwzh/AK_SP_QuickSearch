@@ -56,6 +56,31 @@ test('matchedOnlyAdvanced detects equipment matches unique to advanced tier', ()
   assert.equal(matchedOnlyAdvanced(eq, eq.effect.slice(0, 4)), false);
 });
 
+test('搜索分类限制回车目标，术语、空分组与已隐藏项不会跳到其他分类', () => {
+  const query = OPERATORS[0].covenants[0];
+  const results = searchResults(prepareSearchQuery(query));
+  assert.ok(results.operators.length);
+  assert.ok(results.covenants.length);
+  assert.deepEqual(topSearchTarget(query, [], undefined, 'operators'), {
+    kind: 'op',
+    id: results.operators[0].name,
+  });
+  assert.deepEqual(topSearchTarget(query, [], undefined, 'covenants'), {
+    kind: 'cv',
+    id: results.covenants[0],
+  });
+  assert.equal(topSearchTarget(query, [], undefined, 'glossary'), null);
+  assert.equal(
+    topSearchTarget(
+      query,
+      [],
+      {isBanned: () => true, hideBanned: true},
+      'operators',
+    ),
+    null,
+  );
+});
+
 test('topSearchTarget selects direct navigation or detail target for Enter shortcut', () => {
   const opHit = topSearchTarget(OPERATORS[0].name);
   assert.deepEqual(opHit, {kind: 'op', id: OPERATORS[0].name});

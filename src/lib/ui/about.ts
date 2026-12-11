@@ -1,5 +1,6 @@
 /** Shared lazy About dialog, mounted once and disposed during HMR. */
 import {createApp} from 'vue';
+import {aboutUnread} from './initialNotice.ts';
 import AboutDialog from './AboutDialog.vue';
 import {ABOUT_VERSION} from '../../../data/credits.ts';
 import {mirrorEntryToken, mirrorReloadNotice} from '../settings/mirrorSite.ts';
@@ -13,6 +14,7 @@ const seenVersion = () => {
   }
 };
 const markSeen = () => {
+  aboutUnread.value = false;
   try {
     localStorage.setItem(STORAGE_KEY, String(ABOUT_VERSION));
   } catch {
@@ -20,7 +22,7 @@ const markSeen = () => {
   }
 };
 
-/** 初始化首访公告；show 可从页脚再次打开，dispose 卸载弹窗。 */
+/** 初始化未读提醒。show 从顶栏或页脚打开说明，dispose 卸载弹窗。 */
 export function initAbout(onInitialNoticeComplete: () => void) {
   let host: HTMLDivElement | undefined;
   let app: ReturnType<typeof createApp> | undefined;
@@ -30,18 +32,16 @@ export function initAbout(onInitialNoticeComplete: () => void) {
     if (!instance) {
       host = document.createElement('div');
       document.body.append(host);
-      app = createApp(AboutDialog, {
-        onSeen() {
-          markSeen();
-          onInitialNoticeComplete();
-        },
-      });
+      app = createApp(AboutDialog, {onSeen: markSeen});
       instance = app.mount(host) as InstanceType<typeof AboutDialog>;
     }
     instance.show();
   }
-  if (!mirrorEntryToken && !mirrorReloadNotice && seenVersion() !== String(ABOUT_VERSION)) show();
-  else onInitialNoticeComplete();
+  aboutUnread.value =
+    !mirrorEntryToken &&
+    !mirrorReloadNotice &&
+    seenVersion() !== String(ABOUT_VERSION);
+  onInitialNoticeComplete();
   return {
     show,
     dispose() {

@@ -1,95 +1,34 @@
-<script lang="ts">
-const ONBOARDING_KEY = 'wsq.box.onboarding.v1';
-const LEGACY_GUIDE_KEY = 'wsq.box.importGuide.seen';
-let dismissedThisVisit = false;
-
-function hasDismissedOnboarding(): boolean {
-  if (dismissedThisVisit) return true;
-  try {
-    return (
-      localStorage.getItem(ONBOARDING_KEY) === '1' ||
-      localStorage.getItem(LEGACY_GUIDE_KEY) === '1'
-    );
-  } catch {
-    return false;
-  }
-}
-
-function markOnboardingDismissed(): void {
-  dismissedThisVisit = true;
-  try {
-    localStorage.setItem(ONBOARDING_KEY, '1');
-  } catch {
-    /* 禁用本地存储时，当前访问期间仍只展示一次。 */
-  }
-}
-</script>
-
 <script setup lang="ts">
-import {computed, ref, watch} from 'vue';
-import {currentRoute, navigate, routeQuery} from '../../router/navigation.ts';
+import {onMounted, ref} from 'vue';
 
+const emit = defineEmits<{close: []; import: []}>();
 const dialog = ref<HTMLDialogElement>();
-const renderDialog = ref(false);
-const eligible = computed(
-  () =>
-    currentRoute.value.name !== 'box' &&
-    !routeQuery.value.q &&
-    !routeQuery.value.card &&
-    !routeQuery.value.roster,
-);
-
-// 用户打开搜索、详情或 Box 时撤销等待中的提示。弹层仅在实际需要时挂载。
-watch(
-  eligible,
-  (allowed, _, onCleanup) => {
-    if (!allowed || hasDismissedOnboarding()) {
-      renderDialog.value = false;
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      renderDialog.value = eligible.value && !hasDismissedOnboarding();
-    }, 320);
-    onCleanup(() => window.clearTimeout(timer));
-  },
-  {immediate: true},
-);
-
-watch(dialog, (element) => {
-  if (element?.isConnected && eligible.value && !hasDismissedOnboarding()) {
-    element.showModal();
-    markOnboardingDismissed();
-  }
-});
-
-function skip(): void {
-  markOnboardingDismissed();
-  dialog.value?.close();
-}
-
+onMounted(() => dialog.value?.showModal());
 function goImport(): void {
-  markOnboardingDismissed();
   dialog.value?.close();
-  void navigate({path: '/box', query: {import: '1'}});
+  emit('import');
 }
 </script>
 
 <template>
   <dialog
-    v-if="renderDialog"
     ref="dialog"
     class="box-onboarding"
     aria-labelledby="box-onboarding-title"
     data-noswipe
-    @close="renderDialog = false">
+    @close="emit('close')">
     <div class="bo-head">
       <div>
         <span class="bo-kicker">MY BOX · 个人练度</span>
         <h2 id="box-onboarding-title" tabindex="-1" autofocus>
-          导入你的干员练度 Box？
+          干员练度与助战借用
         </h2>
       </div>
-      <button type="button" class="bo-close" aria-label="先跳过" @click="skip">
+      <button
+        type="button"
+        class="bo-close"
+        aria-label="关闭"
+        @click="dialog?.close()">
         ✕
       </button>
     </div>
@@ -120,9 +59,9 @@ function goImport(): void {
       <button type="button" class="btn p" @click="goImport">
         去导入干员 Box
       </button>
-      <button type="button" class="btn" @click="skip">先跳过</button>
+      <button type="button" class="btn" @click="dialog?.close()">关闭</button>
     </div>
-    <p class="bo-foot">随时可通过页面顶部的「我的 Box」入口管理练度。</p>
+    <p class="bo-foot">导入前可以预览名单，确认后再保存。</p>
   </dialog>
 </template>
 

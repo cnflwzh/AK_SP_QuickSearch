@@ -15,16 +15,16 @@
   --line2: #c4cfde;
   --ink: #121a24;
   --ink2: #475569;
-  --ink3: #738399;
-  --accent: #c86408;
-  --accent-soft: rgba(200, 100, 8, 0.11);
+  --ink3: #5e7087;
+  --accent: #b94e07;
+  --accent-soft: rgba(234, 105, 21, 0.1);
   --accent-ink: #ffffff;
   --teal: #0b7b94;
   --teal-soft: rgba(11, 123, 148, 0.11);
   --red: #d13b40;
   --green: #1e8755;
   --grid: rgba(18, 26, 36, 0.024);
-  --shadow: 0 1px 2px rgba(18, 26, 36, 0.05), 0 8px 24px -14px rgba(18, 26, 36, 0.2);
+  --shadow: 0 1px 2px rgba(18, 26, 36, 0.04), 0 4px 12px -6px rgba(18, 26, 36, 0.1);
   --qr-card-shadow: var(--shadow);
   --t1: #5c6674;
   --t2: #487d59;
@@ -46,7 +46,7 @@
   --r-2xs: 3px;
   --r-pill: 999px;
   /* 全局动效曲线：果断起速 + 顺滑落位 + 干脆退场 */
-  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-snappy: cubic-bezier(0.25, 1, 0.5, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   color-scheme: light;
@@ -83,7 +83,7 @@
     --line2: #32435b;
     --ink: #edf2f8;
     --ink2: #9db0c7;
-    --ink3: #6a7d96;
+    --ink3: #91a5bf;
     --accent: #f4a52a;
     --accent-soft: rgba(244, 165, 42, 0.14);
     --accent-ink: #181004;
@@ -106,7 +106,7 @@
   --line2: #32435b;
   --ink: #edf2f8;
   --ink2: #9db0c7;
-  --ink3: #6a7d96;
+  --ink3: #91a5bf;
   --accent: #f4a52a;
   --accent-soft: rgba(244, 165, 42, 0.14);
   --accent-ink: #181004;
@@ -118,6 +118,19 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 28px -16px rgba(0, 0, 0, 0.65);
   --qr-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), var(--shadow);
   color-scheme: dark;
+}
+
+/* 站点标识与跨页导航 */
+.site-icon { flex: none; vertical-align: middle; }
+.site-shield { display: block; flex: none; }
+.site-band {
+  --band-gold: #ffba53;
+  color: #f8fafc;
+  background: #17212e;
+}
+.site-band :is(a, button):focus-visible {
+  outline: 2px solid var(--band-gold);
+  outline-offset: -2px;
 }
 
 /* 基础 */

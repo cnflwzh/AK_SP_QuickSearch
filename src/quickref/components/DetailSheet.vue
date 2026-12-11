@@ -377,6 +377,7 @@ onBeforeUnmount(() => dialog.value?.close());
             <button
               type="button"
               class="sh-x"
+              autofocus
               data-close
               aria-label="关闭"
               @click="actions.closeDetail()">
@@ -446,6 +447,7 @@ onBeforeUnmount(() => dialog.value?.close());
             <button
               type="button"
               class="sh-x"
+              autofocus
               data-close
               aria-label="关闭"
               @click="actions.closeDetail()">
@@ -504,6 +506,7 @@ onBeforeUnmount(() => dialog.value?.close());
             <button
               type="button"
               class="sh-x"
+              autofocus
               data-close
               aria-label="关闭"
               @click="actions.closeDetail()">
@@ -552,6 +555,7 @@ onBeforeUnmount(() => dialog.value?.close());
             <button
               type="button"
               class="sh-x"
+              autofocus
               data-close
               aria-label="关闭"
               @click="actions.closeDetail()">

@@ -2,7 +2,6 @@
 import {
   TransitionGroup,
   computed,
-  defineAsyncComponent,
   nextTick,
   onMounted,
   onUnmounted,
@@ -28,10 +27,10 @@ import {OWNABLE_OPERATORS} from '../lib/box/model.ts';
 import {
   boxSeasonCount,
   boxStorageWriteFailed,
-  hasAnyBox,
   initBoxStorageSync,
 } from '../lib/box/store.ts';
-import {initialNoticeComplete} from '../lib/ui/initialNotice.ts';
+import {aboutUnread} from '../lib/ui/initialNotice.ts';
+import SiteIcon from '../lib/ui/SiteIcon.vue';
 import {prefersReducedMotion} from '../lib/ui/dom.ts';
 import {useComponentErrorDiagnostics} from '../lib/runtime/diagnosticErrors.ts';
 import ViewportSizeBadge from '../lib/ui/ViewportSizeBadge.vue';
@@ -46,7 +45,13 @@ import {
   type DetailKind,
   type TabId,
 } from './state.ts';
-import {loadCatalogView, navigationError, pendingPage, routeNotice, PAGE_LABELS} from '../router/index.ts';
+import {
+  loadCatalogView,
+  navigationError,
+  pendingPage,
+  routeNotice,
+  PAGE_LABELS,
+} from '../router/index.ts';
 import {detailFromId} from '../router/entities.ts';
 import {
   enemyListLocation,
@@ -89,11 +94,8 @@ import {
   isFloatingWindow,
   navigationLayout,
 } from '../lib/ui/windowMode.ts';
-import {
-  mirrorEntryToken,
-  mirrorReloadNotice,
-} from '../lib/settings/mirrorSite.ts';
 import {provideWikiPanel} from './wikiPanel.ts';
+import type {SearchScope} from './searchRanking.ts';
 import {trackQuickrefClick} from './uiAnalytics.ts';
 import SkipLink from '../lib/ui/SkipLink.vue';
 import PwaInstallNotice from '../lib/ui/PwaInstallNotice.vue';
@@ -116,10 +118,6 @@ const wikiPanel = provideWikiPanel(
 );
 const DetailSheet = lazyView(() => import('./components/DetailSheet.vue'));
 const SearchView = lazyView(() => import('./views/SearchView.vue'));
-// 首访公告处理完后才可能弹出 Box 引导，首屏不必等待它的脚本与样式。
-const BoxOnboardingDialog = defineAsyncComponent(
-  () => import('./components/BoxOnboardingDialog.vue'),
-);
 const TAB_META: Record<TabId, {label: string; count: number | ''}> = {
   // 速览：全部盟约效果平铺；盟约详情：单个盟约的成员、叠层、装备策略
   fx: {label: '速览', count: ''},
@@ -160,6 +158,10 @@ const renderedQuery = computed(() =>
 // 从搜索链接进入时延后挂载背景页。已经展示过的页面保留筛选、草稿和本局状态。
 const mountBackground = ref(!renderedQuery.value);
 const query = ref(renderedQuery.value);
+const searchScope = ref<SearchScope>('');
+watch(renderedQuery, () => {
+  searchScope.value = '';
+});
 const composing = ref(false);
 const searchFocused = ref(false);
 const hideBannedSearchOperators = ref(false);
@@ -277,15 +279,21 @@ const tabLayoutSignature = computed(
 );
 const pendingTab = computed(() => pendingPage.value?.meta.tab);
 const loadingOperators = computed(() => pendingTab.value === 'op');
-const activeTab = computed(() => pendingTab.value ?? currentRoute.value.meta.tab);
+const activeTab = computed(
+  () => pendingTab.value ?? currentRoute.value.meta.tab,
+);
 let skeletonShownAt = 0;
 function markSkeletonShown(): void {
   skeletonShownAt = performance.now();
 }
 function fadeOperatorSkeleton(element: Element, done: () => void): void {
   // 缓存命中时直接交付卡片，避免只为播放离场动画而让一闪而过的骨架停留。
-  if (activeTab.value !== 'op' || performance.now() - skeletonShownAt < 80 ||
-      prefersReducedMotion() || !element.animate) {
+  if (
+    activeTab.value !== 'op' ||
+    performance.now() - skeletonShownAt < 80 ||
+    prefersReducedMotion() ||
+    !element.animate
+  ) {
     done();
     return;
   }
@@ -301,10 +309,7 @@ function preloadTab(tab: TabId): void {
     void loadCatalogView().catch(() => {});
   }
 }
-const {
-  pill: tabPill,
-  animated: tabPillAnimated,
-} = useSlidingPill({
+const {pill: tabPill, animated: tabPillAnimated} = useSlidingPill({
   trackRef: tabBar,
   activeSelector: 'a.on',
   activeSource: activeTab,
@@ -744,6 +749,7 @@ async function onSearchEnter(event: KeyboardEvent): Promise<void> {
     hideBannedSearchOperators.value
       ? {isBanned: isRunBannedOp, hideBanned: true}
       : undefined,
+    searchScope.value,
   );
   if (!hit) return;
   if (hit.kind === 'op' || hit.kind === 'eq' || hit.kind === 'st')
@@ -766,13 +772,17 @@ function preventImageDrag(event: DragEvent): void {
   imageDragGuard = guard;
   const options = {capture: true, once: true, signal: guard.signal};
   document.addEventListener('pointerdown', () => guard.abort(), options);
-  document.addEventListener('click', (click) => {
-    if (click.detail > 0) {
-      click.preventDefault();
-      click.stopPropagation();
-    }
-    guard.abort();
-  }, options);
+  document.addEventListener(
+    'click',
+    (click) => {
+      if (click.detail > 0) {
+        click.preventDefault();
+        click.stopPropagation();
+      }
+      guard.abort();
+    },
+    options,
+  );
 }
 
 onMounted(() => {
@@ -859,9 +869,15 @@ onUnmounted(() => {
       <header
         v-if="settings.showHeader && navigationLayout.showHeader"
         ref="headerEl"
-        class="qhead-band">
+        class="qhead-band site-band">
         <div class="wrap qhead">
           <h1>
+            <img
+              class="site-shield"
+              src="/assets/icons/favicon.svg"
+              width="38"
+              height="38"
+              alt="" />
             卫戍速查
             <small>{{ SEASON_META.title }}</small>
           </h1>
@@ -878,6 +894,7 @@ onUnmounted(() => {
               ]"
               :aria-current="currentRoute.name === 'box' ? 'page' : undefined"
               title="管理个人干员练度与自持加成 Box">
+              <SiteIcon name="eq" />
               <template v-if="boxSeasonCount">
                 我的 Box
                 <b>{{ boxSeasonCount }}/{{ OWNABLE_OPERATORS.length }}</b>
@@ -890,9 +907,30 @@ onUnmounted(() => {
                 (!wikiPanel.isOpen.value ||
                   navigationWidth > activeBreakpoints.wideGuideWidth)
               ">
-              <a class="guide-mini" href="/guide.html">图解教程 ▸</a>
-              <a class="guide-mini diff-mini" href="/diff.html">更新对比 ▸</a>
+              <a class="guide-mini" href="/guide.html">
+                <SiteIcon name="guide" />
+                图解教程
+              </a>
+              <a class="guide-mini diff-mini" href="/diff.html">
+                <SiteIcon name="diff" />
+                更新对比
+              </a>
             </template>
+            <button
+              type="button"
+              class="guide-mini help-mini"
+              data-about
+              :class="{unread: aboutUnread}"
+              :aria-label="
+                aboutUnread
+                  ? '使用说明与更新记录，有未读内容'
+                  : '使用说明与更新记录'
+              "
+              aria-haspopup="dialog"
+              title="使用说明、更新记录与来源">
+              <SiteIcon name="help" />
+              <span>使用说明</span>
+            </button>
           </div>
         </div>
       </header>
@@ -956,6 +994,7 @@ onUnmounted(() => {
                   :aria-current="
                     currentRoute.meta.tab === tab.id ? 'page' : undefined
                   ">
+                  <SiteIcon :name="tab.id" />
                   {{ tab.label }}
                   <i v-if="tab.count">{{ tab.count }}</i>
                 </RouterLink>
@@ -1005,7 +1044,7 @@ onUnmounted(() => {
                 ref="searchInput"
                 type="search"
                 :value="query"
-                placeholder="搜干员 / 装备 / 策略 / 盟约 / 拼音…"
+                placeholder="搜干员、装备、盟约或拼音"
                 title="干员 / 装备 / 策略 / 盟约 / 敌人 / 机制，支持拼音（Enter 直开首项）"
                 autocomplete="off"
                 aria-label="搜索"
@@ -1127,13 +1166,24 @@ onUnmounted(() => {
         <PwaInstallNotice
           v-if="!showingRouteStatus && !renderedQuery"
           :in-settings="currentRoute.meta.tab === 'se'" />
-        <div class="route-stage" :class="{'route-pending': loadingOperators, 'showing-operators': activeTab === 'op'}">
-          <Transition :css="false" @before-enter="markSkeletonShown" @leave="fadeOperatorSkeleton">
+        <div
+          class="route-stage"
+          :class="{
+            'route-pending': loadingOperators,
+            'showing-operators': activeTab === 'op',
+          }">
+          <Transition
+            :css="false"
+            @before-enter="markSkeletonShown"
+            @leave="fadeOperatorSkeleton">
             <div v-if="loadingOperators" class="route-skeleton" role="status">
               <span class="sr-only">正在加载干员</span>
               <div class="skeleton-toolbar" aria-hidden="true" />
               <div class="skeleton-grid" aria-hidden="true">
-                <div v-for="n in 6" :key="n" class="skeleton-card"><i /><i /></div>
+                <div v-for="n in 6" :key="n" class="skeleton-card">
+                  <i />
+                  <i />
+                </div>
               </div>
             </div>
           </Transition>
@@ -1147,6 +1197,8 @@ onUnmounted(() => {
             <SearchView
               v-if="renderedQuery"
               v-model:hide-banned="hideBannedSearchOperators"
+              v-model:scope="searchScope"
+              @clear="clearAndFocus"
               :query="renderedQuery" />
             <div v-if="mountBackground" v-show="!renderedQuery">
               <RouterView v-slot="{Component}">
@@ -1167,17 +1219,6 @@ onUnmounted(() => {
       v-if="mountDetail"
       :selection="detail"
       :split-view="wikiPanel.isOpen.value" />
-    <BoxOnboardingDialog
-      v-if="
-        initialNoticeComplete &&
-        !hasAnyBox &&
-        !isFloatingWindow &&
-        currentRoute.name !== 'not-found' &&
-        !(
-          (mirrorEntryToken || mirrorReloadNotice) &&
-          currentRoute.name === 'settings'
-        )
-      " />
   </div>
 </template>
 

@@ -229,6 +229,10 @@ watch(rosterSource, (source) => {
   brushIndex.value = 0;
   if (source === 'substitute') editMode.value = false;
 });
+const BoxOnboardingDialog = lazyView(
+  () => import('../components/BoxOnboardingDialog.vue'),
+);
+const showBoxHelp = ref(false);
 const BoxImportPanel = lazyView(() => import('./BoxImportPanel.vue'));
 const BoxIncomingShare = lazyView(() => import('./BoxIncomingShare.vue'));
 const BoxSyncPanel = lazyView(() => import('./BoxSyncPanel.vue'));
@@ -726,6 +730,10 @@ function resetFilters(): void {
 
 <template>
   <div :class="['bx-tool', 'workbench-controls', {'is-edit': editMode}]">
+    <BoxOnboardingDialog
+      v-if="showBoxHelp"
+      @close="showBoxHelp = false"
+      @import="showImport(true)" />
     <BoxIncomingShare
       v-if="currentRoute.hash.startsWith('#b=')"
       :hash="currentRoute.hash"
@@ -760,6 +768,14 @@ function resetFilters(): void {
             </p>
           </div>
           <div class="bx-top-actions">
+            <button
+              v-if="!hasAnyBox"
+              type="button"
+              class="btn"
+              aria-haspopup="dialog"
+              @click="showBoxHelp = true">
+              Box 说明
+            </button>
             <button
               ref="importButton"
               type="button"

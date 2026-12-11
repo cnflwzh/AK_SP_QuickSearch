@@ -22,6 +22,7 @@ import {normalize} from '../lib/ui/match.ts';
 import {matchesComparisonName} from './search.ts';
 import {useDiffHistory} from './history.ts';
 import {DIFF_LATEST_PATHS} from '../router/paths.ts';
+import SiteIcon from '../lib/ui/SiteIcon.vue';
 import SkipLink from '../lib/ui/SkipLink.vue';
 import PwaInstallNotice from '../lib/ui/PwaInstallNotice.vue';
 import ViewportSizeBadge from '../lib/ui/ViewportSizeBadge.vue';
@@ -232,7 +233,9 @@ if (COMPARISON_VERSIONS.length > 2) {
   });
 }
 
+const swapReversed = ref(false);
 function swapSeasons(): void {
+  swapReversed.value = !swapReversed.value;
   const prevFrom = fromId.value;
   fromId.value = toId.value;
   toId.value = prevFrom;
@@ -723,7 +726,7 @@ const emptyRevision = computed(
   <ViewportSizeBadge v-if="settings.developerMode" />
 
   <!-- 顶部常驻导航：与速查、图解教程同级互跳 -->
-  <header class="df-top">
+  <header class="df-top site-band">
     <div class="wrap df-top-inner">
       <div class="df-brand">
         <button
@@ -735,6 +738,13 @@ const emptyRevision = computed(
           @click="backWithinDiff">
           ←
         </button>
+        <img
+          v-else
+          class="site-shield"
+          src="/assets/icons/favicon.svg"
+          width="34"
+          height="34"
+          alt="" />
         <h1>版本更新对比</h1>
       </div>
       <nav class="df-peer-nav" aria-label="站点页面切换">
@@ -744,8 +754,14 @@ const emptyRevision = computed(
           copied-label="已复制"
           variant="compact"
           prompt-title="复制当前版本对比直链" />
-        <a class="df-peer-link" href="/index.html">◂ 卫戍速查</a>
-        <a class="df-peer-link" href="/guide.html">图解教程 ▸</a>
+        <a class="df-peer-link" href="/index.html">
+          <SiteIcon name="fx" />
+          卫戍速查
+        </a>
+        <a class="df-peer-link" href="/guide.html">
+          <SiteIcon name="guide" />
+          图解教程
+        </a>
       </nav>
     </div>
   </header>
@@ -788,7 +804,7 @@ const emptyRevision = computed(
               <i class="df-git-sign" aria-hidden="true">−</i>
               BASE · 更新前
             </span>
-            <span class="df-rev-ver">
+            <span :key="fromId" class="df-rev-ver">
               {{ fromVersion.season.meta.ruleVersion }}
             </span>
           </div>
@@ -805,7 +821,12 @@ const emptyRevision = computed(
             title="互换左右对比版本"
             aria-label="互换基准版本与目标版本"
             @click="swapSeasons">
-            <span aria-hidden="true">⇄</span>
+            <span
+              class="df-swap-icon"
+              :class="{reversed: swapReversed}"
+              aria-hidden="true">
+              ⇄
+            </span>
             <span class="df-swap-label">互换方向</span>
           </button>
         </div>
@@ -816,7 +837,7 @@ const emptyRevision = computed(
               <i class="df-git-sign" aria-hidden="true">+</i>
               HEAD · 更新后
             </span>
-            <span class="df-rev-ver">
+            <span :key="toId" class="df-rev-ver">
               {{ toVersion.season.meta.ruleVersion }}
             </span>
           </div>

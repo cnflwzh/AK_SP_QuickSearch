@@ -14,6 +14,7 @@ import {
 import {OVERVIEW_LAYERS, queryText} from '../../router/location.ts';
 import {routeQuery, updateQuery} from '../../router/navigation.ts';
 import {color} from '../format.ts';
+import SiteIcon from '../../lib/ui/SiteIcon.vue';
 import {covenantEffectCard} from '../covenantEffect.ts';
 import {useQuickrefActions} from '../state.ts';
 import {
@@ -152,6 +153,7 @@ const cards = computed(() =>
             }
           " />
         <span class="fxv-sep" aria-hidden="true" />
+        <span class="fxv-pc-only fxv-preview-label">层数预览</span>
         <Segmented
           class="fxv-preview fxv-pc-only"
           aria-label="实战层数预览"
@@ -188,6 +190,7 @@ const cards = computed(() =>
             :aria-pressed="banEditMode"
             title="勾选本局随机被 ban 的盟约，同步过滤干员图鉴与流派替补"
             @click="banEditMode = !banEditMode">
+            <SiteIcon class="fxv-pc-only" name="ban" />
             <span class="fxv-pc-text">
               {{
                 banEditMode
@@ -256,17 +259,28 @@ const cards = computed(() =>
         <header>
           <button
             type="button"
-            class="n"
+            class="fxc-open"
+            :aria-label="`查看${c.name}盟约详情，${c.need} 人激活`"
             :data-cv="c.name"
             :data-analytics-card="c.name"
             data-analytics-group="盟约卡片"
             data-peek="off"
             :title="`查看${c.name}盟约页`"
             @click="actions.openCovenant(c.name)">
-            <CovenantIcon :name="c.name" />
-            {{ c.name }}
+            <CovenantIcon :name="c.name" emblem />
+            <span class="fxc-identity">
+              <span class="fxc-title">
+                <strong>{{ c.name }}</strong>
+                <span class="fxc-need">{{ c.need }} 人激活</span>
+              </span>
+              <span class="fxc-roles">
+                <span v-for="id in c.summary.tags" :key="id">
+                  {{ tagLabels.get(id) }}
+                </span>
+              </span>
+            </span>
+            <SiteIcon class="fxc-go" name="next" />
           </button>
-          <span class="need">{{ c.need }} 人</span>
           <button
             v-if="c.bannable && (banEditMode || c.banned)"
             type="button"
@@ -290,12 +304,11 @@ const cards = computed(() =>
             </template>
           </span>
         </header>
-        <div class="fxc-badges">
-          <span v-if="previewLayers" class="fxc-preview">
+        <div
+          v-if="previewLayers || c.summary.milestones.length"
+          class="fxc-badges">
+          <span v-if="previewLayers" :key="previewLayers" class="fxc-preview">
             预览 {{ previewLayers }} 层
-          </span>
-          <span v-for="id in c.summary.tags" :key="id">
-            {{ tagLabels.get(id) }}
           </span>
           <span
             v-for="node in c.summary.milestones"
@@ -347,9 +360,9 @@ const cards = computed(() =>
   align-items: center;
   gap: 6px;
   min-width: 0;
-  padding-top: 2px;
-  border-top: 1px dashed color-mix(in srgb, var(--line2) 48%, var(--line));
+  padding-top: 1px;
 }
+.fxv-preview-label,
 .fxv-tag-label {
   flex: none;
   font-size: 11.5px;
@@ -361,6 +374,11 @@ const cards = computed(() =>
 .fxv-tags {
   flex: 1 1 auto;
   min-width: 0;
+}
+.fxv-actions .run-ban-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .fxv-actions > button,
 .fxv-preview :deep(button),
@@ -404,46 +422,232 @@ const cards = computed(() =>
     padding-top: 2px;
   }
 }
-.fxc header,
-.fxc-badges {
+/* 速览把名称、人数和定位合在一个可点区域。正文中的术语仍可长按。 */
+.fxg {
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+.fxc {
+  --fx-inset: 14px;
+  --fx-gap: 9px;
+  border-left-width: 1px;
+  padding-bottom: var(--fx-inset);
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.fxc:not(.on) {
+  border-left-color: var(--line);
+}
+.fxc header {
+  gap: 4px;
+  padding: 0 10px 0 12px;
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--c) 9%, transparent),
+    transparent 90%
+  );
+  border-color: color-mix(in srgb, var(--c) 10%, var(--line));
+}
+.fxc-open {
+  display: flex;
+  flex: 1 1 156px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fxc-open :deep(.cv-emblem) {
+  --cv-emblem-size: 42px;
+  border-radius: var(--r-sm);
+  background: linear-gradient(
+    145deg,
+    var(--c),
+    color-mix(in srgb, var(--c) 65%, #121a24)
+  );
+  border: 0;
+  box-shadow: inset 0 0 0 1px #0001;
+}
+.fxc-identity {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+.fxc-title {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 2px 6px;
+  gap: 2px 8px;
+}
+.fxc-title strong {
+  font-size: 16px;
+}
+.fxc-need {
+  color: var(--ink2);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.fxc-roles {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink3);
+  font-size: 11.5px;
+}
+.fxc-roles span {
+  display: inline-block;
+}
+.fxc-roles span + span::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  border-radius: var(--r-pill);
+  vertical-align: middle;
+  background: currentColor;
+  margin-inline: 4px;
+}
+.fxc-go {
+  color: var(--ink3);
+  transition:
+    color 0.16s,
+    transform 0.16s var(--ease-spring);
+}
+.fxc-open:focus-visible {
+  outline-offset: 0;
+}
+.fxc:focus-within {
+  border-color: var(--c);
+}
+@media (hover: hover) {
+  .fxc:has(.fxc-open:hover) {
+    border-color: color-mix(in srgb, var(--c) 68%, var(--line));
+    box-shadow:
+      var(--shadow),
+      0 4px 14px -8px color-mix(in srgb, var(--c) 42%, transparent);
+  }
+  .fxc-open:hover .fxc-go {
+    color: var(--ink);
+  }
+}
+.fxc-open:active {
+  color: var(--teal);
+}
+.fxc .mine {
+  margin-bottom: 6px;
+}
+.fxc p {
+  color: color-mix(in srgb, var(--ink2) 67%, var(--ink));
+  line-height: 1.65;
+}
+.fxc p.bn {
+  border-top-color: var(--line);
+}
+.fxc .bn .tag {
+  font-size: 11.5px;
+  font-weight: 700;
+  border: none;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--r-xs);
 }
 .fxc-badges {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .fxc-badges > span {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--surface2);
-  color: var(--ink2);
-  font-size: 11px;
-  line-height: 1.5;
-}
-.fxc-badges .fxc-milestone {
-  background: transparent;
-  border-inline-start: 2px solid var(--line2);
-  border-radius: 0;
+  padding: 2px 6px;
+  border-radius: var(--r-xs);
+  font-size: 11.5px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--teal);
+  background: var(--teal-soft);
 }
 .fxc-badges .fxc-preview {
   color: var(--accent);
   background: var(--accent-soft);
-  font-weight: 600;
+}
+:global(:root[data-motion='reduce'] .fxc-preview) {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fxc-preview {
+    animation: fx-preview-in 0.15s ease;
+  }
+  @media (hover: hover) {
+    :global(:root:not([data-motion='reduce']) .fxc-open:hover .fxc-go) {
+      transform: translateX(3px);
+    }
+  }
+}
+@keyframes fx-preview-in {
+  from {
+    opacity: 0.35;
+    transform: translateY(2px);
+  }
 }
 .fxv-empty {
   grid-column: 1 / -1;
+}
+@container quickref-view (max-width: 820px) {
+  .fxv-preview-label {
+    display: none;
+  }
+  .fxg {
+    gap: 9px;
+  }
+  .fxc {
+    --fx-gap: 6px;
+    --fx-inset: 11px;
+  }
+  .fxc header {
+    padding-inline: var(--fx-inset);
+  }
+  .fxc-open {
+    padding-block: 7px;
+  }
+  .fxc-open :deep(.cv-emblem) {
+    --cv-emblem-size: 36px;
+  }
+  .fxc p {
+    line-height: 1.55;
+  }
 }
 @media (max-height: 600px) {
   .fxv-bar {
     row-gap: 4px;
   }
-  .fxv-tag-strip {
-    padding-top: 1px;
+  .fxg {
+    gap: 7px;
   }
   .fxc {
-    gap: 3px;
+    --fx-gap: 5px;
+    --fx-inset: 9px;
+  }
+  .fxc-open {
     padding-block: 4px;
+    gap: 7px;
+  }
+  .fxc-open :deep(.cv-emblem) {
+    --cv-emblem-size: 34px;
+  }
+  .fxc-roles {
+    margin: 0;
+    font-size: 11px;
+  }
+  .fxc-title strong {
+    font-size: 15px;
+  }
+  .fxc p {
+    line-height: 1.5;
   }
 }
 </style>

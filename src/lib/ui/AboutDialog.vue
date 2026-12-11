@@ -157,7 +157,7 @@ defineExpose({show});
         class="ab-ok"
         data-about-close
         @click="close">
-        开始使用
+        知道了
       </button>
     </div>
   </dialog>
