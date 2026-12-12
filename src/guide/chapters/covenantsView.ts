@@ -13,7 +13,7 @@ import {
 } from '../../../data/index.ts';
 import {covenantIconHtml} from '../../lib/ui/assets.ts';
 import {esc, html, range} from '../../lib/ui/dom.ts';
-import {color, cv, portrait} from '../chips.ts';
+import {color, cv, highlightTrait, portrait} from '../chips.ts';
 
 export type CovenantFilter = 'all' | 'core' | 'addon' | 'milestone';
 
@@ -58,8 +58,8 @@ export function covenantGrid(filter: CovenantFilter = 'all') {
               <span class="cnt">${rosterOf(name).length}人</span>
             </span>
           </div>
-          <div>${esc(c.effect)}</div>
-          ${c.bonus && `<div class="bg">${esc(c.bonus)}</div>`}
+          <div>${highlightTrait(c.effect)}</div>
+          ${c.bonus && `<div class="bg">${highlightTrait(c.bonus)}</div>`}
           ${
             badges.length > 0 &&
             `<div class="row" style="margin-top:4px">${badges.map((b) => `<span class="tag a">${esc(b)}</span>`).join('')}</div>`
@@ -211,7 +211,7 @@ export function strategies(i: number) {
           </div>
           <div>
             <span class="sk">${esc(s.skill)}</span>
-            · ${esc(s.effect)}
+            · ${highlightTrait(s.effect)}
           </div>
           <div>
             <span class="tag w ${s.unlock === '初始' ? 't' : ''}">

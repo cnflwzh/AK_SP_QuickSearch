@@ -22,3 +22,28 @@ export function tokenizeTrait(text: string): TraitSegment[] {
 /** 教程会单独排版时机，但保留游戏原文中盟约名称两侧的方头括号。 */
 export const traitLabel = (part: TraitSegment): string =>
   part.kind === 'covenant' ? '【' + part.text + '】' : part.text;
+
+/** 只为原文明示的增减值上色。数字之间的连接号（如 1-3 或 5%-10%）仍表示区间。 */
+export function numberTone(before = ''): string {
+  if (/[+＋]$/.test(before)) return 'fx-up';
+  return /(?:^|[^\d%])[-−－]$/.test(before) ? 'fx-down' : '';
+}
+
+/** 分词后，区间分隔符和前面的数值可能在两个不同的片段中。 */
+export function traitNumberTone(parts: readonly TraitSegment[], index: number): string {
+  const prefix = parts[index - 1];
+  if (prefix?.kind !== 'text') return '';
+  const previous = parts[index - 2];
+  return numberTone((previous?.kind === 'num' ? previous.text : '') + prefix.text);
+}
+
+/** 为已转义的纯文本加粗数字，保留增减符号及百分号。 */
+export function boldNumbers(escaped: string): string {
+  return escaped.replace(/[+＋−－-]?\d+(?:\.\d+)?%?/g, (value, offset: number) => {
+    if (/^\d/.test(value)) return '<b>' + value + '</b>';
+    const tone = numberTone(escaped.slice(Math.max(0, offset - 1), offset + 1));
+    return tone
+      ? '<b class="' + tone + '">' + value + '</b>'
+      : value[0] + '<b>' + value.slice(1) + '</b>';
+  });
+}

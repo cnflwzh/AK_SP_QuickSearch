@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {covenantOption, tierTabs} from '../../lib/ui/entityColors.ts';
 import {computed, ref} from 'vue';
 import {
   ALL_COVENANTS,
@@ -15,7 +16,6 @@ import {
 import LiveStatus from '../../lib/ui/LiveStatus.vue';
 import {nameScore, normalize} from '../../lib/ui/match.ts';
 import {avatarSrc} from '../../lib/ui/assets.ts';
-import {tokenizeTrait, traitLabel} from '../../lib/ui/traitText.ts';
 import CovenantIcon from '../../quickref/components/CovenantIcon.vue';
 import EmptyState from '../../quickref/components/EmptyState.vue';
 import SearchInput from '../../quickref/components/SearchInput.vue';
@@ -23,8 +23,8 @@ import Segmented from '../../quickref/components/Segmented.vue';
 import SelectInput, {
   type SelectOption,
 } from '../../quickref/components/SelectInput.vue';
-import SubTabs, {type SubTabItem} from '../../quickref/components/SubTabs.vue';
-import {color, eq} from '../chips.ts';
+import SubTabs from '../../quickref/components/SubTabs.vue';
+import {color, eq, highlightTrait} from '../chips.ts';
 import Markup from '../components/Markup.ts';
 import {ROLE_ICONS, iconSvg, type GuideIconName} from '../icons.ts';
 
@@ -79,14 +79,9 @@ const query = ref('');
 const elite = ref(false);
 const expanded = ref(false);
 
-const tierTabs: readonly SubTabItem<number>[] = [
-  '全部',
-  ...TIER_LABELS.slice(1),
-].map((label, id) => ({id, label}));
-
 const covenantOptions: readonly SelectOption<string>[] = [
   {value: '', label: '全部盟约'},
-  ...ALL_COVENANTS.map((name) => ({value: name, label: name})),
+  ...ALL_COVENANTS.map(covenantOption),
 ];
 const typeOptions: readonly SelectOption<string>[] = [
   {value: '', label: '全部特质类型'},
@@ -149,7 +144,7 @@ const visibleOperators = computed(() =>
 const visibleRows = computed(() =>
   visibleOperators.value.map(operator => ({
     operator,
-    trait: tokenizeTrait(elite.value ? operator.elite : operator.trait),
+    trait: highlightTrait(elite.value ? operator.elite : operator.trait),
   })),
 );
 
@@ -358,10 +353,7 @@ const workflows: readonly {
           </span>
         </div>
         <div class="tx">
-          <template v-for="(part, index) in trait" :key="index">
-            <b v-if="part.kind === 'trigger'" class="trait-trigger">{{ part.text }}</b>
-            <template v-else>{{ traitLabel(part) }}</template>
-          </template>
+          <Markup :html="trait" />
         </div>
       </div>
     </div>
@@ -450,8 +442,9 @@ const workflows: readonly {
 </template>
 
 <style scoped>
-.trait-trigger {
-  color: var(--accent);
+.dbc :deep(.tg) {
+  font-weight: 700;
+  color: var(--info);
   margin-inline-end: .25em;
 }
 </style>

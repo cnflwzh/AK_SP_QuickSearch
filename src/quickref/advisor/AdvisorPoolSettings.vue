@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {covenantTint, covenantOption} from '../../lib/ui/entityColors.ts';
 import {
   ADVISOR_MODES,
   ADVISOR_FORMATS,
@@ -15,7 +16,6 @@ import {
   ADDON_COVENANTS,
   DEPLOYMENT_BONUS_EQUIP,
   SEASON_META,
-  covenantColor,
   isBannableCovenant,
   strategyUsesAdvisorCommand,
 } from '../../../data/index.ts';
@@ -68,8 +68,7 @@ const mainCovenantOptions = computed<readonly SelectOption<string>[]>(() => [
   },
   {value: 'mixed', label: '混搭，不锁主盟约'},
   ...CORE_COVENANTS.map((name) => ({
-    value: name,
-    label: name,
+    ...covenantOption(name),
     disabled: inactiveCovenants.value.has(name),
   })),
 ]);
@@ -94,7 +93,7 @@ const commandOptions: readonly SelectOption<string>[] = [
   {value: 'false', label: '已用 / 暂不可用'},
 ];
 const layerCovenantOptions: readonly SelectOption<string>[] =
-  layerCovenants.map((name) => ({value: name, label: name}));
+  layerCovenants.map(covenantOption);
 </script>
 
 <template>
@@ -265,7 +264,7 @@ const layerCovenantOptions: readonly SelectOption<string>[] =
           type="button"
           :aria-pressed="run.bannedCovenants.includes(name)"
           :class="{banned: run.bannedCovenants.includes(name)}"
-          :style="{'--c': covenantColor(name, 'var(--teal)')}"
+          :style="{'--c': covenantTint(name)}"
           @click="advisor.toggleBannedCovenant(name)">
           <CovenantIcon :name="name" />
           {{ name }}

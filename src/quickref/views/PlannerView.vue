@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {covenantOption, tierTabs} from '../../lib/ui/entityColors.ts';
 import {computed, nextTick, onMounted, ref, watch} from 'vue';
 import {
   BORROW_LIMIT,
@@ -166,7 +167,7 @@ const NOTE_PROMPTS = [
 ] as const;
 const POOL_COVENANT_OPTIONS: readonly SelectOption<string>[] = [
   {value: '', label: '全部盟约'},
-  ...ALL_COVENANTS.map((name) => ({value: name, label: name})),
+  ...ALL_COVENANTS.map(covenantOption),
 ];
 const POOL_TYPE_OPTIONS: readonly SelectOption<string>[] = [
   {value: '', label: '全部类型'},
@@ -658,10 +659,6 @@ const GAIN: Record<string, string> = {
 };
 
 /* ---------- 干员池 ---------- */
-const poolTierTabs = ['全部', ...TIER_LABELS.slice(1)].map((label, id) => ({
-  id,
-  label,
-}));
 const strategyCategoryTabs = STRATEGY_CATEGORIES.map((label, id) => ({
   id,
   label,
@@ -1889,7 +1886,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
               aria-label="实战职能" />
             <SubTabs
               v-model="poolTier"
-              :items="poolTierTabs"
+              :items="tierTabs"
               :level="3"
               inline
               attr="plt"
@@ -2215,10 +2212,10 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
   font-size: 11.5px;
 }
 .pl-diag > .k small.warn {
-  color: var(--red);
+  color: var(--warning);
 }
 .pl-diag > .k small.ok {
-  color: var(--teal);
+  color: var(--success);
 }
 .pl-diag-chips {
   display: flex;
@@ -2249,21 +2246,21 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
 }
 .pl-diag-chip.ok {
   border-style: solid;
-  border-color: color-mix(in srgb, var(--teal) 45%, var(--line2));
-  background: var(--teal-soft);
-  color: var(--teal);
+  border-color: color-mix(in srgb, var(--success) 45%, var(--line2));
+  background: var(--success-soft);
+  color: var(--success);
 }
 .pl-diag-chip.miss {
   border-style: dashed;
-  border-color: color-mix(in srgb, var(--red) 55%, var(--line2));
-  background: color-mix(in srgb, var(--red) 5%, var(--surface));
-  color: var(--red);
+  border-color: color-mix(in srgb, var(--warning) 55%, var(--line2));
+  background: color-mix(in srgb, var(--warning) 5%, var(--surface));
+  color: var(--warning);
 }
 .pl-diag-chip.risk {
   border-style: dashed;
-  border-color: color-mix(in srgb, var(--accent) 65%, var(--line2));
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  color: var(--accent);
+  border-color: color-mix(in srgb, var(--danger) 65%, var(--line2));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  color: var(--danger);
 }
 .pl-diag-risk {
   display: flex;

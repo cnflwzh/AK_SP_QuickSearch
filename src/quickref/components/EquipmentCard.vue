@@ -3,6 +3,7 @@ import NavigationLink from './NavigationLink.vue';
 import {cardLocation} from '../../router/navigation.ts';
 import {computed} from 'vue';
 import {
+  TIER_LABELS,
   EQUIPMENT_COMBOS,
   EQUIPMENT_RECIPES,
   type Equipment,
@@ -43,15 +44,17 @@ const actions = useQuickrefActions();
     :data-t="item.tier"
     :data-eq="item.name">
     <div class="h">
-      <img
-        v-if="equipIconSrc(item.name)"
-        class="ei"
-        :src="equipIconSrc(item.name)"
-        alt=""
-        width="80"
-        height="80"
-        loading="lazy"
-        decoding="async" />
+      <span class="ei">
+        <img
+          v-if="equipIconSrc(item.name)"
+          :src="equipIconSrc(item.name)"
+          alt=""
+          width="80"
+          height="80"
+          loading="lazy"
+          decoding="async" />
+        <i class="eq-tier">{{ TIER_LABELS[item.tier] }}</i>
+      </span>
       <b>{{ item.name }}</b>
       <Chip v-if="item.covenant" kind="cv" :name="item.covenant" static />
       <span v-if="owners.length" class="inp">✓ 给{{ owners.join('·') }}</span>
@@ -65,9 +68,11 @@ const actions = useQuickrefActions();
     <div
       v-if="item.advanced && item.advanced !== item.effect"
       class="tx adv"
-      v-html="`<span class='tag a'>进阶</span> ${fx(item.advanced, false)}`"></div>
+      v-html="
+        `<span class='tag a'>进阶</span> ${fx(item.advanced, false)}`
+      "></div>
     <div v-if="recipe" class="eq-recipe" aria-label="组合配方">
-      <span v-if="craftStatus?.kind === 'oneMissing'" class="tag a">
+      <span v-if="craftStatus?.kind === 'oneMissing'" class="tag warning">
         缺 {{ craftStatus.missing }}
       </span>
       <template v-for="(name, index) in recipe" :key="index">

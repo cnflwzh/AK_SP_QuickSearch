@@ -207,7 +207,7 @@ function rightRowHtml(row: VisualDiffRow): string {
 }
 
 function sideIconClass(side: EntitySideSnapshot): string {
-  return `df-avatar is-${side.iconKind}`;
+  return `df-avatar is-${side.iconKind}${side.iconKind === 'covenant' ? ' cv-emblem-bg' : ''}`;
 }
 </script>
 
@@ -1172,12 +1172,8 @@ function sideIconClass(side: EntitySideSnapshot): string {
 }
 .df-avatar.is-covenant {
   padding: 5px;
-  background: radial-gradient(
-    circle at 50% 35%,
-    color-mix(in srgb, var(--c, var(--teal)) 44%, #182628),
-    #0d1618
-  );
-  border: 1px solid color-mix(in srgb, var(--c, var(--teal)) 55%, transparent);
+  background: var(--emblem-bg);
+  border: 1px solid color-mix(in srgb, var(--c, var(--ink3)) 55%, transparent);
 }
 .df-avatar.is-covenant img,
 .df-avatar.is-equipment img {
@@ -1194,7 +1190,7 @@ function sideIconClass(side: EntitySideSnapshot): string {
   border-bottom: 2.5px solid var(--tc, var(--line2));
 }
 .df-avatar.is-additional-operator {
-  border-bottom: 2.5px solid var(--teal);
+  border-bottom: 2.5px solid var(--ink3);
 }
 .df-avatar.is-leader {
   background: radial-gradient(

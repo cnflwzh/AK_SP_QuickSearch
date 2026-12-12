@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {strategyTint} from '../../lib/ui/entityColors.ts';
 import {computed, nextTick, onBeforeUnmount, ref, watch} from 'vue';
 import {
   ADDITIONAL_OPERATOR,
@@ -361,12 +362,15 @@ onBeforeUnmount(() => dialog.value?.close());
                 </span>
                 <GlossaryText class="op-dh-type" :text="operator.type" />
                 <span v-if="opBanned" class="tag r">本局禁池</span>
-                <span v-if="opRunSlot" class="tag t">
+                <span
+                  v-if="opRunSlot"
+                  class="tag"
+                  :class="opRunSlot.core ? 'a' : 'success'">
                   {{ opRunSlot.core ? '★ 本局核心' : '✓ 本局主力' }}
                 </span>
                 <span
                   v-else-if="!opBanned && opAltTargets.length"
-                  class="tag a">
+                  class="tag warning">
                   ⇄ 备选·替{{ opAltTargets[0] }}
                 </span>
               </div>
@@ -415,7 +419,7 @@ onBeforeUnmount(() => dialog.value?.close());
           <div
             v-else-if="additionalOperator"
             class="sh-h operator-detail-header"
-            :data-t="additionalOperator.source === 'reserve' ? 4 : 6">
+            style="--tc: var(--ink3)">
             <img
               v-if="avatarSrc(additionalOperator.name)"
               class="pic"
@@ -488,11 +492,11 @@ onBeforeUnmount(() => dialog.value?.close());
               <div class="op-dh-eyebrow">
                 <i class="tn">{{ TIER_LABELS[equipment.tier] }} 阶</i>
                 <span class="tag a">{{ equipment.price }} 资金</span>
-                <span v-if="eqOwners.length" class="tag t">
+                <span v-if="eqOwners.length" class="tag success">
                   ✓ 给{{ eqOwners.join('·') }}
                 </span>
-                <span v-else-if="eqInRec" class="tag t">✓ 本局推荐</span>
-                <span v-else-if="eqCraftsInto.length" class="tag a">
+                <span v-else-if="eqInRec" class="tag success">✓ 本局推荐</span>
+                <span v-else-if="eqCraftsInto.length" class="tag warning">
                   ⇄ 合{{ eqCraftsInto[0] }}
                 </span>
               </div>
@@ -513,7 +517,10 @@ onBeforeUnmount(() => dialog.value?.close());
               ✕
             </button>
           </div>
-          <div v-else-if="strategy" class="sh-h">
+          <div
+            v-else-if="strategy"
+            class="sh-h"
+            :style="{'--strategy': strategyTint(strategy.category)}">
             <img
               v-if="portraitSrc(strategy.name)"
               class="pic s"
@@ -535,7 +542,7 @@ onBeforeUnmount(() => dialog.value?.close());
               <div class="operator-detail-title">
                 <h3 id="detail-title">{{ strategy.name }}</h3>
                 <span v-if="stIsPrimary" class="tag a">★ 本局首选</span>
-                <span v-else-if="stInRun" class="tag t">✓ 本局备选</span>
+                <span v-else-if="stInRun" class="tag success">✓ 本局备选</span>
               </div>
               <div class="hpbig">
                 <b>{{ strategy.hp }}</b>
@@ -605,7 +612,10 @@ onBeforeUnmount(() => dialog.value?.close());
                   `<div class='lb'><span class='tag a'>进阶</span></div>${fx(equipment.advanced || equipment.effect)}`
                 "></div>
             </div>
-            <div v-else-if="strategy" class="ef" style="--c: var(--teal)">
+            <div
+              v-else-if="strategy"
+              class="ef"
+              :style="{'--c': strategyTint(strategy.category)}">
               <span class="tag t">{{ strategy.skill }}</span>
               <div v-html="fx(strategy.effect)"></div>
             </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {covenantOption, tierOptions} from '../../lib/ui/entityColors.ts';
 import {computed, ref} from 'vue';
 import {
   ALL_COVENANTS,
@@ -18,19 +19,9 @@ import SearchInput from '../components/SearchInput.vue';
 import SelectInput, {type SelectOption} from '../components/SelectInput.vue';
 import EmptyState from '../components/EmptyState.vue';
 
-const TIER_OPTIONS: readonly SelectOption<number>[] = [
-  {value: 0, label: '全部等阶'},
-  ...[1, 2, 3, 4, 5, 6].map((value) => ({
-    value,
-    label: `${TIER_LABELS[value]} 阶`,
-  })),
-];
 const COVENANT_OPTIONS: readonly SelectOption<string>[] = [
   {value: '', label: '全部盟约'},
-  ...ALL_COVENANTS.filter(isBannableCovenant).map((name) => ({
-    value: name,
-    label: name,
-  })),
+  ...ALL_COVENANTS.filter(isBannableCovenant).map(covenantOption),
 ];
 
 const props = withDefaults(
@@ -184,7 +175,7 @@ function clearFilters(): void {
         <span class="sr-only">按等阶筛选</span>
         <SelectInput
           v-model="tier"
-          :options="TIER_OPTIONS"
+          :options="tierOptions"
           highlight-active
           aria-label="按等阶筛选" />
       </label>

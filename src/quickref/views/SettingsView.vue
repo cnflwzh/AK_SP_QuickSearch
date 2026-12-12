@@ -1680,12 +1680,12 @@ function handleResetAll(): void {
     background-color 0.16s ease;
 }
 .settings-switch:checked {
-  border-color: var(--teal);
-  background: var(--teal);
+  border-color: var(--accent);
+  background: var(--accent);
 }
 .settings-switch:checked::after {
   transform: translateX(16px);
-  background: #fff;
+  background: var(--accent-ink);
 }
 .settings-switch:focus-visible {
   outline: 2px solid var(--accent);
@@ -2036,9 +2036,9 @@ function handleResetAll(): void {
 }
 .settings-tool-pill.on {
   border-style: solid;
-  border-color: var(--teal);
-  background: color-mix(in srgb, var(--teal) 10%, var(--surface));
-  color: var(--teal);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
   font-weight: 600;
 }
 .settings-tool-pill:disabled {

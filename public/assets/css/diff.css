@@ -3,76 +3,26 @@
    ========================================================================== */
 
 :root {
-  --df-del-bg: rgba(193, 61, 54, 0.075);
-  --df-del-bg-strong: rgba(193, 61, 54, 0.2);
-  --df-del-border: rgba(193, 61, 54, 0.34);
-  --df-del-gutter: rgba(193, 61, 54, 0.13);
-  --df-del-ink: #9f2720;
+  --df-del-bg: var(--danger-soft);
+  --df-del-bg-strong: color-mix(in srgb, var(--danger) 20%, transparent);
+  --df-del-border: color-mix(in srgb, var(--danger) 36%, transparent);
+  --df-del-gutter: color-mix(in srgb, var(--danger) 14%, transparent);
+  --df-del-ink: var(--danger);
 
-  --df-add-bg: rgba(45, 138, 75, 0.08);
-  --df-add-bg-strong: rgba(45, 138, 75, 0.22);
-  --df-add-border: rgba(45, 138, 75, 0.36);
-  --df-add-gutter: rgba(45, 138, 75, 0.14);
-  --df-add-ink: #1d6b37;
+  --df-add-bg: var(--success-soft);
+  --df-add-bg-strong: color-mix(in srgb, var(--success) 20%, transparent);
+  --df-add-border: color-mix(in srgb, var(--success) 36%, transparent);
+  --df-add-gutter: color-mix(in srgb, var(--success) 14%, transparent);
+  --df-add-ink: var(--success);
 
-  --df-mod-bg: rgba(180, 106, 7, 0.1);
-  --df-mod-border: rgba(180, 106, 7, 0.38);
-  --df-mod-ink: #925404;
-
-  --df-empty-stripe: repeating-linear-gradient(
-    -45deg,
-    rgba(18, 34, 32, 0.025) 0 6px,
-    rgba(18, 34, 32, 0.055) 6px 12px
-  );
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --df-del-bg: rgba(239, 107, 96, 0.1);
-    --df-del-bg-strong: rgba(239, 107, 96, 0.28);
-    --df-del-border: rgba(239, 107, 96, 0.38);
-    --df-del-gutter: rgba(239, 107, 96, 0.17);
-    --df-del-ink: #ff9c94;
-
-    --df-add-bg: rgba(95, 194, 127, 0.1);
-    --df-add-bg-strong: rgba(95, 194, 127, 0.28);
-    --df-add-border: rgba(95, 194, 127, 0.38);
-    --df-add-gutter: rgba(95, 194, 127, 0.17);
-    --df-add-ink: #8ce2a6;
-
-    --df-mod-bg: rgba(242, 169, 59, 0.13);
-    --df-mod-border: rgba(242, 169, 59, 0.42);
-    --df-mod-ink: #f6bd63;
-
-    --df-empty-stripe: repeating-linear-gradient(
-      -45deg,
-      rgba(225, 234, 232, 0.02) 0 6px,
-      rgba(225, 234, 232, 0.048) 6px 12px
-    );
-  }
-}
-
-:root[data-theme="dark"] {
-  --df-del-bg: rgba(239, 107, 96, 0.1);
-  --df-del-bg-strong: rgba(239, 107, 96, 0.28);
-  --df-del-border: rgba(239, 107, 96, 0.38);
-  --df-del-gutter: rgba(239, 107, 96, 0.17);
-  --df-del-ink: #ff9c94;
-
-  --df-add-bg: rgba(95, 194, 127, 0.1);
-  --df-add-bg-strong: rgba(95, 194, 127, 0.28);
-  --df-add-border: rgba(95, 194, 127, 0.38);
-  --df-add-gutter: rgba(95, 194, 127, 0.17);
-  --df-add-ink: #8ce2a6;
-
-  --df-mod-bg: rgba(242, 169, 59, 0.13);
-  --df-mod-border: rgba(242, 169, 59, 0.42);
-  --df-mod-ink: #f6bd63;
+  --df-mod-bg: var(--warning-soft);
+  --df-mod-border: color-mix(in srgb, var(--warning) 38%, transparent);
+  --df-mod-ink: var(--warning);
 
   --df-empty-stripe: repeating-linear-gradient(
     -45deg,
-    rgba(225, 234, 232, 0.02) 0 6px,
-    rgba(225, 234, 232, 0.048) 6px 12px
+    color-mix(in srgb, var(--ink) 2%, transparent) 0 6px,
+    color-mix(in srgb, var(--ink) 5%, transparent) 6px 12px
   );
 }
 
@@ -82,6 +32,10 @@
   top: 0;
   z-index: 30;
   padding-top: var(--safe-area-top, 0px);
+  background: color-mix(in srgb, var(--bg) 86%, var(--surface) 4%);
+  backdrop-filter: blur(16px) saturate(1.15);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
 }
 @media (display-mode: window-controls-overlay) {
   .df-top {
@@ -148,9 +102,9 @@
   min-height: 34px;
   padding: 4px 10px;
   border-radius: var(--r-inner);
-  border: 1px solid transparent;
-  background: transparent;
-  color: #e4eaf2;
+  border: 1px solid color-mix(in srgb, var(--teal) 36%, var(--line2));
+  background: var(--surface);
+  color: var(--teal);
   font-size: 12.5px;
   font-weight: 600;
   text-decoration: none;
@@ -159,16 +113,8 @@
 }
 
 .df-peer-link:hover {
-  background: #ffffff18;
-  color: #fff;
-}
-.df-top .df-peer-nav .copy-btn.is-compact:not(.copied) {
-  color: var(--band-gold);
-  border-color: #ffbb544d;
-  background: #ffbb5412;
-}
-.df-top .df-peer-nav .copy-btn.is-compact:not(.copied):hover {
-  background: #ffbb542b;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 @media (max-width: 560px) {
   .df-top :is(.site-icon, .site-shield) { display: none; }

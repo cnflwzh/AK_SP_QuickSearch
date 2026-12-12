@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {covenantOption, tierOptions} from '../../lib/ui/entityColors.ts';
 import {computed, nextTick, ref, watch} from 'vue';
 import {
   ADDITIONAL_OPERATORS,
@@ -53,13 +54,9 @@ import SearchInput from '../components/SearchInput.vue';
 import SelectInput, {type SelectOption} from '../components/SelectInput.vue';
 import ConfirmButton from '../components/ConfirmButton.vue';
 
-const TIER_FILTER_OPTIONS: readonly SelectOption<number>[] = [
-  {value: 0, label: '全部等阶'},
-  ...TIERS.map((t) => ({value: t, label: `${TIER_LABELS[t]} 阶`})),
-];
 const COVENANT_FILTER_OPTIONS: readonly SelectOption<string>[] = [
   {value: '', label: '全部盟约'},
-  ...ALL_COVENANTS.map((name) => ({value: name, label: name})),
+  ...ALL_COVENANTS.map(covenantOption),
 ];
 import StatusNotice from '../components/StatusNotice.vue';
 import SectionHeading from '../components/SectionHeading.vue';
@@ -1096,7 +1093,7 @@ function resetFilters(): void {
             <SelectInput
               v-model="tierFilter"
               class="bx-compact-sel"
-              :options="TIER_FILTER_OPTIONS"
+              :options="tierOptions"
               idle-label="等阶"
               highlight-active
               aria-label="按等阶筛选"
@@ -2141,9 +2138,9 @@ function resetFilters(): void {
   font: 700 12.5px/1 var(--fn);
   padding: 4px 8px;
   border-radius: var(--r-xs);
-  background: color-mix(in srgb, var(--tc, var(--ink2)) 16%, var(--surface2));
-  color: var(--tc, var(--ink));
-  border: 1px solid color-mix(in srgb, var(--tc, var(--line2)) 40%, var(--line));
+  background: var(--tier-label-bg, var(--tc));
+  color: #fff;
+  border: 1px solid transparent;
 }
 
 .bx-grid {

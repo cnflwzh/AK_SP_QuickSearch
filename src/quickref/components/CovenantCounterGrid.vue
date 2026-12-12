@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import {covenantTint} from '../../lib/ui/entityColors.ts';
 import {computed, ref, watch} from 'vue';
 import {
   ADDON_COVENANTS,
   CORE_COVENANTS,
   TIER_LABELS,
-  covenantColor,
   equipmentWithRoles,
   operatorRolesAtElite,
   operatorsWithRoles,
@@ -141,7 +141,7 @@ function buildGroups(
     groups.push({
       covenant: cov,
       kind,
-      color: covenantColor(cov, 'var(--teal)'),
+      color: covenantTint(cov),
       isRunCovenant: !!run.value && runCovs.has(cov),
       ops,
     });
@@ -510,17 +510,13 @@ const SCOPE_LABELS = ['全部', '核心盟约', '附加盟约'] as const;
   align-items: start;
   padding: 6px 8px;
   border: 1px solid var(--line);
-  border-left: 3px solid var(--cov-c, var(--teal));
+  border-left: 3px solid var(--cov-c, var(--ink3));
   border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--cov-c, var(--teal)) 4%, var(--surface));
-}
-.ccg-row.addon {
-  border-left-color: color-mix(in srgb, var(--teal) 60%, var(--line2));
-  background: var(--surface);
+  background: color-mix(in srgb, var(--cov-c, var(--ink3)) 4%, var(--surface));
 }
 .ccg-row.run {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-  border-left-color: var(--accent);
+  border-left-color: var(--cov-c);
   background: color-mix(in srgb, var(--accent) 6%, var(--surface));
 }
 .ccg-cov {
@@ -533,7 +529,7 @@ const SCOPE_LABELS = ['全部', '核心盟约', '附加盟约'] as const;
 }
 .ccg-cov :deep(.cv-ic) {
   --cv-ic-size: 14px;
-  color: var(--cov-c, var(--teal));
+  --cv-ink: var(--cov-c);
   flex: none;
 }
 .ccg-cov b {

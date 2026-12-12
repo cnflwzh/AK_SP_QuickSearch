@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {covenantOption} from '../../lib/ui/entityColors.ts';
 import {
   computed,
   nextTick,
@@ -131,11 +132,11 @@ const detailOrder = computed(() =>
 const groups: readonly SelectEntry<string>[] = [
   {
     label: '核心盟约',
-    options: CORE_COVENANTS.map((name) => ({value: name, label: name})),
+    options: CORE_COVENANTS.map(covenantOption),
   },
   {
     label: '附加盟约',
-    options: ADDON_COVENANTS.map((name) => ({value: name, label: name})),
+    options: ADDON_COVENANTS.map(covenantOption),
   },
 ];
 const eliteCov = ALL_COVENANTS.find(

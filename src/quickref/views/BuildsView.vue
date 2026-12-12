@@ -2702,8 +2702,8 @@ watch(
   overflow: hidden;
 }
 .b-box-strip.warn {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-  background: color-mix(in srgb, var(--accent) 6%, var(--surface2));
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--line));
+  background: color-mix(in srgb, var(--warning) 6%, var(--surface2));
 }
 .b-box-head {
   display: flex;
@@ -2826,15 +2826,15 @@ watch(
 .b-box-ready {
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--teal);
+  color: var(--success);
 }
 .b-box-warn-tag {
   font-size: 11.5px;
   font-weight: 700;
   padding: 0 6px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent);
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+  color: var(--warning);
 }
 .b-box-e0-tag {
   font-size: 11.5px;

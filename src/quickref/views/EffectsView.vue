@@ -466,13 +466,6 @@ const cards = computed(() =>
 .fxc-open :deep(.cv-emblem) {
   --cv-emblem-size: 42px;
   border-radius: var(--r-sm);
-  background: linear-gradient(
-    145deg,
-    var(--c),
-    color-mix(in srgb, var(--c) 65%, #121a24)
-  );
-  border: 0;
-  box-shadow: inset 0 0 0 1px #0001;
 }
 .fxc-identity {
   flex: 1;

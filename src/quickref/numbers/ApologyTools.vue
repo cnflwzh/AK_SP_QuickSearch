@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {covenantOption} from '../../lib/ui/entityColors.ts';
 import {usePosterPreview} from './usePosterPreview.ts';
 import {
   computed,
@@ -59,11 +60,11 @@ const COVENANT_OPTIONS: readonly SelectEntry<string>[] = [
   {value: '', label: '不指定盟约'},
   {
     label: '核心盟约',
-    options: CORE_COVENANTS.map((name) => ({value: name, label: name})),
+    options: CORE_COVENANTS.map(covenantOption),
   },
   {
     label: '附加盟约',
-    options: ADDON_COVENANTS.map((name) => ({value: name, label: name})),
+    options: ADDON_COVENANTS.map(covenantOption),
   },
 ];
 
@@ -82,6 +83,7 @@ const OPERATOR_OPTIONS: readonly SelectEntry<string>[] = (() => {
       options: (byTier.get(tier) ?? []).map((name) => ({
         value: name,
         label: `${TIER_LABELS[tier] ?? ''} · ${name}`,
+        swatch: `var(--t${tier})`,
       })),
     });
   }
@@ -105,7 +107,7 @@ const BUILD_PICKER_OPTIONS: readonly SelectEntry<string>[] = [
   },
   {
     label: '附加盟约',
-    options: ADDON_COVENANTS.map((name) => ({value: name, label: name})),
+    options: ADDON_COVENANTS.map(covenantOption),
   },
   {
     label: '常见套路',

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {covenantOption, tierTabs} from '../../lib/ui/entityColors.ts';
 import {computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch, type ObjectDirective} from 'vue';
 import {useRouter} from 'vue-router';
 import LiveStatus from '../../lib/ui/LiveStatus.vue';
@@ -84,21 +85,16 @@ const vEnter = useCatalogEntrance();
 const actions = useQuickrefActions();
 const router = useRouter();
 
-const opTierTabs: readonly SubTabItem<number>[] = [
-  '全部',
-  ...TIER_LABELS.slice(1),
-].map((label, id) => ({id, label}));
 const eqTierTabs: readonly SubTabItem<number>[] = [
-  '全部',
-  ...TIER_LABELS.slice(1),
-  '组合',
-].map((label, id) => ({id, label}));
+  ...tierTabs,
+  {id: TIER_LABELS.length, label: '组合'},
+];
 const stCategoryTabs: readonly SubTabItem<number>[] = STRATEGY_CATEGORIES.map(
   (label, id) => ({id, label}),
 );
 const opCovenantOptions: readonly SelectOption<string>[] = [
   {value: '', label: '全部盟约'},
-  ...ALL_COVENANTS.map((name) => ({value: name, label: name})),
+  ...ALL_COVENANTS.map(covenantOption),
 ];
 const opTriggerOptions: readonly SelectOption<string>[] = [
   {value: '', label: '全部触发时机'},
@@ -255,7 +251,7 @@ const equipCovenants = computed(() =>
 const equipCovenantOptions = computed<readonly SelectOption<string>[]>(() => [
   {value: '', label: '全部盟约'},
   {value: '__any__', label: '可转盟约装'},
-  ...equipCovenants.value.map((cov) => ({value: cov, label: cov})),
+  ...equipCovenants.value.map(covenantOption),
 ]);
 const craft = computed(() => analyzeCraftMaterials(selectedMaterials.value));
 const craftStatuses = computed(() => craftStatusByEquipment(craft.value));
@@ -412,7 +408,7 @@ const equipmentGroups = computed(() => {
         <div class="op-tier-row">
           <SubTabs
             v-model="state.opTier"
-            :items="opTierTabs"
+            :items="tierTabs"
             :level="3"
             inline
             overflow="scroll"

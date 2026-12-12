@@ -2,13 +2,14 @@
  * 阵容分享一图流海报：战术档案风格头部、干员配装卡片阵列、策略与图文配装胶囊、编号运营要点、盟约进度条与高清扫码导入区。
  * 所有素材均来自同源 assets/，Canvas 不受跨域污染，可直接导出高清 PNG 或写入剪贴板。
  */
+import {covenantTint} from '../ui/entityColors.ts';
 import {
   PLAN_OPERATOR,
   SEASON_META,
   STRATEGY,
+  TIERS,
   TIER_LABELS,
   buildByName,
-  covenantColor,
   isRetiredPlanOperator,
   resolveOperatorSkill,
 } from '../../../data/index.ts';
@@ -41,15 +42,8 @@ const OP_GAP_Y = 9;
 const QR_MIN = 156;
 const QR_MODULE = 2;
 
-const TIER = [
-  '#7a8b88',
-  '#474b52',
-  '#636954',
-  '#415865',
-  '#615978',
-  '#74623e',
-  '#6a381f',
-];
+// 部分系统的 Canvas 字体缺少 Ⅰ–Ⅵ 字形，转成等价的拉丁字母后仍按罗马数字显示。
+const POSTER_TIER_LABELS = TIER_LABELS.map((label) => label.normalize('NFKC'));
 const FONT = '"Noto Sans SC","Microsoft YaHei",sans-serif';
 const NUM_FONT = '"JetBrains Mono","DIN Alternate","Noto Sans SC",sans-serif';
 
@@ -225,6 +219,15 @@ async function drawPlanImage(
   plan: Plan,
   link: string,
 ): Promise<Blob | null> {
+  // Canvas 不能直接读取 var()，导出时取一次页面上的等阶色及白字角标底色。
+  const theme = getComputedStyle(document.documentElement);
+  const tierColors = new Map(
+    TIERS.map((tier) => {
+      const color = theme.getPropertyValue(`--t${tier}`).trim() || INK2;
+      const badge = theme.getPropertyValue(`--t${tier}-label`).trim() || color;
+      return [tier, {color, badge}] as const;
+    }),
+  );
   const stats = covenantStats(plan.ops, plan.layers);
   const activeStats = stats.filter((s) => s.active);
   const cost = planCost(plan.ops);
@@ -232,9 +235,9 @@ async function drawPlanImage(
 
   const icon = effectivePlanIcon(plan);
   const primaryAccent = activeStats.length
-    ? covenantColor(activeStats[0].name, DEFAULT_ACCENT)
+    ? covenantTint(activeStats[0].name)
     : icon?.kind === 'covenant'
-      ? covenantColor(icon.name, DEFAULT_ACCENT)
+      ? covenantTint(icon.name)
       : DEFAULT_ACCENT;
 
   const qr = canShareViaQr(link)
@@ -327,7 +330,7 @@ async function drawPlanImage(
     heroCovPills.push({
       name: s.name,
       label,
-      color: covenantColor(s.name, TEAL),
+      color: covenantTint(s.name),
       bonus: s.bonusActive,
       icon: covImages[idx],
       w,
@@ -358,7 +361,7 @@ async function drawPlanImage(
       const tier = PLAN_OPERATOR[a]?.tier ?? 0;
       const label = isRetiredPlanOperator(a)
         ? '已离池'
-        : (TIER_LABELS[tier] ?? tier);
+        : (POSTER_TIER_LABELS[tier] ?? tier);
       return `${a}(${label}) → 替 ${slot.name}`;
     }),
   );
@@ -735,7 +738,7 @@ async function drawPlanImage(
       const cx = X0 + col * (OP_W + OP_GAP_X);
       const cy = y + row * (OP_H + OP_GAP_Y);
       const tier = PLAN_OPERATOR[slot.name]?.tier ?? 0;
-      const tierColor = TIER[tier] ?? TIER[0];
+      const tierColor = tierColors.get(tier)?.color ?? INK2;
 
       // 干员迷你卡底框
       round(ctx, cx, cy, OP_W, OP_H, 10);
@@ -776,13 +779,13 @@ async function drawPlanImage(
       }
 
       // 左上角等阶角标与核心星标
-      ctx.fillStyle = 'rgba(15, 23, 32, 0.72)';
+      ctx.fillStyle = tierColors.get(tier)?.badge ?? tierColor;
       round(ctx, avX + 2, avY + 2, 20, 15, 4);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.font = `700 10.5px ${NUM_FONT}`;
+      ctx.font = `700 10.5px ${FONT}`;
       ctx.textAlign = 'center';
-      ctx.fillText(TIER_LABELS[tier] ?? '', avX + 12, avY + 13);
+      ctx.fillText(POSTER_TIER_LABELS[tier] ?? '', avX + 12, avY + 13);
       if (slot.core) {
         ctx.fillStyle = '#d97a10';
         round(ctx, avX + 23, avY + 2, 15, 15, 4);
@@ -1100,7 +1103,7 @@ async function drawPlanImage(
   let cy = y + 26;
 
   stats.forEach((s, idx) => {
-    const c = covenantColor(s.name, TEAL);
+    const c = covenantTint(s.name);
     const covIcon = covImages[idx];
     ctx.globalAlpha = s.active ? 1 : 0.52;
 

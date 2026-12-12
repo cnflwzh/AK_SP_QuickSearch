@@ -1,11 +1,9 @@
-import { covenantColor } from '../../data/index.ts';
+import {covenantTint as color} from '../lib/ui/entityColors.ts';
+import {boldNumbers, numberTone} from '../lib/ui/traitText.ts';
 import { esc } from '../lib/ui/dom.ts';
 import { glossaryHtml } from '../lib/ui/glossaryText.ts';
 
-export const color = (name: string): string => covenantColor(name, 'var(--teal)');
-const boldNumbers = (escaped: string): string =>
-  escaped.replace(/\d+(?:\.\d+)?%?/g, '<b>$&</b>');
-
+export {color};
 /** 先按原始数据区分时机和盟约，再渲染数字与词条，避免把 HTML 属性误作正文。 */
 function effectHtml(
   text: string,
@@ -23,8 +21,7 @@ function effectHtml(
     // 【盟约名】已有完整的盟约速览，无须在它里面再放一个词典入口。
     const cls = mode === 'peek' ? 'pk-c'
       : mode === 'roster' && current === label ? 'c on' : 'c';
-    const style = mode === 'effect' ? '' : ` style="--c:${esc(color(label))}"`;
-    return `<em class="${cls}"${style}>${formatEscaped(esc(label))}</em>`;
+    return `<em class="${cls}" style="--c:${esc(color(label))}">${formatEscaped(esc(label))}</em>`;
   }).join('');
 }
 
@@ -58,15 +55,16 @@ export function stackText(trait: string, elite: string, current: string): string
   if (a.length === b.length && a.every((part, i) => i % 2 || part === b[i])) {
     let nextNumber = 1;
     return effectHtml(base, false, 'roster', current, (escaped) =>
-      escaped.replace(/\d+(?:\.\d+)?/g, (value) => {
+      escaped.replace(/\d+(?:\.\d+)?/g, (value, offset: number) => {
+        const tone = numberTone(escaped.slice(0, offset));
         const eliteValue = b[nextNumber];
         nextNumber += 2;
-        return eliteValue === value ? `<b>${value}</b>` : `<b>${value}<s>/</s><u>${eliteValue}</u></b>`;
+        const label = eliteValue === value ? value : `${value}<s>/</s><u>${eliteValue}</u>`;
+        return tone ? `<b class="${tone}">${label}</b>` : `<b>${label}</b>`;
       }),
     );
   }
-  const formatRow = (text: string) => effectHtml(text, false, 'roster', current,
-    (escaped) => escaped.replace(/\d+(?:\.\d+)?/g, '<b>$&</b>'));
+  const formatRow = (text: string) => effectHtml(text, false, 'roster', current);
   return formatRow(base) +
     `<span class="el"><u>${glossaryHtml('精锐', false)}</u> ${formatRow(advanced)}</span>`;
 }

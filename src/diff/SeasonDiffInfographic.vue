@@ -310,7 +310,7 @@ const showEnemyRuleSection = computed(
               type="button"
               class="ig-cov-main"
               @click="onClickCovenantNode(node)">
-              <span class="ig-cov-emblem">
+              <span class="ig-cov-emblem cv-emblem-bg">
                 <img
                   :src="node.iconSrc"
                   alt=""
@@ -775,12 +775,8 @@ const showEnemyRuleSection = computed(
   padding: 4px;
   display: grid;
   place-items: center;
-  background: radial-gradient(
-    circle at 50% 35%,
-    color-mix(in srgb, var(--c, var(--teal)) 45%, #182628),
-    #0d1618
-  );
-  border: 1px solid color-mix(in srgb, var(--c, var(--teal)) 55%, transparent);
+  background: var(--emblem-bg);
+  border: 1px solid color-mix(in srgb, var(--c, var(--ink3)) 55%, transparent);
 }
 .ig-cov-emblem img {
   width: 100%;

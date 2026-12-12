@@ -3,6 +3,7 @@ export type RosterSource = 'fixed' | 'selectable' | 'substitute';
 </script>
 
 <script setup lang="ts">
+import {covenantOption} from '../../lib/ui/entityColors.ts';
 import {computed, ref, watch} from 'vue';
 import {
   ADDITIONAL_OPERATORS,
@@ -338,7 +339,7 @@ const filterCovenants = computed(() =>
 );
 const filterCovenantOptions = computed<readonly SelectOption<string>[]>(() => [
   {value: '', label: '全部盟约'},
-  ...filterCovenants.value.map((name) => ({value: name, label: name})),
+  ...filterCovenants.value.map(covenantOption),
 ]);
 
 const visibleOwnable = computed(() =>

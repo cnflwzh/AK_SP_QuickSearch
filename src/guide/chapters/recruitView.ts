@@ -15,10 +15,9 @@ import {
   operatorEliteCopies,
 } from '../../../data/index.ts';
 import {esc, html, range} from '../../lib/ui/dom.ts';
-import {tokenizeTrait, traitLabel} from '../../lib/ui/traitText.ts';
 import {glossaryHtml} from '../../lib/ui/glossaryText.ts';
 import {avatarSrc} from '../../lib/ui/assets.ts';
-import {op, eq, st, cv, avatar, tierBadge} from '../chips.ts';
+import {op, eq, st, cv, avatar, tierBadge, highlightTrait} from '../chips.ts';
 
 /** Format the selected dispatch mode table with its original upgrade and slot rules. */
 export function dispatchTable(mode: number) {
@@ -46,14 +45,6 @@ function tierStatsTable(out: Record<string, string>) {
       return `<tr><td>${tierBadge(r.tier)}</td><td class="n">${baseCost}</td><td>${r.base}</td><td><b>${r.elite}</b></td></tr>`;
     }).join('');
 }
-
-const highlightTrait = (text: string) =>
-  tokenizeTrait(text).map(part => {
-    const label = esc(traitLabel(part));
-    if (part.kind === 'trigger') return '<span class="tg">' + label + '</span>';
-    if (part.kind === 'num') return '<b>' + label + '</b>';
-    return label;
-  }).join('');
 
 /** Format initial and elite traits for the supplied operator name. */
 export function eliteComparison(name: string) {

@@ -3,6 +3,8 @@ export interface SubTabItem<T extends string | number = string> {
   readonly id: T;
   readonly label: string;
   readonly count?: number | string;
+  /** 等阶色只作用于数字徽标，选中态仍由公共滑块表达。 */
+  readonly tier?: number;
   readonly title?: string;
   readonly disabled?: boolean;
 }
@@ -262,7 +264,12 @@ function onKeydown(event: KeyboardEvent): void {
             select(item.id);
           ">
           <slot name="icon" :item="item" />
-          <span class="subtabs-label">{{ item.label }}</span>
+          <span
+            class="subtabs-label"
+            :class="{'tier-badge': item.tier}"
+            :data-t="item.tier">
+            {{ item.label }}
+          </span>
           <i
             v-if="item.count !== undefined && item.count !== ''"
             class="subtabs-count">
@@ -412,6 +419,14 @@ function onKeydown(event: KeyboardEvent): void {
 
 .subtabs-label {
   min-width: 0;
+}
+
+/* 彩色数字占用原标签的留白，保证窄屏仍能看到六档等阶。 */
+.subtabs .subtabs-track .subtabs-btn:has(.tier-badge) {
+  padding-inline: 6px;
+}
+.subtabs-btn.on .tier-badge {
+  box-shadow: 0 0 0 1px var(--surface);
 }
 
 .subtabs-count {

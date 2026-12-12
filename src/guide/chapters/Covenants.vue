@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {covenantOption} from '../../lib/ui/entityColors.ts';
 import {computed, ref} from 'vue';
 import {
   ADDON_COVENANTS,
@@ -16,14 +17,13 @@ import {
   matchesOperatorTrigger,
 } from '../../../data/index.ts';
 import {round1} from '../../lib/ui/dom.ts';
-import {tokenizeTrait, traitLabel} from '../../lib/ui/traitText.ts';
 import GlossaryText from '../../quickref/components/GlossaryText.vue';
 import Segmented from '../../quickref/components/Segmented.vue';
 import SelectInput, {
   type SelectOption,
 } from '../../quickref/components/SelectInput.vue';
 import SubTabs, {type SubTabItem} from '../../quickref/components/SubTabs.vue';
-import {cv, eq, op} from '../chips.ts';
+import {cv, eq, highlightTrait, op} from '../chips.ts';
 import Markup from '../components/Markup.ts';
 import {iconSvg} from '../icons.ts';
 import {
@@ -53,8 +53,6 @@ const covFilterTabs: readonly SubTabItem<CovenantFilter>[] = [
 const filteredCovenantHtml = computed(() => covenantGrid(covFilter.value));
 const reserveNames = [...RESERVE_COVENANTS];
 
-const traitText = (text: string) =>
-  tokenizeTrait(text).filter(part => part.kind !== 'trigger').map(traitLabel).join('');
 const trigger = ref(4);
 const triggerElite = ref(false);
 const triggerLists = computed(() =>
@@ -91,7 +89,7 @@ const scalableCovenants = Object.keys(COVENANTS).filter(
   (name) => COVENANTS[name].scaling.length,
 );
 const scalableCovenantOptions: readonly SelectOption<string>[] =
-  scalableCovenants.map((name) => ({value: name, label: name}));
+  scalableCovenants.map(covenantOption);
 const covenant = ref(
   scalableCovenants.includes(SEASON_META.defaultCovenant)
     ? SEASON_META.defaultCovenant
@@ -395,7 +393,7 @@ const strategyContent = computed(() => strategies(strategyCategory.value));
         :key="operator.name"
         :data-key="operator.name">
         <Markup :html="op(operator.name, triggerElite ? 'el' : '')" />
-        {{ traitText(triggerElite ? operator.elite : operator.trait) }}
+        <Markup :html="highlightTrait(triggerElite ? operator.elite : operator.trait, true)" />
       </div>
     </div>
   </div>
@@ -502,12 +500,12 @@ const strategyContent = computed(() => strategies(strategyCategory.value));
         <p
           id="cvBase"
           style="font-size: 13px; color: var(--ink2); margin: 12px 0 0">
-          {{ selectedCovenant.effect }}
+          <Markup :html="highlightTrait(selectedCovenant.effect)" />
         </p>
         <p
           id="cvBig"
           style="font-size: 13px; color: var(--ink); margin: 6px 0 0">
-          {{ selectedCovenant.bonus }}
+          <Markup :html="highlightTrait(selectedCovenant.bonus ?? '')" />
         </p>
       </div>
       <svg

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {strategyTint} from '../../lib/ui/entityColors.ts';
 import {computed} from 'vue';
 import {
   OPERATOR,
@@ -95,6 +96,7 @@ function activate(): void {
     :activate="activate"
     v-else-if="kind === 'st'"
     class="st"
+    :style="{'--strategy': strategyTint(STRATEGY[name]?.category ?? '')}"
     :data-key="`st:${name}`"
     :data-st="name">
     <img

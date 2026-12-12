@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import {ref} from 'vue';
-import {SEASON_META} from '../../../data/index.ts';
+import {
+  CORE_COVENANTS,
+  SEASON_META,
+  TIERS,
+  TIER_LABELS,
+} from '../../../data/index.ts';
+import CovenantIcon from '../../quickref/components/CovenantIcon.vue';
+import {ADDON_COLOR, covenantTint} from './entityColors.ts';
 import {
   ABOUT_TIP,
   PURPOSE,
@@ -72,6 +79,39 @@ defineExpose({show});
         </template>
         <p v-if="ABOUT_TIP" class="ab-tip">{{ ABOUT_TIP }}</p>
       </section>
+      <details class="ab-fold">
+        <summary>阵营与等阶配色</summary>
+        <div class="ab-legend">
+          <div>
+            <strong>阵营</strong>
+            看徽记和名称。附加盟约统一用蓝灰色。
+          </div>
+          <div class="ab-legend-row">
+            <span
+              v-for="name in CORE_COVENANTS"
+              :key="name"
+              class="cv"
+              :style="{'--c': covenantTint(name)}">
+              <CovenantIcon :name="name" />
+              {{ name }}
+            </span>
+            <span class="cv" :style="{'--c': ADDON_COLOR}">附加盟约</span>
+          </div>
+          <div>
+            <strong>等阶</strong>
+            干员和装备共用同一套色条与数字角标。★ 表示星级。
+          </div>
+          <div class="ab-legend-row">
+            <span
+              v-for="tier in TIERS"
+              :key="tier"
+              class="tier-badge"
+              :data-t="tier">
+              {{ TIER_LABELS[tier] }}
+            </span>
+          </div>
+        </div>
+      </details>
       <details class="ab-fold" open>
         <summary>更新说明</summary>
         <ol class="ab-timeline">

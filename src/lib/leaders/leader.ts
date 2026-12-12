@@ -6,6 +6,7 @@ import type {
   LeaderDamage,
 } from '../../../data/index.ts';
 import {esc} from '../ui/dom.ts';
+import {boldNumbers} from '../ui/traitText.ts';
 import {glossaryHtml} from '../ui/glossaryText.ts';
 
 const DAMAGE_CLASS: Readonly<Record<LeaderDamage, string>> = {
@@ -28,8 +29,6 @@ export const leaderFx = (
   text: string,
   knownTerms?: ReadonlyMap<string, string>,
 ): string => {
-  const boldNumbers = (escaped: string) =>
-    escaped.replace(/\d+(?:\.\d+)?%?/g, '<b>$&</b>');
   return text.split(/(【[^】]+】|<[^<>]+>|\{[^}]+\})/g).map((part, index) => {
     if (index % 2 === 0) {
       // 速览浮卡只读；仅详情正文接受焦点或点击。
