@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import {TIER_LABELS, type Operator} from '../../../data/index.ts';
+import type {AlternateSuggestion} from '../../lib/recommendation/index.ts';
 import {avatarSrc} from '../../lib/ui/assets.ts';
 import {color} from '../format.ts';
 
 /** 桌面编辑器和小窗面板共同使用的备选按钮；选择与可用性由正在编辑的槽位决定。 */
 defineProps<{
   early: readonly Operator[];
-  alternates: readonly Operator[];
+  alternates: readonly AlternateSuggestion[];
   disabled: (name: string) => boolean;
   borrowed: (name: string) => boolean;
   compact?: boolean;
@@ -15,7 +16,12 @@ const emit = defineEmits<{pick: [name: string]}>();
 </script>
 
 <template>
-  <template v-for="(options, group) in [early, alternates]" :key="group">
+  <template
+    v-for="(options, group) in [
+      early.map((op) => ({op, reasons: []})),
+      alternates,
+    ]"
+    :key="group">
     <template v-if="options.length">
       <span v-if="group === 0 || early.length" class="pl-altpick-sub">
         {{
@@ -24,9 +30,10 @@ const emit = defineEmits<{pick: [name: string]}>();
       </span>
       <div class="pl-pick-g">
         <button
-          v-for="op in options"
+          v-for="{op, reasons} in options"
           :key="op.name"
           type="button"
+          :title="reasons.join(' · ') || undefined"
           :data-t="op.tier"
           :data-op="op.name"
           :disabled="disabled(op.name)"
@@ -44,6 +51,7 @@ const emit = defineEmits<{pick: [name: string]}>();
               需借
             </em>
           </small>
+          <small v-if="reasons.length" class="hint">{{ reasons[0] }}</small>
           <span v-if="!compact" class="dots">
             <u
               v-for="name in op.covenants"

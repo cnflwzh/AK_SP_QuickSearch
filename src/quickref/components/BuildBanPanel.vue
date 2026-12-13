@@ -136,6 +136,7 @@ function saveBan(): void {
           <small>{{ pk.name }}</small>
         </button>
         <span class="g">
+          <i v-for="reason in pk.reasons" :key="reason">{{ reason }}</i>
           <i v-for="c in pk.gains" :key="c" :style="{'--c': color(c)}">
             <CovenantIcon :name="c" />
             {{ c }}

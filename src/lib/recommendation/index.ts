@@ -15,6 +15,7 @@ export {
   recommendRecruits,
 } from './live/runAdvisor.ts';
 export {
+  alternateSuggestions,
   alternatesFor,
   banReplace,
   createLineupEvaluator,
@@ -22,6 +23,7 @@ export {
   suggestions,
 } from './planning.ts';
 export type {
+  AlternateSuggestion,
   BanResult,
   LineupEvaluation,
   LineupEvaluationOptions,

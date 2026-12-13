@@ -10,6 +10,8 @@
     "test": "node --test tests/*.test.mjs",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview --host 127.0.0.1",
+    "recommend:data": "node scripts/recommendation-data.mjs",
+    "recommend:evaluate": "node scripts/recommendation-data.mjs --evaluate",
     "pinyin": "node scripts/gen_pinyin.mjs",
     "sw": "node scripts/build-sw.mjs",
     "lint": "eslint . --max-warnings 0",

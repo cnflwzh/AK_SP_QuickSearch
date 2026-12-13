@@ -70,7 +70,11 @@ import {
   type PlanStage,
 } from '../../lib/plans/model.ts';
 import {settings} from '../../lib/settings/index.ts';
-import {suggestions, alternatesFor} from '../../lib/recommendation/index.ts';
+import {
+  suggestions,
+  alternateSuggestions,
+  isBanned,
+} from '../../lib/recommendation/index.ts';
 import {
   current,
   presets,
@@ -83,6 +87,7 @@ import {
   plan,
   touch,
   runKey,
+  runBanSet,
   runStageKey,
   setRun,
 } from '../planStore.ts';
@@ -438,14 +443,19 @@ function dropEquip(i: number): void {
 }
 /* 备选：主选抓不到时的次级选择。点备选 = 和主选互换（看换人后的盟约），× = 移除 */
 const activeBox = computed(() => (hasAnyBox.value ? operatorBox : undefined));
+// 仅正在编辑的本局阵容套用禁池，避免影响另一个流派的草案。
+const plannerBans = computed(() =>
+  runKey.value === current.value.key ? runBanSet.value : new Set<string>(),
+);
 const altSuggest = computed(() =>
   slot.value && ACTIVE_PLAN_OPERATOR[slot.value.name]
-    ? alternatesFor(
+    ? alternateSuggestions(
         slot.value,
         ops.value,
         8,
         formation.value.layers,
         activeBox.value,
+        {bannedCovenants: plannerBans.value},
       )
     : [],
 );
@@ -456,6 +466,7 @@ const earlyTransitionSuggest = computed(() => {
   return OPERATORS.filter(
     (o) =>
       o.tier <= 2 &&
+      !isBanned(o.name, plannerBans.value) &&
       o.name !== s.name &&
       !inPlan.value.has(o.name) &&
       !s.alt.includes(o.name) &&
@@ -667,6 +678,7 @@ const recs = computed(() =>
         8,
         formation.value.layers,
         activeBox.value,
+        {bannedCovenants: plannerBans.value},
       ),
 );
 const notes = computed(() => equipNotes(ops.value));
@@ -1779,7 +1791,7 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
           class="pl-card pl-rec">
           <h4>
             补谁
-            <span class="hint">加入后跨过的门槛</span>
+            <span class="hint">盟约变化、职能缺口与攻略配合</span>
           </h4>
           <div class="pl-recs">
             <button
@@ -1802,6 +1814,12 @@ const shared = computed(() => plan.value.ops.length - onlyMine.value.size);
                   <em v-if="isOpSub(r.op.name)" class="pl-sub-note">需借</em>
                 </b>
                 <span class="g">
+                  <i
+                    v-for="reason in r.reasons"
+                    :key="reason"
+                    style="--c: var(--teal)">
+                    {{ reason }}
+                  </i>
                   <i
                     v-for="g in r.gains"
                     :key="g.covenant"

@@ -11,6 +11,14 @@ import {
   type Operator,
 } from '../../../data/index.ts';
 import {isBanned, recommendedBuild} from './eligibility.ts';
+import {
+  coverageScores,
+  fieldMask,
+  matchGuides,
+  roleLabels,
+  roleMask,
+  type PlannerContext,
+} from './plannerEvidence.ts';
 export {isBanned, recommendedBuild} from './eligibility.ts';
 import {activePlanOps} from '../plans/activeRoster.ts';
 import {createBoxAffinityScorer} from '../box/insights.ts';
@@ -46,7 +54,9 @@ export interface LineupEvaluation {
   stats: CovenantStat[];
   changes: CovenantChange[];
 }
+/** 补位候选，reasons 是盟约之外的职能与攻略依据。 */
 export interface Suggestion {
+  reasons: string[];
   op: Operator;
   score: number;
   gains: Pick<CovenantChange, 'covenant' | 'kind'>[];
@@ -109,6 +119,8 @@ const COV_RULES = ALL_COVENANTS.map((name) => {
     need: cov.need,
     bonusNeed,
     bonusLayers: bonusNeed ? 0 : bonusLayersOf(cov.bonus),
+    roles: roleMask(cov.roles),
+    bonusRoles: roleMask(cov.bonusRoles),
     countMode: cov.mechanics?.countMode ?? 'members',
     maxCount: cov.mechanics?.maxCount,
     addsCoreCount: cov.mechanics?.addsCoreCount ?? 0,
@@ -185,10 +197,13 @@ function createCountScorer(
   bans: ReadonlySet<string> = new Set(),
   options: LineupEvaluationOptions = {},
   before = covenantStats(ops, layers, options.reserve, options.bannedCovenants),
-): (counts: Uint8Array) => number {
+  coverage?: readonly number[],
+): (counts: Uint8Array, roles?: number) => number {
   const main = evaluationGoal(ops, bans, options.goal);
   const build =
-    options.build === undefined && main ? recommendedBuild(main.covenant) : options.build;
+    options.build === undefined && main
+      ? recommendedBuild(main.covenant)
+      : options.build;
   const support = new Set(build?.addons);
   const original = new Map(before.map((stat) => [stat.name, stat]));
   const goals = COV_RULES.map((rule) => {
@@ -228,7 +243,7 @@ function createCountScorer(
             : rule.need,
     };
   });
-  return (counts) => {
+  return (counts, roles = 0) => {
     let score = 0;
     let extraCoreCount = 0;
     for (const booster of CORE_BOOSTERS) {
@@ -255,6 +270,10 @@ function createCountScorer(
           ? count >= goal.bonusNeed
           : goal.bonusLayers > 0 &&
             (layers[goal.name] ?? 0) >= goal.bonusLayers);
+      if (coverage && active) {
+        roles |= goal.roles;
+        if (bonus) roles |= goal.bonusRoles;
+      }
       score += (active ? goal.activation : 0) + (bonus ? goal.bonus : 0);
       score += (goal.progress * Math.min(count, goal.target)) / goal.target;
       // 尚未开出任何新效果的中间位仍保留大部分主轴分；跨到强化门槛时恢复全部分数。
@@ -262,7 +281,7 @@ function createCountScorer(
         score -= 30 * (count - goal.need);
       }
     }
-    return score;
+    return score + (coverage?.[roles] ?? 0);
   };
 }
 
@@ -336,7 +355,9 @@ export function createLineupEvaluator(
   const bans = options.bannedCovenants ?? new Set<string>();
   const goal = evaluationGoal(ops, bans, options.goal);
   const build =
-    options.build === undefined && goal ? recommendedBuild(goal.covenant) : options.build;
+    options.build === undefined && goal
+      ? recommendedBuild(goal.covenant)
+      : options.build;
   const scoreCounts = createCountScorer(
     ops,
     layers,
@@ -358,7 +379,9 @@ export function createLineupEvaluator(
     const changes = changedCovenants(before, stats, goal);
     const carrierGain = carrierCount(next) - initialCarriers;
     const score =
-      scoreCounts(lineupCounts(next, reserve)) - initial + carrierGain * carryWeight;
+      scoreCounts(lineupCounts(next, reserve)) -
+      initial +
+      carrierGain * carryWeight;
     const improves =
       score > 0 &&
       (carrierGain > 0 ||
@@ -373,60 +396,160 @@ export function createLineupEvaluator(
   };
 }
 
-/** 返回加入后改善整队盟约的干员；layers 使用当前方案层数，传入 box 时同分优推可用/已练干员。 */
+// 留出评估时也要隔离主轴目标、核心输出和附加偏好，不能从全局预设偷看到答案。
+function planningOptions(
+  ops: readonly PlanOp[],
+  bans: ReadonlySet<string>,
+  context: PlannerContext,
+): LineupEvaluationOptions {
+  const options: LineupEvaluationOptions = {bannedCovenants: bans};
+  if (context.references) {
+    const main = inferPrimaryCovenant(
+      ops.filter((slot) => !isBanned(slot.name, bans)),
+    );
+    if (main && !context.references.some((guide) => guide.name === main)) {
+      options.goal = {covenant: main, target: 6};
+      options.build = null;
+    }
+  }
+  return options;
+}
+
+/** 加人后比较盟约、基础职能和攻略配合。传入本局禁池时忽略缺席者，Box 只影响同分顺序。 */
 export function suggestions(
   ops: readonly PlanOp[],
   limit = 8,
   layers: Layers = {},
   box?: Readonly<OperatorBox>,
+  context: PlannerContext = {},
 ): Suggestion[] {
   if (ops.length >= MAX_OPS) return [];
+  const bans = context.bannedCovenants ?? new Set<string>();
+  const field = activePlanOps(ops).filter((slot) => !isBanned(slot.name, bans));
   const taken = new Set(ops.map((slot) => slot.name));
-  const evaluate = createLineupEvaluator(ops, layers);
+  const evaluate = createLineupEvaluator(
+    field,
+    layers,
+    planningOptions(field, bans, context),
+  );
+  const match = matchGuides(field, bans, context);
+  const balanced = context.mode !== 'covenants';
+  const initial = fieldMask(field, covenantStats(field, layers, [], bans));
+  const coverage = coverageScores(initial);
   const boxAffinity = createBoxAffinityScorer(box);
-  return OPERATORS.filter((op) => !taken.has(op.name))
-    .map((op) => ({op, evaluation: evaluate([...ops, newSlot(op.name)])}))
-    .filter(({evaluation}) => evaluation.improves)
-    .map(({op, evaluation}) => ({
-      op,
-      score: evaluation.score,
-      boxScore: boxAffinity(op),
-      gains: evaluation.changes.map(({covenant, kind}) => ({
-        covenant,
-        kind,
-      })),
-    }))
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        b.boxScore - a.boxScore ||
-        a.op.tier - b.op.tier ||
-        OP_INDEX.get(a.op.name)! - OP_INDEX.get(b.op.name)!,
-    )
+  const candidates = OPERATORS.filter(
+    (op) => !taken.has(op.name) && !isBanned(op.name, bans),
+  ).flatMap((op) => {
+    const next = [...field, newSlot(op.name)];
+    const evaluation = evaluate(next);
+    const roles = balanced ? fieldMask(next, evaluation.stats) : initial;
+    const guide = match(op.name);
+    const score =
+      evaluation.score + (coverage[roles] - coverage[initial]) + guide.score;
+    // 早期不因泛用职能把无关干员塞满名单，成型阶段允许只补真实缺口。
+    const fillsGap = field.length >= 4 && (roles & ~initial) !== 0;
+    if (score <= 0 || (!evaluation.improves && !fillsGap && guide.score < 16))
+      return [];
+    const reasons = roleLabels(initial, roles);
+    if (guide.reason) reasons.push(guide.reason);
+    return [
+      {
+        op,
+        score,
+        filled: roles & ~initial,
+        reasons,
+        boxScore: boxAffinity(op),
+        gains: evaluation.changes.map(({covenant, kind}) => ({
+          covenant,
+          kind,
+        })),
+      },
+    ];
+  });
+  const compare = (
+    a: (typeof candidates)[number],
+    b: (typeof candidates)[number],
+  ) =>
+    b.score - a.score ||
+    b.boxScore - a.boxScore ||
+    a.op.tier - b.op.tier ||
+    OP_INDEX.get(a.op.name)! - OP_INDEX.get(b.op.name)!;
+  candidates.sort(compare);
+  // 同一缺口保留一个首选和一个备选的完整加分，避免整页都在补同一个职能。
+  // 同分者共享名次，Box 只在并列时影响先后，不改变分数。
+  if (balanced && field.length >= 4) {
+    const seen = new Map<number, Set<number>>();
+    for (const item of candidates) {
+      if (!item.filled) continue;
+      const ranks = seen.get(item.filled) ?? new Set<number>();
+      ranks.add(item.score);
+      seen.set(item.filled, ranks);
+      if (ranks.size > 2) item.score -= coverage[item.filled];
+    }
+    candidates.sort(compare);
+  }
+  return candidates
+    .filter((item) => item.score > 0)
     .slice(0, limit)
-    .map(({op, score, gains}) => ({op, score, gains}));
+    .map(({op, score, gains, reasons}) => ({op, score, gains, reasons}));
 }
 
-/** 在原位置实际换人后评价整队，计入该位置装备；优先保住成型盟约，再比较备选、特质类型、账号可用性与等阶。 */
-export function alternatesFor(
+/** 备选带上换人后确实能补回的基础职能及最匹配的攻略依据。 */
+export interface AlternateSuggestion {
+  op: Operator;
+  reasons: string[];
+}
+
+/** 按原位装备模拟实际替换，排除主选、已选备选和禁池，返回最多 limit 个候选及理由。 */
+export function alternateSuggestions(
   slot: PlanOp,
   ops: readonly PlanOp[],
   limit = 8,
   layers: Layers = {},
   box?: Readonly<OperatorBox>,
-): Operator[] {
+  context: PlannerContext = {},
+): AlternateSuggestion[] {
   if (!ACTIVE_PLAN_OPERATOR[slot.name]) return [];
-  const taken = new Set([...ops.map((op) => op.name), ...slot.alt]);
-  const evaluate = createCountScorer(ops, layers);
+  const bans = context.bannedCovenants ?? new Set<string>();
+  const taken = new Set([slot.name, ...ops.map((op) => op.name), ...slot.alt]);
+  const without = activePlanOps(ops).filter(
+    (s) => s.name !== slot.name && !isBanned(s.name, bans),
+  );
+  const field = [...without, slot];
+  const initial = fieldMask(field, covenantStats(field, layers));
+  const remaining = fieldMask(
+    without,
+    covenantStats(without, layers, [], bans),
+  );
+  const coverage =
+    context.mode === 'covenants' ? undefined : coverageScores(initial);
+  const match = matchGuides(without, bans, context);
+  const evaluate = createCountScorer(
+    field,
+    layers,
+    bans,
+    planningOptions(field, bans, context),
+  );
   const boxAffinity = createBoxAffinityScorer(box);
-  return OPERATORS.filter((op) => !taken.has(op.name))
+  return OPERATORS.filter(
+    (op) => !taken.has(op.name) && !isBanned(op.name, bans),
+  )
     .map((op) => {
-      const lineup = ops.map((current) =>
-        current.name === slot.name ? replacement(slot, op.name) : current,
-      );
+      const lineup = [...without, replacement(slot, op.name)];
+      const roles = coverage
+        ? fieldMask(lineup, covenantStats(lineup, layers, [], bans))
+        : remaining;
+      const guide = match(op.name, slot.name);
+      const reasons = roleLabels(remaining, roles, initial);
+      if (guide.reason) reasons.push(guide.reason);
       return {
         op,
-        score: evaluate(lineupCounts(lineup)) + slotAffinity(slot, op),
+        reasons,
+        score:
+          evaluate(lineupCounts(lineup)) +
+          slotAffinity(slot, op) +
+          (coverage?.[roles] ?? 0) +
+          guide.score,
         boxScore: boxAffinity(op),
       };
     })
@@ -437,7 +560,21 @@ export function alternatesFor(
         OP_INDEX.get(a.op.name)! - OP_INDEX.get(b.op.name)!,
     )
     .slice(0, limit)
-    .map((result) => result.op);
+    .map(({op, reasons}) => ({op, reasons}));
+}
+
+/** 兼容只读取干员名单的调用方，排序与带理由的备选相同。 */
+export function alternatesFor(
+  slot: PlanOp,
+  ops: readonly PlanOp[],
+  limit = 8,
+  layers: Layers = {},
+  box?: Readonly<OperatorBox>,
+  context: PlannerContext = {},
+): Operator[] {
+  return alternateSuggestions(slot, ops, limit, layers, box, context).map(
+    ({op}) => op,
+  );
 }
 
 /* ---------- 盟约被 ban ---------- */
@@ -446,6 +583,7 @@ export interface BanPick {
   replaces: string;
   alts: string[];
   gains: string[];
+  reasons: string[];
 }
 export interface BanResult {
   removed: string[];
@@ -458,6 +596,7 @@ type ReplacementCandidate = {
   name: string;
   bit: bigint;
   covenants: number[];
+  roles: number;
   affinity: number;
   boxScore: number;
 };
@@ -465,6 +604,7 @@ type ReplacementSearch = {
   choices: string[];
   counts: Uint8Array;
   used: bigint;
+  roles: number;
   affinity: number;
   boxScore: number;
   score: number;
@@ -477,7 +617,7 @@ const MAX_EXACT_REPLACEMENT_PAIRS = 20_000;
 function finishReplacements(
   beam: readonly ReplacementSearch[],
   candidates: readonly ReplacementCandidate[],
-  evaluate: (counts: Uint8Array) => number,
+  evaluate: (counts: Uint8Array, roles: number) => number,
 ): string[] {
   let bestState = beam[0];
   let bestName = '';
@@ -488,7 +628,9 @@ function finishReplacements(
     for (const candidate of candidates) {
       if (state.used & candidate.bit) continue;
       for (const index of candidate.covenants) counts[index]++;
-      const score = evaluate(counts) + (state.affinity + candidate.affinity);
+      const score =
+        evaluate(counts, state.roles | candidate.roles) +
+        (state.affinity + candidate.affinity);
       for (const index of candidate.covenants) counts[index]--;
       const boxScore = state.boxScore + candidate.boxScore;
       if (score > bestScore || (score === bestScore && boxScore > bestBox)) {
@@ -507,7 +649,7 @@ function finishReplacements(
  * 两个自动空位在 20,000 个有序组合以内遍历完整名单，否则每层保留 24 套阵容。
  * forced 先锁定并预留干员，避免前面的自动推荐抢走后面手选的人；
  * layers 参与强化门槛计算。返回原站位顺序，保留装备，排除被 ban 与重复干员。
- * 此搜索以整队盟约和位置适配度评分，不修改输入。
+ * 整队职能按并集计分。context 可限制参考攻略，禁池始终以 bans 参数为准。不修改输入。
  */
 export function banReplace(
   savedOps: readonly PlanOp[],
@@ -515,6 +657,7 @@ export function banReplace(
   forced: Readonly<Record<string, string>> = {},
   layers: Layers = {},
   box?: Readonly<OperatorBox>,
+  context: PlannerContext = {},
 ): BanResult {
   const ops = activePlanOps(savedOps);
   const banned = new Set(bans);
@@ -531,7 +674,18 @@ export function banReplace(
       })),
     };
   const kept = ops.filter((slot) => !isBanned(slot.name, banned));
-  const evaluate = createCountScorer(ops, layers, banned);
+  const originalStats = covenantStats(ops, layers);
+  const original = fieldMask(ops, originalStats);
+  const coverage =
+    context.mode === 'covenants' ? undefined : coverageScores(original);
+  const evaluate = createCountScorer(
+    ops,
+    layers,
+    banned,
+    planningOptions(ops, banned, context),
+    originalStats,
+    coverage,
+  );
   const boxAffinity = createBoxAffinityScorer(box);
   const taken = new Set(kept.map((slot) => slot.name));
   const assignments = new Map<string, string>();
@@ -560,12 +714,18 @@ export function banReplace(
   const available = OPERATORS.filter(
     (op) => !taken.has(op.name) && !isBanned(op.name, banned),
   );
+  const match = matchGuides(seeded, banned, context);
+  const finalSize = seeded.length + Math.min(available.length, pending.length);
+  // 在循环外算好每个位置的职能，人数评分器再根据组合补入激活的盟约职能。
+  const slotRoles = (slots: readonly PlanOp[]) =>
+    coverage ? fieldMask(slots, [], finalSize) : 0;
   const counts = lineupCounts(seeded);
   let beam: ReplacementSearch[] = [
     {
       choices: [],
       counts,
       used: 0n,
+      roles: slotRoles(seeded),
       affinity: 0,
       boxScore: 0,
       score: evaluate(counts),
@@ -579,13 +739,17 @@ export function banReplace(
       : REPLACEMENT_BEAM;
   let choices: string[] = [];
   for (const [depth, slot] of pending.entries()) {
-    const candidates: ReplacementCandidate[] = available.map((op) => ({
-      name: op.name,
-      bit: OP_BITS[OP_INDEX.get(op.name)!],
-      covenants: slotCovenants(replacement(slot, op.name)),
-      affinity: slotAffinity(slot, op),
-      boxScore: boxAffinity(op),
-    }));
+    const candidates: ReplacementCandidate[] = available.map((op) => {
+      const next = replacement(slot, op.name);
+      return {
+        name: op.name,
+        bit: OP_BITS[OP_INDEX.get(op.name)!],
+        covenants: slotCovenants(next),
+        roles: slotRoles([next]),
+        affinity: slotAffinity(slot, op) + match(op.name, slot.name).score,
+        boxScore: boxAffinity(op),
+      };
+    });
     if (depth === pending.length - 1) {
       choices = finishReplacements(beam, candidates, evaluate);
       break;
@@ -598,13 +762,15 @@ export function banReplace(
         const next = state.counts.slice();
         for (const index of candidate.covenants) next[index]++;
         const affinity = state.affinity + candidate.affinity;
+        const roles = state.roles | candidate.roles;
         expanded.push({
+          roles,
           choices: [...state.choices, candidate.name],
           counts: next,
           used: state.used | candidate.bit,
           affinity,
           boxScore: state.boxScore + candidate.boxScore,
-          score: evaluate(next) + affinity,
+          score: evaluate(next, roles) + affinity,
         });
         added = true;
       }
@@ -615,7 +781,7 @@ export function banReplace(
     const seen = new Map<bigint, Set<string>>();
     beam = [];
     for (const state of expanded) {
-      const signature = state.counts.join(',');
+      const signature = state.roles + '/' + state.counts.join(',');
       const variants = seen.get(state.used) ?? new Set<string>();
       if (variants.has(signature)) continue;
       variants.add(signature);
@@ -649,16 +815,16 @@ export function banReplace(
     ];
   });
   const finalStats = covenantStats(result, layers, [], banned);
+  const finalRoles = fieldMask(result, finalStats);
   const picks = removed.flatMap((slot) => {
     const name = assignments.get(slot.name);
     if (!name) return [];
     const without = result.filter((op) => op.name !== name);
-    const withoutStats = new Map(
-      covenantStats(without, layers, [], banned).map((stat) => [
-        stat.name,
-        stat,
-      ]),
-    );
+    const stats = covenantStats(without, layers, [], banned);
+    const reasons = roleLabels(fieldMask(without, stats), finalRoles, original);
+    const evidence = match(name, slot.name);
+    if (evidence.reason && !taken.has(name)) reasons.push(evidence.reason);
+    const withoutStats = new Map(stats.map((stat) => [stat.name, stat]));
     const gains = finalStats
       .filter(
         (stat) =>
@@ -667,20 +833,28 @@ export function banReplace(
             (stat.bonusActive && !withoutStats.get(stat.name)?.bonusActive)),
       )
       .map((stat) => stat.name);
+    const remainingRoles = slotRoles(without);
     const alternatives = OPERATORS.filter(
       (op) => !selected.has(op.name) && !isBanned(op.name, banned),
     )
-      .map((op) => ({
-        name: op.name,
-        score:
-          evaluate(lineupCounts([...without, replacement(slot, op.name)])) +
-          slotAffinity(slot, op),
-        boxScore: boxAffinity(op),
-      }))
+      .map((op) => {
+        const next = replacement(slot, op.name);
+        return {
+          name: op.name,
+          score:
+            evaluate(
+              lineupCounts([...without, next]),
+              remainingRoles | slotRoles([next]),
+            ) +
+            slotAffinity(slot, op) +
+            match(op.name, slot.name).score,
+          boxScore: boxAffinity(op),
+        };
+      })
       .sort((a, b) => b.score - a.score || b.boxScore - a.boxScore)
       .slice(0, MAX_ALT)
       .map((candidate) => candidate.name);
-    return [{name, replaces: slot.name, alts: alternatives, gains}];
+    return [{name, replaces: slot.name, alts: alternatives, gains, reasons}];
   });
   const active = new Set(
     finalStats.filter((stat) => stat.active).map((stat) => stat.name),
@@ -689,7 +863,7 @@ export function banReplace(
     removed: removed.map((slot) => slot.name),
     picks,
     ops: result,
-    lost: covenantStats(ops, layers)
+    lost: originalStats
       .filter(
         (stat) =>
           stat.active && !banned.has(stat.name) && !active.has(stat.name),

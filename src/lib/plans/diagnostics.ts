@@ -42,7 +42,7 @@ export interface LineupDiagnostics {
   readonly borrowPlan: BorrowPlan;
 }
 
-const ESSENTIAL_ROLES: ReadonlySet<CombatRole> = new Set([
+export const ESSENTIAL_ROLES: ReadonlySet<CombatRole> = new Set([
   '对空',
   '治疗',
   '阻挡',
@@ -184,6 +184,7 @@ function visitCombatSources(
   add: (role: CombatRole, source: string, requiredBody?: Operator) => void,
   addElement?: (element: ElementalCondition, requiredBody?: Operator) => void,
   addConditionalElement?: (op: Operator) => void,
+  fieldSize = field.length,
 ): boolean {
   const artsMembers = new Set<string>();
   let hasDamage = false;
@@ -196,8 +197,7 @@ function visitCombatSources(
     }
     if (stat.bonusActive) {
       for (const role of covenant.bonusRoles ?? []) add(role, stat.name);
-      for (const element of covenant.bonusElements ?? [])
-        addElement?.(element);
+      for (const element of covenant.bonusElements ?? []) addElement?.(element);
     }
   }
 
@@ -210,7 +210,7 @@ function visitCombatSources(
     for (const role of operatorRolesAtElite(op, slot.elite)) {
       if (
         minimumField &&
-        field.length < minimumField.count &&
+        fieldSize < minimumField.count &&
         minimumField.roles.includes(role)
       ) {
         continue;
@@ -249,10 +249,12 @@ function visitCombatSources(
   return hasDamage;
 }
 
-/** 采集实际场上的基础职能及是否有能造成伤害的干员，复用已算好的盟约状态，不涉及 Box 和助战。 */
+/** 采集实际场上的基础职能及是否有能造成伤害的干员，复用已算好的盟约状态。
+ * 分位置预计算时传入整队最终人数 fieldSize，避免少算有人数要求的职能。 */
 export function fieldCombatCoverage(
   ops: readonly PlanOp[],
   stats: readonly CovenantStat[],
+  fieldSize?: number,
 ): {roles: ReadonlySet<CombatRole>; hasDamage: boolean} {
   const roles = new Set<CombatRole>();
   const hasDamage = visitCombatSources(
@@ -261,6 +263,9 @@ export function fieldCombatCoverage(
     (role) => {
       if (ESSENTIAL_ROLES.has(role)) roles.add(role);
     },
+    undefined,
+    undefined,
+    fieldSize,
   );
   return {roles, hasDamage};
 }
