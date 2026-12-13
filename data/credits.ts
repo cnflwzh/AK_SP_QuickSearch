@@ -7,11 +7,11 @@ import type {
 } from './types.ts';
 
 /**
- * 项目说明与数据来源，首次打开时的「关于」弹窗由此生成（src/lib/ui/about.ts）。
+ * 项目说明与数据来源，「关于」弹窗由此生成（src/lib/ui/about.ts）。
  *
  * 新增或更换数据来源时：
  *   1. 在对应赛季 credits 里补一条，写清楚用到了它的哪部分内容
- *   2. 把 aboutVersion 加 1，已看过弹窗的用户下次打开会再看到一次
+ *   2. 把 aboutVersion 加 1，已看过说明的用户下次打开速查页会看到未读标记
  */
 
 export const ABOUT_VERSION = CURRENT_SEASON.credits.aboutVersion;

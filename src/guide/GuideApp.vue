@@ -7,7 +7,6 @@ import {
   reactive,
   ref,
   shallowReactive,
-  watch,
   type Component,
 } from 'vue';
 import {SEASON_META, TIERS} from '../../data/index.ts';
@@ -15,13 +14,17 @@ import {prefersReducedMotion} from '../lib/ui/dom.ts';
 import {whileVisible} from '../lib/ui/visibility.ts';
 import {decodeFragment} from '../lib/runtime/url.ts';
 import {chapterForAnchor, placeholders} from './placeholders.ts';
+import {useSlidingPill} from '../quickref/components/useSlidingPill.ts';
 import {iconSvg} from './icons.ts';
 import Markup from './components/Markup.ts';
 import SkipLink from '../lib/ui/SkipLink.vue';
 import PwaInstallNotice from '../lib/ui/PwaInstallNotice.vue';
 import ViewportSizeBadge from '../lib/ui/ViewportSizeBadge.vue';
 import {settings} from '../lib/settings/store.ts';
-import {recordDiagnosticError, useComponentErrorDiagnostics} from '../lib/runtime/diagnosticErrors.ts';
+import {
+  recordDiagnosticError,
+  useComponentErrorDiagnostics,
+} from '../lib/runtime/diagnosticErrors.ts';
 
 useComponentErrorDiagnostics();
 const props = defineProps<{
@@ -53,9 +56,19 @@ const errors = reactive<Record<string, boolean>>({});
 const pending = new Map<string, Promise<void>>();
 const active = ref('c1');
 const loop = ref<SVGSVGElement>();
-const navWrap = ref<HTMLElement>();
-const navMoreLeft = ref(false);
-const navMoreRight = ref(false);
+const navWrap = ref<HTMLElement | null>(null);
+const {
+  moreLeft: navMoreLeft,
+  moreRight: navMoreRight,
+  updateScrollHints,
+  pill,
+  animated,
+  pillStyle,
+} = useSlidingPill({
+  trackRef: navWrap,
+  activeSelector: 'a.on',
+  activeSource: () => active.value,
+});
 
 const mnemonics = [
   {
@@ -82,13 +95,6 @@ const mnemonics = [
 
 const cleanup: (() => void)[] = [];
 let mounted = true;
-
-function updateNavHints() {
-  const el = navWrap.value;
-  if (!el) return;
-  navMoreLeft.value = el.scrollLeft > 6;
-  navMoreRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 6;
-}
 
 /** Load each chapter once; failed imports remain retryable without replacing siblings. */
 function loadChapter(id: string): Promise<void> {
@@ -153,18 +159,6 @@ function navigate(event: MouseEvent) {
   if (section) backgroundLoad(section.id);
 }
 
-watch(active, (id) => {
-  const bar = navWrap.value;
-  const current = bar?.querySelector<HTMLElement>(`a[href="#${id}"]`);
-  if (!bar || !current) return;
-  const targetLeft =
-    current.offsetLeft - (bar.clientWidth - current.offsetWidth) / 2;
-  bar.scrollTo({
-    left: Math.max(0, targetLeft),
-    behavior: prefersReducedMotion() ? 'instant' : 'smooth',
-  });
-});
-
 onMounted(async () => {
   const sections = Array.from(document.querySelectorAll<HTMLElement>('.chap'));
   const updateActiveSection = () => {
@@ -204,14 +198,13 @@ onMounted(async () => {
       .catch(() => {});
   };
   addEventListener('scroll', updateActiveSection, {passive: true});
-  addEventListener('resize', updateNavHints, {passive: true});
+  addEventListener('resize', updateActiveSection, {passive: true});
   addEventListener('hashchange', onHash);
-  updateNavHints();
   updateActiveSection();
   cleanup.push(() => {
     nearby.disconnect();
     removeEventListener('scroll', updateActiveSection);
-    removeEventListener('resize', updateNavHints);
+    removeEventListener('resize', updateActiveSection);
     removeEventListener('hashchange', onHash);
   });
   if (loop.value) {
@@ -231,7 +224,6 @@ onMounted(async () => {
     for (const section of sections) {
       if (section !== initial) nearby.observe(section);
     }
-    updateNavHints();
     updateActiveSection();
     props.ready();
   } catch (error) {
@@ -275,12 +267,23 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="hero-actions">
-        <a href="#c1" class="btn p hero-cta">开始 3 分钟入门 ▾</a>
-        <a href="/index.html" class="btn hero-cta">
-          打开局内速查
-          <Markup :html="iconSvg('link', 'g-ic sm')" />
+        <a href="#c1" class="btn p hero-cta">
+          开始 3 分钟入门
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            aria-hidden="true">
+            <path d="M8 2v12m-5-5 5 5 5-5" stroke-width="1.6" />
+          </svg>
         </a>
-        <a href="/diff.html" class="btn hero-cta">赛季更新对比</a>
+        <a href="/index.html" class="btn hero-cta">
+          <Markup :html="iconSvg('grid', 'g-ic sm')" />
+          局内速查
+        </a>
+        <a href="/diff.html" class="btn hero-cta">更新对比</a>
       </div>
     </div>
 
@@ -358,7 +361,13 @@ onBeforeUnmount(() => {
         class="wrap"
         id="nav"
         @click="navigate"
-        @scroll.passive="updateNavHints">
+        @scroll.passive="updateScrollHints">
+        <span
+          v-if="pill.visible"
+          class="chapter-indicator"
+          :class="{animated}"
+          :style="pillStyle"
+          aria-hidden="true" />
         <a href="/index.html" class="home">
           <i>◂</i>
           速查页

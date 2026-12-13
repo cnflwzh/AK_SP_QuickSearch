@@ -1,3 +1,4 @@
+import {ADDON_COLOR} from '../lib/ui/entityColors.ts';
 import type {
   Covenant,
   EquipmentCombo,
@@ -280,7 +281,7 @@ function buildCovenantCurves(
           unit: nextMetric.unit,
           condition: nextMetric.condition,
           mode: 'modified',
-          color: nextCov.color || 'var(--teal)',
+          color: nextCov.color || ADDON_COLOR,
           iconSrc: covIcon(nextCov),
           layers: SAMPLE_LAYERS,
           beforeValues,
@@ -304,7 +305,7 @@ function buildCovenantCurves(
           unit: nextMetric.unit,
           condition: nextMetric.condition,
           mode: 'added',
-          color: nextCov.color || 'var(--teal)',
+          color: nextCov.color || ADDON_COLOR,
           iconSrc: covIcon(nextCov),
           layers: SAMPLE_LAYERS,
           beforeValues: null,
@@ -331,7 +332,7 @@ function buildCovenantCurves(
         unit: prevMetric.unit,
         condition: prevMetric.condition,
         mode: 'removed',
-        color: prevCov.color || 'var(--teal)',
+        color: prevCov.color || ADDON_COLOR,
         iconSrc: covIcon(prevCov),
         layers: SAMPLE_LAYERS,
         beforeValues,
@@ -747,7 +748,7 @@ export function buildSeasonDiffInfographic(
       kind: refCov.kind,
       status: entry.status,
       iconSrc: covIcon(refCov),
-      color: refCov.color || 'var(--teal)',
+      color: refCov.color || ADDON_COLOR,
       brief: summarizeCovenantBrief(entry.status, prev, next, entry),
       noteOnly: entry.noteOnly,
     });

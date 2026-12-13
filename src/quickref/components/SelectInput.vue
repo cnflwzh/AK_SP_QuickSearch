@@ -16,6 +16,8 @@ import {prefersReducedMotion} from '../../lib/ui/dom.ts';
 export interface SelectOption<V extends string | number = string> {
   readonly value: V;
   readonly label: string;
+  /** 可选色标。原生选择器仍保留完整文字。 */
+  readonly swatch?: string;
   readonly disabled?: boolean;
 }
 
@@ -563,7 +565,14 @@ defineExpose({focus});
     <!-- 移动端/触屏：统一美化外观，展开调用原生系统选择器 -->
     <template v-if="isCoarse">
       <span class="q-select-trigger" aria-hidden="true">
-        <span class="q-select-text">{{ displayLabel }}</span>
+        <span class="q-select-text">
+          <i
+            v-if="selectedOption?.swatch"
+            class="q-option-color"
+            :style="{backgroundColor: selectedOption.swatch}"
+            aria-hidden="true"></i>
+          {{ displayLabel }}
+        </span>
         <svg
           class="q-select-chev"
           viewBox="0 0 14 14"
@@ -623,7 +632,14 @@ defineExpose({focus});
         :disabled="disabled"
         @click="toggleMenu"
         @keydown="handleTriggerKeydown">
-        <span class="q-select-text">{{ displayLabel }}</span>
+        <span class="q-select-text">
+          <i
+            v-if="selectedOption?.swatch"
+            class="q-option-color"
+            :style="{backgroundColor: selectedOption.swatch}"
+            aria-hidden="true"></i>
+          {{ displayLabel }}
+        </span>
         <svg
           class="q-select-chev"
           viewBox="0 0 14 14"
@@ -678,7 +694,14 @@ defineExpose({focus});
                 ]"
                 @mousedown.prevent
                 @click="pickOption(opt)">
-                <span class="q-select-opt-label">{{ opt.label }}</span>
+                <span class="q-select-opt-label">
+                  <i
+                    v-if="opt.swatch"
+                    class="q-option-color"
+                    :style="{backgroundColor: opt.swatch}"
+                    aria-hidden="true"></i>
+                  {{ opt.label }}
+                </span>
                 <svg
                   v-if="opt.index === selectedIndex"
                   class="q-select-check"
@@ -714,7 +737,14 @@ defineExpose({focus});
               ]"
               @mousedown.prevent
               @click="pickOption(entry.option)">
-              <span class="q-select-opt-label">{{ entry.option.label }}</span>
+              <span class="q-select-opt-label">
+                <i
+                  v-if="entry.option.swatch"
+                  class="q-option-color"
+                  :style="{backgroundColor: entry.option.swatch}"
+                  aria-hidden="true"></i>
+                {{ entry.option.label }}
+              </span>
               <svg
                 v-if="entry.option.index === selectedIndex"
                 class="q-select-check"
@@ -786,6 +816,15 @@ defineExpose({focus});
   gap: 5px;
 }
 
+.q-option-color {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 5px;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent);
+  vertical-align: 0.02em;
+}
 .q-select-text {
   flex: 1 1 auto;
   min-width: 0;

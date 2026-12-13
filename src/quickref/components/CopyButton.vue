@@ -100,7 +100,7 @@ defineExpose({reset});
   transform: scale(0.965);
   transition-duration: 0.06s;
 }
-.copy-btn:not(:disabled):hover {
+.copy-btn:not(:disabled, .copied):hover {
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -124,14 +124,14 @@ defineExpose({reset});
   font-size: 12px;
 }
 .copy-btn.copied {
-  border-color: color-mix(in srgb, var(--teal) 55%, var(--line));
-  background: var(--teal-soft);
-  color: var(--teal);
+  border-color: color-mix(in srgb, var(--success) 55%, var(--line));
+  background: var(--success-soft);
+  color: var(--success);
   font-weight: 600;
 }
 .copy-btn.is-primary.copied {
-  border-color: var(--teal);
-  background: var(--teal);
+  border-color: var(--success);
+  background: var(--success);
   color: var(--accent-ink);
 }
 .copy-btn-ic {

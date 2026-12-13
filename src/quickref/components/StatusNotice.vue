@@ -34,7 +34,7 @@ defineEmits<{dismiss: []}>();
 
 <style scoped>
 .q-notice {
-  --qn-c: var(--teal);
+  --qn-c: var(--info);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -49,18 +49,20 @@ defineEmits<{dismiss: []}>();
   animation: q-notice-in 0.16s ease-out;
 }
 .q-notice.is-info {
-  --qn-c: var(--teal);
+  --qn-c: var(--info);
 }
 .q-notice.is-success {
-  --qn-c: var(--green);
+  --qn-c: var(--success);
 }
-.q-notice.is-warning,
+.q-notice.is-warning {
+  --qn-c: var(--warning);
+}
 .q-notice.is-accent {
   --qn-c: var(--accent);
 }
 .q-notice.is-danger {
-  --qn-c: var(--red);
-  color: var(--red);
+  --qn-c: var(--danger);
+  color: var(--danger);
 }
 .q-notice-body {
   flex: 1;

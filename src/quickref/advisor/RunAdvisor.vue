@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {covenantTint} from '../../lib/ui/entityColors.ts';
 import {
   promotionRewardTier,
   type CandidateSource,
@@ -14,7 +15,6 @@ import {
 import {
   RESERVE_COVENANTS,
   STRATEGY,
-  covenantColor,
 } from '../../../data/index.ts';
 import {equipIconSrc, portraitSrc} from '../../lib/ui/assets.ts';
 import {prefersReducedMotion} from '../../lib/ui/dom.ts';
@@ -500,7 +500,7 @@ function startNewRun(): void {
             class="ra-covenant"
             :class="{inactive: !covenant.active}"
             :data-cv="covenant.name"
-            :style="{'--c': covenantColor(covenant.name, 'var(--teal)')}">
+            :style="{'--c': covenantTint(covenant.name)}">
             <i></i>
             {{ covenant.name }}
             <b>

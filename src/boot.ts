@@ -31,7 +31,7 @@ if (window.top === window && isNewOrigin(location.origin)) {
   import.meta.hot?.dispose(() => recovery.remove());
 }
 
-// 页脚来自静态 HTML。用户可在首屏就绪前点它，让首次点击和首访公告共用一次加载。
+// 用户可以在首屏就绪前点开页脚说明，首次点击和未读状态初始化共用一次加载。
 let aboutReady: Promise<(() => void) | undefined> | undefined;
 function loadAbout() {
   return (aboutReady ??= import('./lib/ui/about.ts')
@@ -46,13 +46,15 @@ function loadAbout() {
       return undefined;
     }));
 }
-const aboutTrigger = document.querySelector('[data-about]');
-const openAbout = () => {
-  void loadAbout().then((show) => show?.());
-};
-aboutTrigger?.addEventListener('click', openAbout);
+// Vue 顶栏可能随窗口尺寸重建，页脚则来自静态 HTML。
+function openAbout(event: MouseEvent): void {
+  if (event.target instanceof Element && event.target.closest('[data-about]')) {
+    void loadAbout().then((show) => show?.());
+  }
+}
+document.addEventListener('click', openAbout);
 import.meta.hot?.dispose(() =>
-  aboutTrigger?.removeEventListener('click', openAbout),
+  document.removeEventListener('click', openAbout),
 );
 
 /** Mount content and controls first; visited-only offline caching starts after first paint. */

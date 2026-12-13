@@ -10,8 +10,8 @@ import {
   OPERATORS,
   SEASON_META,
   TIER_LABELS,
-  covenantColor,
 } from '../../../data/index.ts';
+import {covenantTint} from '../ui/entityColors.ts';
 
 export type ApologyTemplateId = 'apology' | 'application';
 export type ApologyTargetKind = 'operator' | 'covenant' | 'build';
@@ -675,7 +675,7 @@ function buildTargetBadge(state: ApologyFormState): ApologyTargetBadge | null {
         kind: 'operator',
         name: op.name,
         detail: `${TIER_LABELS[op.tier] ?? ''}阶 · ${op.covenants.join(' / ')}`,
-        color: covenantColor(primaryCov, '#b8322a'),
+        color: covenantTint(primaryCov),
       };
     }
     const buildName = state.buildText.trim();
@@ -685,7 +685,7 @@ function buildTargetBadge(state: ApologyFormState): ApologyTargetBadge | null {
         kind: 'covenant',
         name: buildName,
         detail: `${cov.kind === 'core' ? '核心盟约' : '附加盟约'} · ${cov.need} 人激活`,
-        color: covenantColor(buildName, '#b8322a'),
+        color: covenantTint(buildName),
       };
     }
     if (buildName) {
@@ -706,7 +706,7 @@ function buildTargetBadge(state: ApologyFormState): ApologyTargetBadge | null {
       kind: 'operator',
       name: op.name,
       detail: `${TIER_LABELS[op.tier] ?? ''}阶 · ${op.covenants.join(' / ')}`,
-      color: covenantColor(primaryCov, '#b8322a'),
+      color: covenantTint(primaryCov),
     };
   }
   if (state.covenant && Object.hasOwn(COVENANTS, state.covenant)) {
@@ -715,7 +715,7 @@ function buildTargetBadge(state: ApologyFormState): ApologyTargetBadge | null {
       kind: 'covenant',
       name: state.covenant,
       detail: `${cov.kind === 'core' ? '核心盟约' : '附加盟约'} · ${cov.need} 人激活`,
-      color: covenantColor(state.covenant, '#b8322a'),
+      color: covenantTint(state.covenant),
     };
   }
   return null;

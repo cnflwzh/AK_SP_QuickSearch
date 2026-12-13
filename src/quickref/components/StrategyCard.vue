@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {strategyTint} from '../../lib/ui/entityColors.ts';
 import {computed} from 'vue';
 import NavigationLink from './NavigationLink.vue';
 import {cardLocation} from '../../router/navigation.ts';
@@ -24,7 +25,7 @@ const isRec = computed(() => runStrategies.value.all.has(props.strategy.name));
     data-analytics-group="策略卡片"
     :class="['oc', 'st-card', {inplan: isRec}]"
     :data-key="`st:${strategy.name}`"
-    style="--tc: var(--teal)"
+    :style="{'--strategy': strategyTint(strategy.category)}"
     :data-st="strategy.name">
     <div class="h">
       <img
