@@ -146,10 +146,11 @@ const tileTitle = computed(() =>
     </div>
     <span class="tile-name">{{ operator.name }}</span>
     <small v-if="retired" class="retired-label">已离开固定池</small>
-    <span v-else class="dots">
+    <span v-else class="dots" :aria-label="operator.covenants.join('、')">
       <u
         v-for="name in operator.covenants"
         :key="name"
+        :title="name"
         :style="{'--c': color(name)}"></u>
     </span>
   </component>

@@ -2,13 +2,13 @@
  * 教程页实体芯片与徽章生成工具。
  * 保留 data-op / data-eq / data-st / data-cv / data-ld 属性，支持鼠标悬停或触屏长按弹出速览小卡。
  */
+import {covenantTint as color, strategyTint} from '../lib/ui/entityColors.ts';
 import {
   OPERATOR,
   EQUIP,
   STRATEGY,
   LEADER,
   TIER_LABELS,
-  covenantColor,
 } from '../../data/index.ts';
 import {
   avatarSrc,
@@ -20,10 +20,28 @@ import {
   portraitSrc,
   img,
 } from '../lib/ui/assets.ts';
+import {traitNumberTone, tokenizeTrait, traitLabel} from '../lib/ui/traitText.ts';
 import {esc} from '../lib/ui/dom.ts';
 
-/** 盟约色；附加盟约统一用强调色 */
-export const color = (name: string) => covenantColor(name, 'var(--accent)');
+export {color};
+
+/** 教程保留方头括号，按时机分组的列表可隐藏重复的触发词。 */
+export function highlightTrait(text: string, hideTrigger = false): string {
+  return tokenizeTrait(text)
+    .map((part, index, parts) => {
+      const label = esc(traitLabel(part));
+      if (part.kind === 'trigger')
+        return hideTrigger ? '' : `<span class="tg">${label}</span>`;
+      if (part.kind === 'covenant')
+        return `<em class="pk-c" style="--c:${esc(color(part.text))}">${label}</em>`;
+      if (part.kind === 'num') {
+        const tone = traitNumberTone(parts, index);
+        return tone ? `<b class="${tone}">${label}</b>` : `<b>${label}</b>`;
+      }
+      return label;
+    })
+    .join('');
+}
 
 /** 带底色的方形头像（商店、整备区、终盘阵容等） */
 export const avatar = (name: string) => img(avatarSrc(name), 'ava');
@@ -53,7 +71,7 @@ export const portrait = (name: string) => img(portraitSrc(name), '', 88);
 
 export function st(name: string) {
   const safe = esc(name);
-  return `<span class="st" data-key="st:${safe}" data-st="${safe}">${portrait(name)}<b>${STRATEGY[name]?.hp ?? ''}</b>${safe}</span>`;
+  return `<span class="st" style="--strategy:${strategyTint(STRATEGY[name]?.category ?? '')}" data-key="st:${safe}" data-st="${safe}">${portrait(name)}<b>${STRATEGY[name]?.hp ?? ''}</b>${safe}</span>`;
 }
 
 export function cv(name: string) {
@@ -61,7 +79,7 @@ export function cv(name: string) {
   return `<span class="cv" data-key="cv:${safe}" data-cv="${safe}" style="--c:${color(name)}">${covenantIconHtml(name)}${safe}</span>`;
 }
 
-/** 盟约暗底方形徽章（用于流派面板标题与重点展示） */
+/** 盟约专色方形徽章（用于流派面板标题与重点展示） */
 export function emblem(name: string, size = 40) {
   const src = covenantIconSrc(name);
   if (!src) return '';

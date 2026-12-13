@@ -6,6 +6,7 @@
  *   - 卡片用 popover 放进顶层，详情弹窗里的芯片也能正常显示
  * 两个页面共用，只依赖 data/。
  */
+import {covenantTint as color, strategyTint} from './entityColors.ts';
 import {
   ADDITIONAL_OPERATOR,
   OPERATOR,
@@ -18,14 +19,13 @@ import {
   MODES,
   TIER_LABELS,
   TIER_STATS,
-  covenantColor,
   isCoreCovenant,
   resolveOperatorSkill,
   rosterOf,
   type EnemyTerm,
 } from '../../../data/index.ts';
 import {esc, html, wan} from './dom.ts';
-import {tokenizeTrait} from './traitText.ts';
+import {traitNumberTone, tokenizeTrait} from './traitText.ts';
 import {
   findGlossaryTerm,
   GLOSSARY_KIND_LABELS,
@@ -58,17 +58,18 @@ const TOOLTIP_ID = 'quickref-peek';
 
 /* ---------- 内容 ---------- */
 
-const color = (name: string) => covenantColor(name, 'var(--teal)');
-
 /** 效果文本：数字加粗，<时机> 和 【盟约】 上色 */
 const fx = (text: string) =>
   tokenizeTrait(text)
-    .map((part) => {
+    .map((part, index, parts) => {
       const label = esc(part.text);
       if (part.kind === 'trigger') return `<em class="pk-k">${label}</em>`;
       if (part.kind === 'covenant')
         return `<em class="pk-c" style="--c:${esc(color(part.text))}">${label}</em>`;
-      if (part.kind === 'num') return `<b>${label}</b>`;
+      if (part.kind === 'num') {
+        const tone = traitNumberTone(parts, index);
+        return tone ? `<b class="${tone}">${label}</b>` : `<b>${label}</b>`;
+      }
       return label;
     })
     .join('');
@@ -159,7 +160,7 @@ function additionalOperatorCard(name: string, asSubstitute = false): string {
         : '4★ 预备替补';
   const resolved = resolveOperatorSkill(name, {asSubstitute});
   return html`
-    <div class="pk-h" data-t="${stars}">
+    <div class="pk-h" style="--tc:var(--ink3)">
       ${picture(avatarSrc(name))}
       <div>
         <div class="pk-meta">
@@ -228,11 +229,11 @@ function equipmentCard(name: string): string {
 function strategyCard(name: string): string {
   const s = STRATEGY[name];
   return html`
-    <div class="pk-h">
+    <div class="pk-h pk-cvh" style="--c:${strategyTint(s.category)}">
       ${picture(portraitSrc(name), 's')}
       <div>
         <div class="pk-meta">
-          <span>${esc(s.category)}</span>
+          ${isCoreCovenant(s.category) ? covenantTag(s.category) : esc(s.category)}
           <span>
             初始生命
             <b>${s.hp}</b>

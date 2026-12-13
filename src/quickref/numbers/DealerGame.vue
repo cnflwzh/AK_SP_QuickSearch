@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {traitNumberTone} from '../../lib/ui/traitText.ts';
+import {covenantOption} from '../../lib/ui/entityColors.ts';
 import {copyPosterPng} from '../../lib/ui/canvasPoster.ts';
 import {usePosterPreview} from './usePosterPreview.ts';
 import {
@@ -110,11 +112,11 @@ const focusOptions = computed<readonly SelectEntry<string>[]>(() => [
   },
   {
     label: '核心盟约',
-    options: coreOptions.map((name) => ({value: name, label: name})),
+    options: coreOptions.map(covenantOption),
   },
   {
     label: '附加盟约',
-    options: addonOptions.map((name) => ({value: name, label: name})),
+    options: addonOptions.map(covenantOption),
   },
 ]);
 
@@ -427,8 +429,8 @@ function inspectCardDetail(
       <div class="nt-dealer-mistakes-head">
         <div class="nt-dealer-mistakes-summary">
           <strong>本地错题本</strong>
-          <span class="tag r">待复习 {{ activeMistakeList.length }}</span>
-          <span v-if="masteredMistakes > 0" class="tag t">
+          <span class="tag warning">待复习 {{ activeMistakeList.length }}</span>
+          <span v-if="masteredMistakes > 0" class="tag success">
             已掌握 {{ masteredMistakes }}
           </span>
         </div>
@@ -870,7 +872,11 @@ function inspectCardDetail(
                 <span
                   v-for="(seg, sIdx) in card.traitSegments"
                   :key="sIdx"
-                  :class="`seg-${seg.kind}`">
+                  :class="[
+                    `seg-${seg.kind}`,
+                    seg.kind === 'num' && traitNumberTone(card.traitSegments, sIdx),
+                  ]"
+                  :style="seg.kind === 'covenant' ? {'--c': color(seg.text)} : undefined">
                   {{ seg.text }}
                 </span>
               </p>

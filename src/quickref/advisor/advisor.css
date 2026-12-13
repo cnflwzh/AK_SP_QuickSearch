@@ -17,7 +17,8 @@
 .ra-text-button:not(:disabled):hover { text-decoration: underline; }
 .ra-icon-button { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: 0 0 32px; border: 0; border-radius: var(--r-inner); color: var(--ink3); background: transparent; font-size: 21px; }
 .ra-icon-button:hover { background: var(--surface2); color: var(--ink); }
-.ra-danger, .ra-warning { color: var(--red); }
+.ra-danger { color: var(--danger); }
+.ra-warning { color: var(--warning); }
 .ra-muted { color: var(--ink3); font-size: 11px; }
 
 /* ---------- 工具栏：一行控件 + 状态与撤销 ---------- */
@@ -35,8 +36,8 @@
 .ra-pool-button.set { color: var(--accent); }
 .ra-toolbar-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ra-status { min-width: 0; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink3); font-size: 11px; transition: color .2s; }
-.ra-status.fresh { color: var(--teal); }
-.ra-status.ra-warning { color: var(--red); }
+.ra-status.fresh { color: var(--success); }
+.ra-status.ra-warning { color: var(--warning); }
 .ra-toolbar-actions .ra-text-button { min-height: 32px; padding-inline: 4px; font-size: 13px; }
 .ra-undo span { font-size: 15px; }
 .ra-new-run { color: var(--ink2); }
@@ -132,9 +133,9 @@
 .ra-rec-preview { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--ink3); margin-top: 3px; }
 .ra-recommendation details[open] .ra-rec-preview { white-space: normal; }
 .ra-rec-actions { display: flex; align-items: center; gap: 2px; min-height: 52px; padding-right: 4px; }
-.ra-grab { display: inline-grid; place-items: center; min-width: 54px; height: 34px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--teal) 40%, var(--line)); border-radius: var(--r-inner); color: var(--teal); background: var(--surface); font: 600 12px var(--fb); white-space: nowrap; }
-.ra-grab:not(:disabled):hover { background: var(--teal-soft); }
-.ra-recommendation.top .ra-grab { color: #fff; background: var(--teal); border-color: var(--teal); }
+.ra-grab { display: inline-grid; place-items: center; min-width: 54px; height: 34px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); border-radius: var(--r-inner); color: var(--accent); background: var(--surface); font: 600 12px var(--fb); white-space: nowrap; }
+.ra-grab:not(:disabled):hover { background: var(--accent-soft); }
+.ra-recommendation.top .ra-grab { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
 .ra-rec-remove { display: inline-grid; place-items: center; width: 28px; height: 34px; border: 0; border-radius: var(--r-inner); background: transparent; color: var(--ink3); font-size: 17px; }
 .ra-rec-remove:hover { color: var(--red); background: var(--surface); }
 .ra-rec-detail { padding: 0 8px 10px 27px; font-size: 12px; color: var(--ink2); line-height: 1.7; }
@@ -157,7 +158,7 @@
 .ra-pool-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ra-pool-chips button { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink2); background: var(--surface2); font: inherit; font-size: 12px; transition: border-color .15s, background-color .15s; }
 .ra-pool-chips button:hover { border-color: var(--c, var(--accent)); }
-.ra-pool-chips button.banned { border-color: var(--c, var(--accent)); color: var(--c, var(--accent)); background: color-mix(in srgb, var(--c, var(--accent)) 10%, var(--surface)); text-decoration: line-through; --cv-ink: currentColor; }
+.ra-pool-chips button.banned { border-color: var(--danger); color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); text-decoration: line-through; }
 
 /* ---------- 编辑面板 ---------- */
 .ra-inspector { display: grid; gap: 12px; padding: 2px 0; }
@@ -225,8 +226,8 @@
 .ra-picker-actions .btn { min-height: 38px; min-width: 88px; }
 .ra-picker-card { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface2); overflow: hidden; transition: border-color .15s, background-color .15s; }
 .ra-picker-card:focus-within { border-color: var(--accent); }
-.ra-picker-card.owned { border-color: color-mix(in srgb, var(--teal) 45%, var(--line)); }
-.ra-picker-card.chosen { border-color: var(--teal); background: var(--teal-soft); }
+.ra-picker-card.owned { border-color: color-mix(in srgb, var(--success) 45%, var(--line)); }
+.ra-picker-card.chosen { border-color: var(--accent); background: var(--accent-soft); }
 .ra-pick-entity { width: 100%; height: 100%; display: flex; align-items: center; flex-direction: column; gap: 3px; padding: 8px 4px 6px; border: 0; background: transparent; color: var(--ink); font-family: inherit; }
 .ra-pick-entity:not(:disabled):hover { background: var(--accent-soft); }
 .ra-pick-entity:not(:disabled):active { background: color-mix(in srgb, var(--accent) 20%, transparent); }
@@ -234,11 +235,12 @@
 .ra-picker-picture img { width: 100%; height: 100%; border-radius: var(--r-xs); object-fit: cover; }
 .ra-picker-picture :is(i, b) { position: absolute; color: #fff; border-radius: 2px; padding: 0 3px; font: 600 10px/14px var(--fn); }
 .ra-picker-picture i { bottom: 0; left: 0; background: var(--tier-label-bg, var(--tc, var(--teal))); }
-.ra-picker-picture b { top: -3px; right: -6px; background: var(--teal); }
+.ra-picker-picture b { top: -3px; right: -6px; background: var(--success); color: var(--accent-ink); }
+.ra-picker-card.chosen .ra-picker-picture b { background: var(--accent); }
 .ra-pick-entity strong { font-size: 12px; line-height: 17px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ra-pick-entity small { font-size: 10px; color: var(--ink3); line-height: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ra-pick-entity em { font-style: normal; font-size: 10px; line-height: 14px; color: var(--teal); white-space: nowrap; }
-.ra-pick-entity em.warn { color: var(--accent); }
+.ra-pick-entity em.warn { color: var(--warning); }
 .ra-pick-info { position: absolute; top: 3px; left: 3px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink3); font: italic 600 11px/1 Georgia, serif; opacity: .8; }
 .ra-pick-info:hover, .ra-pick-info:focus-visible { opacity: 1; color: var(--teal); border-color: var(--teal); }
 

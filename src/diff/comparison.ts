@@ -1,3 +1,4 @@
+import {ADDON_COLOR} from '../lib/ui/entityColors.ts';
 import type {
   Covenant,
   EntityReplacement,
@@ -328,7 +329,7 @@ function sideCard(
             : undefined;
           return {
             name: c,
-            color: cov?.color || 'var(--teal)',
+            color: cov?.color || ADDON_COLOR,
             iconSrc: cov ? covenantIcon(cov) : '',
             diffState: opposite.includes(c) ? 'same' : direction,
           };
@@ -391,7 +392,7 @@ function sideCard(
         ...base,
         iconKind: 'covenant',
         iconSrc: covenantIcon(c),
-        accentColor: c.color || 'var(--teal)',
+        accentColor: c.color || ADDON_COLOR,
         badges,
       };
     }

@@ -117,6 +117,7 @@ const title = computed(() => {
             <u
               v-for="cov in op.covenants"
               :key="cov"
+              :title="cov"
               :style="{'--c': color(cov)}"></u>
           </span>
         </span>
@@ -262,8 +263,8 @@ const title = computed(() => {
   top: 0;
   padding: 0 4px;
   border-bottom-right-radius: 4px;
-  background: rgba(10, 18, 20, 0.78);
-  color: #f0f4f3;
+  background: var(--tier-label-bg, var(--tc));
+  color: #fff;
   font: 700 10px/1.35 var(--fn);
 }
 .bx-card.rank-borrowed .bx-av {
@@ -311,7 +312,7 @@ const title = computed(() => {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: var(--c, var(--teal));
+  background: var(--c, var(--ink3));
 }
 .bx-card.rank-unborrowed .bx-dots {
   opacity: 0.42;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {covenantTint} from '../../lib/ui/entityColors.ts';
 import type {PlanIcon} from '../../lib/plans/model.ts';
 import {planIconSrc} from '../../lib/ui/assets.ts';
 
@@ -6,7 +7,13 @@ defineProps<{icon?: PlanIcon}>();
 </script>
 
 <template>
-  <span class="plan-emblem" :data-kind="icon?.kind" aria-hidden="true">
+  <span
+    class="plan-emblem cv-emblem-bg"
+    :data-kind="icon?.kind"
+    :style="
+      icon?.kind === 'covenant' ? {'--c': covenantTint(icon.name)} : undefined
+    "
+    aria-hidden="true">
     <img
       v-if="icon"
       :src="planIconSrc(icon)"
@@ -43,11 +50,7 @@ defineProps<{icon?: PlanIcon}>();
   background: #243238;
 }
 .plan-emblem[data-kind='covenant'] {
-  background: radial-gradient(
-    at 50% 30%,
-    color-mix(in srgb, var(--c, var(--teal)) 44%, #182628),
-    #0d1618
-  );
+  background: var(--emblem-bg);
 }
 img {
   width: 100%;

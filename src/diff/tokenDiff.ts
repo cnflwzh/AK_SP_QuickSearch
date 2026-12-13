@@ -1,4 +1,6 @@
+import {ADDON_COLOR} from '../lib/ui/entityColors.ts';
 import type {Covenant} from '../../data/index.ts';
+import {boldNumbers} from '../lib/ui/traitText.ts';
 import {esc} from '../lib/ui/dom.ts';
 
 export interface DiffSegment {
@@ -214,17 +216,17 @@ function formatRichSingleLine(
     .map((part, index) => {
       if (!part) return '';
       if (index % 2 === 0) {
-        return esc(part).replace(/\d+(?:\.\d+)?%?/g, '<b>$&</b>');
+        return boldNumbers(esc(part));
       }
       const label = part.slice(1, -1);
       if (part.startsWith('<')) {
-        const inner = esc(label).replace(/\d+(?:\.\d+)?%?/g, '<b>$&</b>');
+        const inner = boldNumbers(esc(label));
         return `<em class="df-k">&lt;${inner}&gt;</em>`;
       }
       const color =
         (covenants && Object.hasOwn(covenants, label)
           ? covenants[label].color
-          : undefined) || 'var(--teal)';
+          : undefined) || ADDON_COLOR;
       return `<em class="df-c" style="--c:${esc(color)}">${esc(label)}</em>`;
     })
     .join('');

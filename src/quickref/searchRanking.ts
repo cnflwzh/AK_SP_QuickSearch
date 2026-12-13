@@ -358,6 +358,9 @@ type Section =
   | 'trainings'
   | 'bounties';
 
+export type SearchSection = Section | 'glossary';
+export type SearchScope = SearchSection | '';
+
 interface SearchOperatorFilter {
   /** 根据干员名称判断是否属于本局禁池。 */
   isBanned: (name: string) => boolean;
@@ -370,6 +373,7 @@ export function searchResults(
   query: SearchQuery,
   builds: readonly (SearchBuild | IndexedBuild)[] = [],
   operatorFilter?: SearchOperatorFilter,
+  scope: SearchScope = '',
 ) {
   const sections: {
     key: Section;
@@ -480,7 +484,10 @@ export function searchResults(
     bounties,
     glossary: query.text ? searchGlossary(query.text, false) : [],
     order: sections.map((section) => section.key),
-    top: sections.find(({target}) => target)?.target ?? null,
+    // 仅限制回车跳转目标。每组仍要保留总数，术语只有释义，无详情入口。
+    top:
+      sections.find(({key, target}) => target && (!scope || key === scope))
+        ?.target ?? null,
   };
 }
 
@@ -489,7 +496,12 @@ export function topSearchTarget(
   rawQuery: string,
   builds: readonly SearchBuild[] = [],
   operatorFilter?: SearchOperatorFilter,
+  scope: SearchScope = '',
 ): SearchQuickTarget | null {
-  return searchResults(prepareSearchQuery(rawQuery), builds, operatorFilter)
-    .top;
+  return searchResults(
+    prepareSearchQuery(rawQuery),
+    builds,
+    operatorFilter,
+    scope,
+  ).top;
 }
