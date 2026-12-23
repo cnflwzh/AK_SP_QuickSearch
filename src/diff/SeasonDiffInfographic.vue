@@ -71,14 +71,7 @@ const strategyWideLayout = computed(
       data.value.strategyDeltas.length >= 6),
 );
 
-// 逐档数据需要完整表宽，独立敌人补丁放在速览下方，避免藏在侧栏滚动区内。
-const showEnemyTablesFirst = computed(
-  () =>
-    !hasStrategyChanges.value &&
-    data.value.patchNoteItems.some((item) => item.enemyTable),
-);
 const firstRowRight = computed<'strategy' | 'notes' | 'none'>(() => {
-  if (showEnemyTablesFirst.value) return 'none';
   if (hasStrategyChanges.value && !strategyWideLayout.value) return 'strategy';
   if (data.value.patchNoteItems.length > 0) return 'notes';
   return 'none';
@@ -165,9 +158,9 @@ const showEnemyRuleSection = computed(
     </section>
 
     <PatchNotesPanel
-      v-if="showEnemyTablesFirst"
+      v-if="data.enemyTableItems.length"
       layout="tables"
-      :items="data.patchNoteItems"
+      :items="data.enemyTableItems"
       :covenants="comparison.mergedCovenants"
       :reversed="data.reversedNotes"
       @inspect-entity="

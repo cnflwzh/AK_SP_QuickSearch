@@ -279,8 +279,7 @@ export const CREDIT_MILESTONES: readonly CreditMilestone[] =
 export const SOLO_LEVELS: readonly SoloLevel[] =
   CURRENT_SEASON.rules.soloLevels;
 export const TRAINING: readonly TrainingType[] = CURRENT_SEASON.rules.training;
-export const ENEMY_ROUND_UPDATE = CURRENT_SEASON.rules.enemyRoundUpdate;
-export const ENEMY_GEAR_UPDATE = CURRENT_SEASON.rules.enemyGearUpdate;
+export const ENEMY_ADJUSTMENTS = CURRENT_SEASON.rules.enemyAdjustments ?? [];
 export const BOUNTIES: readonly Bounty[] = CURRENT_SEASON.rules.bounties;
 export const ENEMY_GLOSSARY: Readonly<Record<string, EnemyTerm>> =
   CURRENT_SEASON.rules.enemyGlossary;

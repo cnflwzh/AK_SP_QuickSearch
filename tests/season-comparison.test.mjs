@@ -42,10 +42,10 @@ test('12 月 23 日闪断沿用游戏版本，独立分享和正反对比均只�
   assert.equal(to.id, toId);
   assert.equal(from.season.meta.ruleVersion, to.season.meta.ruleVersion);
   assert.deepEqual(from.season.leaderHealth, to.season.leaderHealth);
-  assert.equal(from.season.rules.enemyRoundUpdate, undefined);
+  assert.equal(from.season.rules.enemyAdjustments, undefined);
   assert.ok(
-    to.season.rules.enemyRoundUpdate.text.includes(
-      '第 3～4 回合，敌人生命值降低',
+    to.season.rules.enemyAdjustments.some((item) =>
+      item.text.includes('第 3～4 回合，敌人生命值降低'),
     ),
   );
   const {notes} = collectRangePatchNotes(COMPARISON_VERSIONS, fromId, toId);
@@ -88,9 +88,10 @@ test('敌人调整不显示未变的领袖图表，原补丁仍有真实涨幅',
     });
     const chart = buildSeasonDiffInfographic(diff);
     assert.deepEqual(chart.leaderDeltas, []);
-    assert.equal(
-      chart.patchNoteItems.filter((item) => item.enemyTable).length,
-      2,
+    assert.equal(chart.enemyTableItems.length, 2);
+    assert.deepEqual(
+      chart.patchNoteItems.map((item) => item.id),
+      ['s1-20261223-foresight'],
     );
     assert.ok(
       !chart.macroKpis.some((item) => item.deltaText.includes('10 领袖')),
@@ -107,11 +108,41 @@ test('敌人调整不显示未变的领袖图表，原补丁仍有真实涨幅',
   assert.deepEqual([row.before, row.after], [3940000, 6501000]);
 });
 
+test('任意版本区间按实际条目拆分属性表和修正，不依赖日期、条目顺序或特定组合', () => {
+  const {patchNotes} = COMPARISON_VERSIONS.find(
+    (v) => v.id === 's1@patch-s1-20261223',
+  );
+  const tables = patchNotes
+    .filter((n) => n.enemyTable)
+    .map((n, i) => ({...n, id: 'table-' + i}));
+  const fix = {id: 'other', kind: 'fix', category: 'rules', text: '修正规则'};
+  for (const notes of [
+    [],
+    [fix],
+    [tables[0]],
+    [tables[1]],
+    [tables[1], fix, tables[0]],
+  ]) {
+    const chart = buildSeasonDiffInfographic(
+      buildSeasonVisualComparison(originalS1, originalS1, {patchNotes: notes}),
+    );
+    assert.deepEqual(
+      chart.enemyTableItems.map((n) => n.id),
+      notes.filter((n) => n.enemyTable).map((n) => n.id),
+    );
+    assert.deepEqual(
+      chart.patchNoteItems.map((n) => n.id),
+      notes.filter((n) => !n.enemyTable).map((n) => n.id),
+    );
+    assert.deepEqual(chart.leaderDeltas, []);
+  }
+});
+
 test('闪断攻坚装备按档位保留单位和两组排除名单，公告回合独立登记', () => {
   const {season, patchNotes} = COMPARISON_VERSIONS.find(
     ({id}) => id === 's1@patch-s1-20261223',
   );
-  const {enemyGearUpdate: gear, enemyRoundUpdate: rounds} = season.rules;
+  const [rounds, gear] = season.rules.enemyAdjustments;
   const {rows, excluded} = gear.enemyTable;
   assert.equal(new Set(rows.map(([name]) => name)).size, 12);
   assert.deepEqual(

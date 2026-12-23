@@ -743,9 +743,8 @@ export interface SeasonRules {
   };
   readonly creditMilestones: readonly CreditMilestone[];
   readonly soloLevels: readonly SoloLevel[];
-  /** 公告公布的按回合调整，不与战斗模板或领袖基础生命相乘。 */
-  readonly enemyRoundUpdate?: EnemyAdjustment;
-  readonly enemyGearUpdate?: EnemyAdjustment;
+  /** 敌人页可选的属性调整表，按当前赛季的数据顺序展示。 */
+  readonly enemyAdjustments?: readonly EnemyAdjustment[];
   readonly training: readonly TrainingType[];
   readonly bounties: readonly Bounty[];
   /** 敌人通用名词、异常状态与元素损伤词典 */

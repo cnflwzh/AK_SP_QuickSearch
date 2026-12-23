@@ -2,8 +2,7 @@
 import {computed, ref} from 'vue';
 import {
   BOUNTIES,
-  ENEMY_GEAR_UPDATE,
-  ENEMY_ROUND_UPDATE,
+  ENEMY_ADJUSTMENTS,
   LEADER,
   LEADERS,
   MODES,
@@ -188,18 +187,15 @@ const filteredLeaders = computed(() =>
       :class="{'subtab-panel': !current && !!kindDir}"
       :data-dir="!current ? kindDir || undefined : undefined">
       <details
-        v-if="!current && enemyKind !== 'bounty' && ENEMY_ROUND_UPDATE"
+        v-if="!current && enemyKind !== 'bounty' && ENEMY_ADJUSTMENTS.length"
         class="enemy-round-update">
-        <summary>{{ ENEMY_ROUND_UPDATE.summary }}</summary>
+        <summary>敌人属性调整 · {{ ENEMY_ADJUSTMENTS.length }} 项</summary>
         <div class="enemy-update-body">
-          <EnemyAdjustmentTable
-            :table="ENEMY_ROUND_UPDATE.enemyTable"
-            :label="ENEMY_ROUND_UPDATE.summary" />
-          <template v-if="ENEMY_GEAR_UPDATE">
-            <SectionHeading :title="ENEMY_GEAR_UPDATE.summary" variant="dot" />
+          <template v-for="item in ENEMY_ADJUSTMENTS" :key="item.summary">
+            <SectionHeading :title="item.summary" variant="dot" />
             <EnemyAdjustmentTable
-              :table="ENEMY_GEAR_UPDATE.enemyTable"
-              :label="ENEMY_GEAR_UPDATE.summary" />
+              :table="item.enemyTable"
+              :label="item.summary" />
           </template>
         </div>
       </details>

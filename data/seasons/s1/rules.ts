@@ -118,8 +118,7 @@ const dispatchRows = (
 const creditCaps = {battle: 6250, objectives: 2500, limitedSpend: 8250};
 
 export const S1_RULES: SeasonRules = {
-  enemyRoundUpdate: S1_ENEMY_ROUND_UPDATE,
-  enemyGearUpdate: S1_ENEMY_GEAR_UPDATE,
+  enemyAdjustments: [S1_ENEMY_ROUND_UPDATE, S1_ENEMY_GEAR_UPDATE],
   dealerDecoys: {
     transmute: [
       '雪祀之衣',

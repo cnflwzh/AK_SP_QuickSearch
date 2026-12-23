@@ -39,8 +39,8 @@ const CATEGORY_LABEL: Readonly<Record<DiffCategory, string>> = {
 };
 
 const expanded = ref(false);
-const hasEnemyTable = computed(() =>
-  props.items.some((item) => item.enemyTable),
+const title = computed(() =>
+  props.layout === 'tables' ? '敌人属性调整' : '机制修正与 Bug 修复',
 );
 const PREVIEW_LIMIT = 6;
 const visibleItems = computed(() =>
@@ -51,15 +51,15 @@ const visibleItems = computed(() =>
 </script>
 
 <template>
-  <section class="ig-card" aria-label="版本机制修正与 Bug 修复">
+  <section class="ig-card" :aria-label="title">
     <SectionHeading
-      :title="hasEnemyTable ? '敌人调整与机制修复' : '机制修正与 Bug 修复'"
+      :title="title"
       :count="`${items.length} 项`"
       :desc="
         reversed
           ? '当前为反向查看，下列为较新版本引入的修正'
-          : hasEnemyTable
-            ? '按回合查涨跌，按装备查加成'
+          : layout === 'tables'
+            ? undefined
             : '面板文字外的联机修复、召唤物 AI 与跨系统联动修正'
       "
       accent="var(--teal)"
@@ -70,11 +70,7 @@ const visibleItems = computed(() =>
       <div
         v-for="item in visibleItems"
         :key="item.id"
-        :class="[
-          'pn-item',
-          NOTE_KIND_META[item.kind].cls,
-          {'has-exclusions': item.enemyTable?.excluded},
-        ]">
+        :class="['pn-item', NOTE_KIND_META[item.kind].cls]">
         <div class="pn-head">
           <span :class="['pn-kind', NOTE_KIND_META[item.kind].cls]">
             {{ NOTE_KIND_META[item.kind].label }}
@@ -138,14 +134,9 @@ const visibleItems = computed(() =>
   max-height: none;
   overflow-y: visible;
 }
-@container diff-view (min-width: 680px) {
-  .pn-list.is-tables {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .is-tables .has-exclusions:last-child {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
+.pn-list.is-tables {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: start;
 }
 @container diff-view (max-width: 820px) {
   .pn-list {

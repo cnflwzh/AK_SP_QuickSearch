@@ -220,6 +220,8 @@ export interface SeasonDiffInfographic {
   readonly leaderDeltas: readonly LeaderHpDeltaBar[];
   readonly bountyChanges: readonly BountyDiffChip[];
   readonly ruleChanges: readonly GlobalRuleChangeTag[];
+  /** 按所选版本区间收集的敌人属性表，与普通修正条目分开排版。 */
+  readonly enemyTableItems: readonly PatchNoteShowcaseItem[];
   readonly patchNoteItems: readonly PatchNoteShowcaseItem[];
   readonly reversedNotes: boolean;
   readonly unchangedModules: readonly {
@@ -1297,6 +1299,7 @@ export function buildSeasonDiffInfographic(
   const unchangedModules = moduleBars
     .filter((bar) => bar.totalChanges === 0)
     .map(({id, label}) => ({id, label}));
+  const notes = buildPatchNoteShowcase(comparison);
 
   return {
     headlines,
@@ -1319,7 +1322,8 @@ export function buildSeasonDiffInfographic(
     leaderDeltas,
     bountyChanges,
     ruleChanges,
-    patchNoteItems: buildPatchNoteShowcase(comparison),
+    enemyTableItems: notes.filter((item) => item.enemyTable),
+    patchNoteItems: notes.filter((item) => !item.enemyTable),
     reversedNotes: comparison.reversedNotes,
     unchangedModules,
   };
