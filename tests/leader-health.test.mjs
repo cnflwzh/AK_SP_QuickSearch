@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {FROZEN_SEASON as before} from '../data/comparison/archive/s1-20261202/index.ts';
 import {S1_SEASON as after} from '../data/seasons/s1/index.ts';
+import {DECEMBER_PATCH_NOTES} from '../data/comparison/s1-20261202-formal.ts';
 import {diffSeasons} from '../src/lib/season/diff.ts';
 import {compareLeaderHealth} from '../src/lib/season/leaderHealth.ts';
 import {
@@ -11,6 +12,31 @@ import {
 
 const gunner = (season) =>
   season.leaders.find((leader) => leader.name === '假想敌：铳');
+
+test('联合终极涨幅按 16 种形态等权计算，倍率只对照同版本个人 20 级', () => {
+  const rates = [];
+  for (const leader of after.leaders) {
+    const old = before.leaders.find(({id}) => id === leader.id);
+    const rows = compareLeaderHealth(before, after, old, leader);
+    for (const row of rows.filter((r) => r.modeId === 'mode_multi_abyss')) {
+      const solo = rows.find(
+        (r) => r.modeId === 'mode_single_20' && r.form === row.form,
+      );
+      assert.equal(row.before, solo.before);
+      assert.ok(Math.abs(row.after - solo.after * 1.5) <= 1);
+      rates.push((100 * (row.after - row.before)) / row.before);
+    }
+  }
+  assert.equal(rates.length, 16);
+  assert.equal(Math.min(...rates), 20);
+  assert.equal(Math.max(...rates), 95);
+  const mean = rates.reduce((sum, rate) => sum + rate, 0) / rates.length;
+  const note = DECEMBER_PATCH_NOTES.find((n) =>
+    n.id.endsWith('ultimate-boss-hp'),
+  );
+  assert.ok(note.text.includes(mean.toFixed(1) + '%'));
+  assert.ok(note.text.includes('722 万 → 1407.9 万（+95%）'));
+});
 
 test('12 月实装的铳在联合标准降血、联合终极增血，个人 20 级仍降血', () => {
   const rows = compareLeaderHealth(

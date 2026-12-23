@@ -552,6 +552,13 @@ export type EnemyMobility = '地面' | '飞行';
 export type EnemyAttackRange = '近战' | '远程' | '近远' | '不攻击';
 export type EnemyDamageKind = '物理' | '法术' | '混伤' | '元素' | '无';
 
+/** 同一特训敌人维护前后的战斗力系数，均为配置表原值。 */
+export type TrainingBattleFactor = readonly [
+  enemy: string,
+  before: number,
+  after: number,
+];
+
 export interface TrainingType {
   readonly name: string;
   /** 是否参与开局的随机特训类型抽选。 */
@@ -563,11 +570,8 @@ export interface TrainingType {
   readonly strategy: string;
   /** 本赛季需说明的特训组合、出场时段或入池资格。 */
   readonly poolNote?: string;
-  /** 此次更新有变动的随机敌人战斗力系数，用于展示现行配置。 */
-  readonly battleFactors?: readonly (readonly [
-    enemy: string,
-    factor: number,
-  ])[];
+  /** 此次更新有变动的随机敌人战斗力系数。 */
+  readonly battleFactors?: readonly TrainingBattleFactor[];
   /** 代表敌人或典型机制提示 */
   readonly examples: readonly string[];
   /** 关键机制标签 */

@@ -159,7 +159,7 @@ export const S1_RULES: SeasonRules = {
   training: [
     {
       name: '特异',
-      battleFactors: [['拳师囚犯', 0.8]],
+      battleFactors: [['拳师囚犯', 1, 0.8]],
       randomCandidate: false,
       desc: '输出与承伤都高',
       attackStyle:
@@ -172,8 +172,8 @@ export const S1_RULES: SeasonRules = {
     {
       name: '飞行',
       battleFactors: [
-        ['妖怪MKII', 0.47],
-        ['御4', 0.55],
+        ['妖怪MKII', 0.7, 0.47],
+        ['御4', 0.9, 0.55],
       ],
       randomCandidate: true,
       desc: '大量空中单位',
@@ -187,9 +187,9 @@ export const S1_RULES: SeasonRules = {
     {
       name: '频次',
       battleFactors: [
-        ['明鉴', 0.55],
-        ['身观', 0.3],
-        ['雅气', 0.45],
+        ['明鉴', 0.47, 0.55],
+        ['身观', 0.2, 0.3],
+        ['雅气', 0.3, 0.45],
       ],
       randomCandidate: true,
       desc: '需要一定攻击次数击破',
@@ -202,7 +202,7 @@ export const S1_RULES: SeasonRules = {
     },
     {
       name: '元素',
-      battleFactors: [['骨海漂流体', 0.7]],
+      battleFactors: [['骨海漂流体', 0.4, 0.7]],
       randomCandidate: true,
       desc: '造成元素损伤',
       attackStyle:
@@ -238,14 +238,14 @@ export const S1_RULES: SeasonRules = {
     {
       name: '折射',
       battleFactors: [
-        ['深池伙友卫队', 0.6],
-        ['深池重甲卫士', 1],
-        ['深池暗影术师', 0.7],
-        ['深池方阵战士', 0.7],
-        ['深池侦察队长', 0.86],
-        ['深池重甲卫士队长', 0.95],
-        ['假想敌：镜膜', 0.75],
-        ['深池伙友影刃精英', 0.5],
+        ['深池伙友卫队', 1, 0.6],
+        ['深池重甲卫士', 1.1, 1],
+        ['深池暗影术师', 1, 0.7],
+        ['深池方阵战士', 1, 0.7],
+        ['深池侦察队长', 0.9, 0.86],
+        ['深池重甲卫士队长', 1.1, 0.95],
+        ['假想敌：镜膜', 0.8, 0.75],
+        ['深池伙友影刃精英', 0.6, 0.5],
       ],
       randomCandidate: true,
       desc: '拥有折射',

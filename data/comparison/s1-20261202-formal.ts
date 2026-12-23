@@ -1,42 +1,68 @@
+import {S1_RULES} from '../seasons/s1/rules.ts';
+import {BATTLE_FACTOR_HINT, formatBattleFactor} from '../training.ts';
 import type {PatchNote} from '../types.ts';
 import {S1_DECEMBER_2_PREVIEW} from './s1-20261202.ts';
+
+// 与「敌人 → 普通敌人」共用维护前后原值，按涨跌分列，保留特训组名便于查找。
+const factors = S1_RULES.training.flatMap(({name, battleFactors}) =>
+  (battleFactors ?? []).map((factor) => ({
+    delta: factor[2] - factor[1],
+    line: `${name} · ${formatBattleFactor(factor)}`,
+  })),
+);
+const raised = factors.filter(({delta}) => delta > 0);
+const lowered = factors.filter(({delta}) => delta < 0);
 
 // 静态字段由两份正式数据直接对比。仅补充难以用字段表达的调整和官方日志中的修复。
 export const DECEMBER_PATCH_NOTES: readonly PatchNote[] = [
   {
-    id: 's1-20261202-intensity',
+    id: 's1-20261202-ultimate-boss-hp',
     category: 'rules',
     kind: 'tuning',
-    summary: '部分模拟难度的模拟强度调整',
-    text: '官方公告确认部分模拟难度对应的模拟强度有调整。对照维护前后的实装数据，难度说明和难度系数相同，具体涉及哪些难度、各自调整多少仍待确认。',
+    summary: '联合终极 · 16 种领袖形态生命全部上调 20%～95%',
+    text: '按形态等权计算，平均涨幅约 50.3%。涨幅最大的是「假想敌：管」的隐秘核心，722 万 → 1407.9 万（+95%）。\n普通形态 / 隐秘核心\n胄 +65% / +57.5%，铳 +35% / +35%，管 +57.5% / +95%\n械 +20% / +57.5%，茧 +50% / +35%，鳍 +65% / +32.74%\n其余领袖仅有普通形态。盐风主教昆图斯 +50%，「阿利斯泰尔，帝国余晖」 +57.5%，“萨米的意志” +65%，矩兽 +27.5%。\n维护前，联合终极与个人规程等级 20 的同形态生命相同。维护后，联合终极约为同期个人 20 级的 1.5 倍。以上涨幅已计入个人档的调整，无需再叠加。',
+  },
+  {
+    id: 's1-20261202-solo-boss-hp',
+    category: 'rules',
+    kind: 'tuning',
+    summary: '个人模拟各档与联合标准、险境、绝境的领袖生命涨跌',
+    text: '同一形态在各可挑战档位的涨跌幅一致，取整后略有差异。\n普通形态中，胄、鳍和“萨米的意志”各 +10%，管和「阿利斯泰尔，帝国余晖」各 +5%。铳 −10%，矩兽 −15%，械 −20%。茧和盐风主教昆图斯不变。\n隐秘核心中，管 +30%，胄和械各 +5%，铳和茧各 −10%，鳍约 −11.5%。',
   },
   {
     id: 's1-20261202-enemies',
     category: 'rules',
     kind: 'tuning',
-    summary: '特训敌人池与战斗力系数调整',
-    text: '“左手”泰特斯·白杨移出敌池。妖怪MKII 的战斗力系数从 0.70 调至 0.47，御4 从 0.90 调至 0.55，骨海漂流体从 0.40 调至 0.70。该系数用于敌方配置。',
-  },
-  {
-    id: 's1-20261202-enemy-pool',
-    category: 'rules',
-    kind: 'tuning',
-    summary: '致命与隐匿特训更换随行敌人',
-    text: '致命组新增联合政府军犬pro，移出无畏掷弹兵和神勇的帕拉杜利斯。马特奥的近卫改带军犬，原先携带无畏掷弹兵。假想敌：丛生的普通随行敌人从狂暴凶豕兽换为军犬，精英随行敌人从神勇的帕拉杜利斯换为狂暴凶豕兽。\n注能魂灵法骸从前半场移至后半场，粹影魂灵法骸的抽取权重从 10 降至 0。隐匿组的假想敌：影役改带宿主士兵，原先携带潜伏者。',
+    summary: `特训敌人战斗力系数 · ${raised.length} 种上调`,
+    text: [BATTLE_FACTOR_HINT, ...raised.map(({line}) => line)].join('\n'),
   },
   {
     id: 's1-20261202-enemy-budget',
     category: 'rules',
     kind: 'tuning',
-    summary: '特异、频次与折射特训敌人的战斗力系数调整',
-    text: '特异组：拳师囚犯 1.00 → 0.80。\n频次组：明鉴 0.47 → 0.55、身观 0.20 → 0.30、雅气 0.30 → 0.45。\n折射组：深池伙友卫队 1.00 → 0.60、深池重甲卫士 1.10 → 1.00、深池暗影术师和深池方阵战士均为 1.00 → 0.70、深池侦察队长 0.90 → 0.86、深池重甲卫士队长 1.10 → 0.95、假想敌：镜膜 0.80 → 0.75、深池伙友影刃精英 0.60 → 0.50。',
+    summary: `特训敌人战斗力系数 · ${lowered.length} 种下调`,
+    text: [BATTLE_FACTOR_HINT, ...lowered.map(({line}) => line)].join('\n'),
   },
   {
     id: 's1-20261202-enemy-gear',
     category: 'rules',
     kind: 'tuning',
-    summary: '敌方新增三档攻坚装备效果',
-    text: '攻坚装备 LVIII、LIX、LX 都使适用敌人的攻击力提高 10%，最大生命值依次提高 30%、25%、10%。实装表给出了三档效果，具体对应哪些模拟难度仍待确认。',
+    summary: '敌方新增三档攻坚装备',
+    text: '适用敌人的攻击力均 +10%。最大生命值按装备分别提高，LVIII +30%，LIX +25%，LX +10%。各档对应的模拟难度仍待确认，不能据此推算所有普通敌人的实战涨幅。',
+  },
+  {
+    id: 's1-20261202-intensity',
+    category: 'rules',
+    kind: 'tuning',
+    summary: '部分模拟难度的模拟强度调整',
+    text: '公告确认部分难度的模拟强度有调整。维护前后的难度说明和难度系数相同，涉及哪些档位、各调整多少仍待确认。领袖生命和特训敌人战斗力系数另列。',
+  },
+  {
+    id: 's1-20261202-enemy-pool',
+    category: 'rules',
+    kind: 'tuning',
+    summary: '特训敌人池与随行敌人调整',
+    text: '“左手”泰特斯·白杨移出敌池。致命组新增联合政府军犬pro，移出无畏掷弹兵和神勇的帕拉杜利斯。马特奥的近卫改带军犬，原先携带无畏掷弹兵。假想敌：丛生的普通随行敌人从狂暴凶豕兽换为军犬，精英随行敌人从神勇的帕拉杜利斯换为狂暴凶豕兽。\n注能魂灵法骸从前半场移至后半场，粹影魂灵法骸的抽取权重从 10 降至 0。隐匿组的假想敌：影役改带宿主士兵，原先携带潜伏者。',
   },
   {
     id: 's1-20261202-mech-wave',
@@ -45,13 +71,6 @@ export const DECEMBER_PATCH_NOTES: readonly PatchNote[] = [
     entities: ['假想敌：械'],
     summary: '假想敌：械更换随行敌人',
     text: '挑战假想敌：械及其隐秘核心时，原先出现搏命享受者的波次改为乌萨斯突击者队长。单人和双人的这些关卡都将队长的最大生命设为 24000。',
-  },
-  {
-    id: 's1-20261202-solo-boss-hp',
-    category: 'rules',
-    kind: 'tuning',
-    summary: '个人模拟各档的领袖生命调整',
-    text: '单人模拟各档的领袖生命按以下比例调整（取整后略有差异）。普通形态：假想敌：胄和鳍各 +10%，铳 −10%，管 +5%，械 −20%；矩兽 −15%，阿利斯泰尔，帝国余晖 +5%，“萨米的意志” +10%。\n隐秘核心：胄 +5%，铳 −10%，管 +30%，械 +5%，茧 −10%，鳍约 −11.5%。',
   },
   {
     id: 's1-20261202-gunner-music',

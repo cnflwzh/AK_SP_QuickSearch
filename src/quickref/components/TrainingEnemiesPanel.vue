@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue';
 import {
+  BATTLE_FACTOR_HINT,
   COMBAT_ROLES,
   TRAINING,
+  formatBattleFactor,
   rolesForTraining,
   type CombatRole,
   type TrainingType,
@@ -144,14 +146,13 @@ const activeRoleNotes = computed(() =>
           <p>{{ activeItem.poolNote }}</p>
         </template>
         <template v-if="activeItem.battleFactors?.length">
-          <small>本次调整后的战斗力系数</small>
-          <div class="tr-examples">
-            <span
-              v-for="[enemy, factor] in activeItem.battleFactors"
-              :key="enemy">
-              {{ enemy }} {{ factor }}
+          <small>战斗力系数 · 调整前 → 调整后</small>
+          <div class="tr-factors">
+            <span v-for="factor in activeItem.battleFactors" :key="factor[0]">
+              {{ formatBattleFactor(factor) }}
             </span>
           </div>
+          <p>{{ BATTLE_FACTOR_HINT }}</p>
         </template>
       </div>
 
@@ -397,6 +398,15 @@ const activeRoleNotes = computed(() =>
   font-size: 12.5px;
   line-height: 1.55;
   color: var(--ink);
+}
+.tr-factors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 3px 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .tr-examples {
   display: flex;

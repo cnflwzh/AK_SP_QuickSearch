@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import decemberUpdate from '../data/updates/s1-20261202.json' with {type: 'json'};
+import {formatBattleFactor} from '../data/index.ts';
 import {
   COMPARISON_VERSIONS,
   buildComparisonVersions,
@@ -24,6 +25,27 @@ const originalS1 = COMPARISON_VERSIONS.find(
     season.meta.ruleVersion === decemberUpdate.fromRuleVersion,
 )?.season;
 assert.ok(originalS1, '12 月 2 日更新的原正式快照必须保留');
+
+test('特训系数按旧值计算涨跌，15 种敌人各归入同一补丁的一组', () => {
+  const patch = COMPARISON_VERSIONS.find(
+    ({id}) => id === resolveComparisonAlias('s1@2026-12-02'),
+  );
+  const factors = patch.season.rules.training.flatMap(
+    (group) => group.battleFactors ?? [],
+  );
+  assert.equal(factors.length, 15);
+  assert.equal(new Set(factors.map(([name]) => name)).size, 15);
+  const up = patch.patchNotes.find((n) => n.summary?.includes('4 种上调'));
+  const down = patch.patchNotes.find((n) => n.summary?.includes('11 种下调'));
+  assert.ok(up.text.includes('明鉴 0.47 → 0.55（+17.02%）'));
+  assert.ok(down.text.includes('御4 0.90 → 0.55（−38.89%）'));
+  for (const factor of factors) {
+    const [, before, after] = factor;
+    const text = formatBattleFactor(factor);
+    assert.equal(up.text.includes(text), after > before);
+    assert.equal(down.text.includes(text), after < before);
+  }
+});
 
 test('12 月 2 日预览链接转到正式修订，卡池差异使用独立的旧版快照', () => {
   const previewId = 's1@2026-12-02';

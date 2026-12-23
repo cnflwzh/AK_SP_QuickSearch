@@ -41,6 +41,7 @@ import type {
 } from './types.ts';
 
 export type * from './types.ts';
+export {BATTLE_FACTOR_HINT, formatBattleFactor} from './training.ts';
 
 const byName = <T extends {readonly name: string}>(
   list: readonly T[],
