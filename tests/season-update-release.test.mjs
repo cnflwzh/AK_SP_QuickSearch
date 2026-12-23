@@ -114,6 +114,45 @@ test('正式版本取自游戏活动表和国服客户端，额外的站内修�
   );
 });
 
+test('同版本独立 Patch 必须有匹配的公告、来源与唯一编号，两端线上编号不可混用', () => {
+  const patchId = update.id;
+  const announcementUrl = 'https://ak.hypergryph.com/news/9003';
+  const publication = {sourceSha, ruleVersion: 'v1', patchId};
+  const patch = {
+    ...update,
+    publication,
+    baselineVersion: 'V1',
+    announcementUrl,
+    noticeReviews: [{url: announcementUrl}],
+  };
+  const evidence = {
+    ...report,
+    source: {...report.source, version: 'V1'},
+    baseline: {...report.baseline, version: 'V1'},
+  };
+  validateSourceReport(evidence, patch);
+  for (const invalid of [
+    {...patch, noticeReviews: []},
+    {...patch, fromPatchId: patchId},
+    {...patch, baselineVersion: 'V0'},
+    {...patch, publication: {...publication, patchId: undefined}},
+    {...patch, publication: {...publication, patchId: 'other'}},
+  ])
+    assert.throws(() => validateSourceReport(evidence, invalid));
+  const from = version.latest[0];
+  const to = {...from, patchId};
+  const live = {...version, ruleVersion: 'v1', patchId, latest: [from, to]};
+  validateSiteVersion(live, candidateSha, patch, evidence);
+  for (const stale of [
+    {...live, patchId: undefined},
+    {...live, latest: [to, to]},
+    {...live, latest: [from, from]},
+  ])
+    assert.throws(() =>
+      validateSiteVersion(stale, candidateSha, patch, evidence),
+    );
+});
+
 test('撤下重复修订须对应原补丁、原分享链接和相同的上游来源', () => {
   const original = {...update, maintenanceStart: '2027-05-01T06:00:00+08:00'};
   const correction = {

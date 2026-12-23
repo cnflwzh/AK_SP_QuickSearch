@@ -669,6 +669,8 @@ export interface SeasonMeta {
   readonly title: string;
   readonly guideSubtitle: string;
   readonly ruleVersion: string;
+  /** 游戏版本不变时，独立公告的实装 Patch 通过更新 ID 区分。 */
+  readonly patchId?: string;
   /** 森空岛攻略使用的活动与数据版本，只有匹配时才转入本局规划。 */
   readonly skland?: {readonly season: string; readonly version: string};
   readonly ruleSource: string;
@@ -741,6 +743,9 @@ export interface SeasonRules {
   };
   readonly creditMilestones: readonly CreditMilestone[];
   readonly soloLevels: readonly SoloLevel[];
+  /** 公告公布的按回合调整，不与战斗模板或领袖基础生命相乘。 */
+  readonly enemyRoundUpdate?: EnemyAdjustment;
+  readonly enemyGearUpdate?: EnemyAdjustment;
   readonly training: readonly TrainingType[];
   readonly bounties: readonly Bounty[];
   /** 敌人通用名词、异常状态与元素损伤词典 */
@@ -782,6 +787,30 @@ export type PatchNoteCategory =
 
 export type PatchNoteKind = 'fix' | 'tuning' | 'mechanic';
 
+/** 模拟回合的变动方向或攻坚装备的属性加成，二者没有已公开的逐行对应关系。 */
+export interface EnemyAdjustmentTable {
+  readonly firstColumn: string;
+  readonly rows: readonly (readonly [
+    label: string,
+    hp: string,
+    attack: string,
+    attackSpeed: string,
+    movement: string,
+  ])[];
+  readonly hint: string;
+  readonly excluded?: {
+    readonly all: readonly string[];
+    readonly extraHp: readonly string[];
+  };
+}
+
+/** 表格用于速查，完整文字用于搜索、纯文本展示和公告逐条核对。 */
+export interface EnemyAdjustment {
+  readonly summary: string;
+  readonly text: string;
+  readonly enemyTable: EnemyAdjustmentTable;
+}
+
 /**
  * 静态实体快照无法直接表达的机制修正、Bug 修复或召唤物 AI/数值调优说明。
  * 挂在版本对比目录中，既完整记录季中/跨季更新，又不污染速查主站的静态词条。
@@ -798,6 +827,7 @@ export interface PatchNote {
   readonly summary?: string;
   /** 完整说明，支持 <时机> 与 【盟约】 富文本标记。 */
   readonly text: string;
+  readonly enemyTable?: EnemyAdjustmentTable;
 }
 
 /** 显式声明对位替换关系（如某阶干员 A 替换为 B）；未声明时也会对同阶唯一 1 进 1 出自动配对。 */

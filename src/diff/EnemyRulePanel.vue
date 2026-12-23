@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue';
+import {computed, onMounted, ref} from 'vue';
 import type {LeaderHealthDelta} from '../lib/season/leaderHealth.ts';
 import Segmented from '../quickref/components/Segmented.vue';
 import SectionHeading from '../quickref/components/SectionHeading.vue';
@@ -26,6 +26,14 @@ const emit = defineEmits<{
 const showAllBounties = ref(false);
 const BOUNTY_PREVIEW = 8;
 
+// 分享链接可能在异步图解载入前已完成浏览器的首次锚点定位。
+onMounted(() => {
+  if (location.hash === '#boss-health')
+    document
+      .getElementById('boss-health')
+      ?.scrollIntoView({behavior: 'instant'});
+});
+
 const visibleBounties = computed(() =>
   showAllBounties.value || props.bounties.length <= BOUNTY_PREVIEW
     ? props.bounties
@@ -43,6 +51,13 @@ const formOptions = [
 const selectedMode = ref<LeaderHealthDelta['group']>('multi');
 const selectedForm = ref<LeaderHealthDelta['form']>('normal');
 const allRows = computed(() => props.leaders.flatMap((ld) => ld.health));
+const stableHp = computed(
+  () =>
+    allRows.value.length > 0 &&
+    allRows.value.every(
+      (row) => row.before !== null && row.before === row.after,
+    ),
+);
 const modes = computed(() =>
   modeOptions.filter((m) => allRows.value.some((r) => r.group === m.id)),
 );
@@ -75,11 +90,13 @@ function describeHp(row: LeaderHealthDelta) {
     delta === null ? 'unknown' : delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
   const sign = direction === 'up' ? '+' : '−';
   const percentage =
-    rate === null || delta === 0
+    rate === null
       ? ''
-      : Math.abs(rate) < 0.01
-        ? '<0.01%'
-        : `${sign}${percent.format(Math.abs(rate))}%`;
+      : delta === 0
+        ? '0%'
+        : Math.abs(rate) < 0.01
+          ? '<0.01%'
+          : `${sign}${percent.format(Math.abs(rate))}%`;
   return {
     ...row,
     direction,
@@ -96,6 +113,8 @@ function describeHp(row: LeaderHealthDelta) {
 
 // 个人模拟有许多相邻规程等级。默认给出连续区间的方向，逐档精确数值可展开。
 function directionRanges(rows: ReturnType<typeof describeHp>[]): string {
+  if (rows.length && rows.every((row) => row.direction === 'flat'))
+    return `${rows.length} 档基础生命均持平`;
   const labels = {
     up: '↑ 上调',
     down: '↓ 下调',
@@ -151,17 +170,25 @@ const maxRate = computed(() =>
 
 const totalCount = computed(
   () =>
-    props.leaders.length +
+    props.leaders.filter((leader) => leader.status !== 'unchanged').length +
     props.bounties.length +
     (props.ruleChanges.length ? 1 : 0),
 );
 </script>
 
 <template>
-  <section class="ig-card" aria-label="Boss领袖、悬赏敌人与全局规则变化">
+  <section
+    id="boss-health"
+    class="ig-card"
+    aria-label="Boss领袖、悬赏敌人与全局规则变化">
     <SectionHeading
       title="Boss 领袖、悬赏与赛制规则变化"
-      :count="`${totalCount} 项`"
+      :count="totalCount ? `${totalCount} 项` : `${leaders.length} 名领袖`"
+      :desc="
+        stableHp
+          ? `${allRows.length} 个可出战档位的基础生命持平。回合加成另列。`
+          : undefined
+      "
       accent="var(--red)"
       variant="bar"
       :level="3">
@@ -259,8 +286,12 @@ const totalCount = computed(
                 <td :class="['er-hp-change', `is-${row.direction}`]">
                   <strong>{{ row.difference }}</strong>
                   <small v-if="row.percentage">{{ row.percentage }}</small>
-                  <span v-if="row.rate" class="er-track" aria-hidden="true">
+                  <span
+                    v-if="row.rate !== null"
+                    class="er-track"
+                    aria-hidden="true">
                     <i
+                      v-if="row.rate !== 0"
                       :style="{
                         width: `${(Math.abs(row.rate) / maxRate) * 50}%`,
                       }"></i>
@@ -342,6 +373,9 @@ const totalCount = computed(
 </template>
 
 <style scoped>
+#boss-health {
+  scroll-margin-top: 90px;
+}
 .er-hp {
   container: boss-health / inline-size;
   display: grid;

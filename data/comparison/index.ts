@@ -103,7 +103,7 @@ export function buildComparisonVersions(
         ? entry.label
         : defaultShortLabel);
     return {
-      id: entry.id ?? `${season.meta.id}@${season.meta.ruleVersion}`,
+      id: entry.id ?? revisionKey(season),
       label: entry.label ?? defaultLabel,
       shortLabel: resolvedShortLabel,
       preview: entry.preview,
@@ -193,8 +193,12 @@ export function collectRangeReplacements(
   return {replacements: list, reversed};
 }
 
-const revisionKey = (season: SeasonDefinition) =>
-  `${season.meta.id}@${season.meta.ruleVersion}`;
+// 独立闪断使用自己的 ID。原版及已分享的链接继续使用原有游戏版本号。
+function officialKey(seasonId: string, ruleVersion: string, patchId?: string) {
+  return `${seasonId}@${patchId ? 'patch-' + patchId : ruleVersion}`;
+}
+const revisionKey = ({meta}: SeasonDefinition) =>
+  officialKey(meta.id, meta.ruleVersion, meta.patchId);
 const previewId = (update: SeasonUpdate) => `${update.seasonId}@preview-${update.id}`;
 
 function announcementPreview(
@@ -216,6 +220,7 @@ function announcementPreview(
         ...base.meta,
         id: update.seasonId,
         ruleVersion: update.id,
+        patchId: undefined,
         ruleSource: update.announcementUrl,
       },
       operators: base.operators.filter(({name}) => !departures.has(name)),
@@ -273,11 +278,11 @@ export function buildUpdateComparisonCatalog(
     const rich = richPreviews.get(update.id);
     const published = update.publication;
     if (published) {
-      const formalId = officialIds.get(`${update.seasonId}@${published.ruleVersion}`);
+      const formalId = officialIds.get(officialKey(update.seasonId, published.ruleVersion, published.patchId));
       if (formalId) {
         aliases.set(previewId(update), formalId);
         if (rich) aliases.set(rich.id ?? revisionKey(rich.season), formalId);
-        const base = officialIds.get(`${update.fromSeasonId ?? update.seasonId}@${update.fromRuleVersion}`);
+        const base = officialIds.get(officialKey(update.fromSeasonId ?? update.seasonId, update.fromRuleVersion, update.fromPatchId));
         for (const id of published.mergedComparisonIds ?? []) {
           if (!base || officialIds.has(id) || inputs.some((entry) => entry.id === id) || aliases.has(id))
             throw new Error(`无法将旧对比链接 ${id} 并入 ${formalId}`);
@@ -290,7 +295,8 @@ export function buildUpdateComparisonCatalog(
     if (
       !current ||
       current.meta.id !== (update.fromSeasonId ?? update.seasonId) ||
-      current.meta.ruleVersion !== update.fromRuleVersion
+      current.meta.ruleVersion !== update.fromRuleVersion ||
+      current.meta.patchId !== update.fromPatchId
     ) continue;
     const entry = rich ?? announcementPreview(update, current);
     inputs.push(entry);

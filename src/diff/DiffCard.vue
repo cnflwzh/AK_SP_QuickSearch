@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed} from 'vue';
+import EnemyAdjustmentTable from '../quickref/components/EnemyAdjustmentTable.vue';
 import type {Covenant} from '../../data/index.ts';
 import type {
   DiffCategory,
@@ -582,7 +583,12 @@ function sideIconClass(side: EntitySideSnapshot): string {
                 {{ note.summary }}
               </b>
             </div>
+            <EnemyAdjustmentTable
+              v-if="note.enemyTable"
+              :table="note.enemyTable"
+              :label="note.summary" />
             <div
+              v-else
               class="df-field-text df-note-text"
               v-html="formatDiffPlainHtml(note.text, covenants)"></div>
           </div>
@@ -773,7 +779,12 @@ function sideIconClass(side: EntitySideSnapshot): string {
                 {{ note.summary }}
               </b>
             </div>
+            <EnemyAdjustmentTable
+              v-if="note.enemyTable"
+              :table="note.enemyTable"
+              :label="note.summary" />
             <div
+              v-else
               class="df-field-text df-note-text"
               v-html="formatDiffPlainHtml(note.text, covenants)"></div>
           </div>

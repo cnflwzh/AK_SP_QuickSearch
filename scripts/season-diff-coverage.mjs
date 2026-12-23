@@ -33,23 +33,43 @@ function exactKeys(record, keys, label) {
 
 /** 从差异页自身的版本目录与显示模型构建该次发布的两份正式快照；版本缺失或顺序错误时抛错。 */
 export function buildCoverageComparison(update) {
-  function indexOf(seasonId, ruleVersion) {
+  function indexOf(seasonId, ruleVersion, patchId) {
     return COMPARISON_VERSIONS.findIndex(
       (version) =>
         !version.preview &&
         version.season.meta.id === seasonId &&
-        version.season.meta.ruleVersion === ruleVersion,
+        version.season.meta.ruleVersion === ruleVersion &&
+        version.season.meta.patchId === patchId,
     );
   }
   const fromIndex = indexOf(
     update.fromSeasonId ?? update.seasonId,
     update.fromRuleVersion,
+    update.fromPatchId,
   );
-  const toIndex = indexOf(update.seasonId, update.publication?.ruleVersion);
+  const toIndex = indexOf(
+    update.seasonId,
+    update.publication?.ruleVersion,
+    update.publication?.patchId,
+  );
   if (fromIndex < 0 || toIndex <= fromIndex)
     throw new Error(`${update.id} 在差异页找不到正确顺序的两个正式修订`);
   const from = COMPARISON_VERSIONS[fromIndex];
   const to = COMPARISON_VERSIONS[toIndex];
+  if (update.publication?.patchId) {
+    const published = update.publication;
+    if (
+      published.patchId !== update.id ||
+      toIndex !== fromIndex + 1 ||
+      !from.season.meta.ruleSource.includes(
+        '/blob/' + update.baselineSourceSha + '/',
+      ) ||
+      !to.season.meta.ruleSource.includes('/blob/' + published.sourceSha + '/')
+    )
+      throw new Error(
+        update.id + ' 的 Patch 必须对应相邻正式快照和前后实装来源。',
+      );
+  }
   const {notes} = collectRangePatchNotes(COMPARISON_VERSIONS, from.id, to.id);
   const {replacements} = collectRangeReplacements(
     COMPARISON_VERSIONS,

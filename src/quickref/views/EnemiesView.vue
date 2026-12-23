@@ -2,6 +2,8 @@
 import {computed, ref} from 'vue';
 import {
   BOUNTIES,
+  ENEMY_GEAR_UPDATE,
+  ENEMY_ROUND_UPDATE,
   LEADER,
   LEADERS,
   MODES,
@@ -13,6 +15,7 @@ import {queryText} from '../../router/location.ts';
 import {routeQuery, updateQuery} from '../../router/navigation.ts';
 import {state, useQuickrefActions} from '../state.ts';
 import SelectInput, {type SelectOption} from '../components/SelectInput.vue';
+import SectionHeading from '../components/SectionHeading.vue';
 import StickyToolbar from '../components/StickyToolbar.vue';
 import SubTabs, {
   subTabPanelAttrs,
@@ -20,6 +23,7 @@ import SubTabs, {
   type SubTabItem,
 } from '../components/SubTabs.vue';
 import EmptyState from '../components/EmptyState.vue';
+import EnemyAdjustmentTable from '../components/EnemyAdjustmentTable.vue';
 import LeaderRow from '../components/LeaderRow.vue';
 import {lazyView} from '../../lib/ui/lazyView.ts';
 
@@ -183,6 +187,22 @@ const filteredLeaders = computed(() =>
       v-bind="subTabPanelAttrs('enemy-kind-panel', enemyKind)"
       :class="{'subtab-panel': !current && !!kindDir}"
       :data-dir="!current ? kindDir || undefined : undefined">
+      <details
+        v-if="!current && enemyKind !== 'bounty' && ENEMY_ROUND_UPDATE"
+        class="enemy-round-update">
+        <summary>{{ ENEMY_ROUND_UPDATE.summary }}</summary>
+        <div class="enemy-update-body">
+          <EnemyAdjustmentTable
+            :table="ENEMY_ROUND_UPDATE.enemyTable"
+            :label="ENEMY_ROUND_UPDATE.summary" />
+          <template v-if="ENEMY_GEAR_UPDATE">
+            <SectionHeading :title="ENEMY_GEAR_UPDATE.summary" variant="dot" />
+            <EnemyAdjustmentTable
+              :table="ENEMY_GEAR_UPDATE.enemyTable"
+              :label="ENEMY_GEAR_UPDATE.summary" />
+          </template>
+        </div>
+      </details>
       <template v-if="enemyKind === 'boss'">
         <LeaderDetail v-if="current" :key="current.id" :leader="current" />
         <div
@@ -213,6 +233,25 @@ const filteredLeaders = computed(() =>
 </template>
 
 <style scoped>
+.enemy-round-update {
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font-size: 13px;
+}
+.enemy-round-update > summary {
+  min-height: 36px;
+  padding: 8px 10px;
+  color: var(--teal);
+  font-weight: 600;
+  cursor: pointer;
+}
+.enemy-update-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 10px 8px;
+}
 .enemy-top-bar {
   align-items: center;
   gap: 7px;
@@ -288,6 +327,13 @@ const filteredLeaders = computed(() =>
   }
 }
 @media (max-height: 600px) {
+  .enemy-round-update {
+    margin-bottom: 4px;
+  }
+  .enemy-round-update > summary {
+    min-height: 34px;
+    padding-block: 6px;
+  }
   .enemy-round-cnt {
     display: none;
   }

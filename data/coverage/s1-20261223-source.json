@@ -1,0 +1,29 @@
+[
+  {
+    "section": "rules",
+    "change": "changed",
+    "ids": ["effectBuffInfoDataDict", "effectInfoDataDict"],
+    "targets": [
+      {
+        "note": "s1-20261223-gear",
+        "terms": [
+          "攻坚装备",
+          "LXI",
+          "LXII",
+          "LXIII",
+          "LXIV",
+          "LXV",
+          "LXVI",
+          "LXVII",
+          "LXVIII",
+          "LXIX",
+          "LXX",
+          "LXXI",
+          "LXXII",
+          "攻击速度 +5",
+          "移动速度 +15%"
+        ]
+      }
+    ]
+  }
+]

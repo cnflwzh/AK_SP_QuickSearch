@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {FROZEN_SEASON as before} from '../data/comparison/archive/s1-20261202/index.ts';
-import {S1_SEASON as after} from '../data/seasons/s1/index.ts';
+import {FROZEN_SEASON as after} from '../data/comparison/archive/s1-20261223/index.ts';
 import {DECEMBER_PATCH_NOTES} from '../data/comparison/s1-20261202-formal.ts';
 import {diffSeasons} from '../src/lib/season/diff.ts';
 import {compareLeaderHealth} from '../src/lib/season/leaderHealth.ts';

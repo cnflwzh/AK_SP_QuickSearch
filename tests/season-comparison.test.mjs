@@ -26,6 +26,112 @@ const originalS1 = COMPARISON_VERSIONS.find(
 )?.season;
 assert.ok(originalS1, '12 月 2 日更新的原正式快照必须保留');
 
+test('12 月 23 日闪断沿用游戏版本，独立分享和正反对比均只含本次 Patch', () => {
+  const base = COMPARISON_VERSIONS.find(({season}) => season === originalS1);
+  const fromId = resolveComparisonAlias('s1@2026-12-02');
+  const toId = resolveComparisonAlias('s1@preview-s1-20261223');
+  assert.equal(fromId, 's1@' + decemberUpdate.publication.ruleVersion);
+  assert.equal(toId, 's1@patch-s1-20261223');
+  const {from, to} = latestComparisonPair(
+    COMPARISON_VERSIONS.slice(
+      0,
+      COMPARISON_VERSIONS.findIndex((v) => v.id === toId) + 1,
+    ),
+  );
+  assert.equal(from.id, fromId);
+  assert.equal(to.id, toId);
+  assert.equal(from.season.meta.ruleVersion, to.season.meta.ruleVersion);
+  assert.deepEqual(from.season.leaderHealth, to.season.leaderHealth);
+  assert.equal(from.season.rules.enemyRoundUpdate, undefined);
+  assert.ok(
+    to.season.rules.enemyRoundUpdate.text.includes(
+      '第 3～4 回合，敌人生命值降低',
+    ),
+  );
+  const {notes} = collectRangePatchNotes(COMPARISON_VERSIONS, fromId, toId);
+  assert.deepEqual(notes.map((n) => n.id).sort(), [
+    's1-20261223-foresight',
+    's1-20261223-gear',
+    's1-20261223-rounds',
+  ]);
+  assert.deepEqual(collectRangePatchNotes(COMPARISON_VERSIONS, toId, fromId), {
+    notes,
+    reversed: true,
+  });
+  const old = collectRangePatchNotes(COMPARISON_VERSIONS, base.id, fromId);
+  assert.ok(old.notes.every((n) => !n.id.startsWith('s1-20261223-')));
+  assert.deepEqual(
+    collectRangePatchNotes(COMPARISON_VERSIONS, base.id, toId).notes,
+    [...old.notes, ...notes],
+  );
+});
+
+test('敌人调整的图解保留双方领袖生命明细，持平项不计入改动', () => {
+  const first = COMPARISON_VERSIONS.find(
+    (v) => v.id === resolveComparisonAlias('s1@2026-12-02'),
+  );
+  const patch = COMPARISON_VERSIONS.find(
+    (v) => v.id === 's1@patch-s1-20261223',
+  );
+  for (const [from, to] of [
+    [first, patch],
+    [patch, first],
+  ]) {
+    const {notes, reversed} = collectRangePatchNotes(
+      COMPARISON_VERSIONS,
+      from.id,
+      to.id,
+    );
+    const diff = buildSeasonVisualComparison(from.season, to.season, {
+      patchNotes: notes,
+      reversedNotes: reversed,
+    });
+    const chart = buildSeasonDiffInfographic(diff);
+    assert.equal(chart.leaderDeltas.length, 10);
+    const hp = chart.leaderDeltas.flatMap((leader) => leader.health);
+    assert.equal(hp.length, 364);
+    assert.ok(hp.every((row) => row.before > 0 && row.before === row.after));
+    assert.ok(
+      chart.leaderDeltas.every((leader) => leader.status === 'unchanged'),
+    );
+    assert.ok(
+      !chart.macroKpis.some((item) => item.deltaText.includes('10 领袖')),
+    );
+    assert.ok(!chart.headlines.some((line) => line.includes('假想敌：胄调整')));
+  }
+  const old = buildSeasonDiffInfographic(
+    buildSeasonVisualComparison(originalS1, first.season),
+  );
+  const boss = old.leaderDeltas.find((leader) => leader.name === '假想敌：胄');
+  const row = boss.health.find(
+    (r) => r.form === 'normal' && r.modeId === 'mode_multi_abyss',
+  );
+  assert.deepEqual([row.before, row.after], [3940000, 6501000]);
+});
+
+test('闪断攻坚装备按档位保留单位和两组排除名单，公告回合独立登记', () => {
+  const {season, patchNotes} = COMPARISON_VERSIONS.find(
+    ({id}) => id === 's1@patch-s1-20261223',
+  );
+  const {enemyGearUpdate: gear, enemyRoundUpdate: rounds} = season.rules;
+  const {rows, excluded} = gear.enemyTable;
+  assert.equal(new Set(rows.map(([name]) => name)).size, 12);
+  assert.deepEqual(
+    rows.find(([name]) => name === 'LXIX'),
+    ['LXIX', '+5%', '—', '+5', '+15%'],
+  );
+  assert.equal(excluded.all.length, 5);
+  assert.equal(new Set([...excluded.all, ...excluded.extraHp]).size, 21);
+  assert.deepEqual(
+    rounds.enemyTable.rows.find(([name]) => name === '终极 3～4'),
+    ['终极 3～4', '↓', '—', '↑', '↑'],
+  );
+  const note = patchNotes.find((n) => n.id === 's1-20261223-gear');
+  assert.deepEqual(note.enemyTable, gear.enemyTable);
+  for (const [name, hp] of rows)
+    assert.ok(note.text.includes('攻坚装备' + name + ' 最大生命值 ' + hp));
+});
+
 test('特训系数按旧值计算涨跌，15 种敌人各归入同一补丁的一组', () => {
   const patch = COMPARISON_VERSIONS.find(
     ({id}) => id === resolveComparisonAlias('s1@2026-12-02'),

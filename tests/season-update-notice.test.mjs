@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   extractCoverageNotice,
   fetchCoverageNotices,
+  parseMaintenanceStart,
   parseNewsIndex,
   verifyMaintenance,
 } from '../scripts/season-update-notice.mjs';
@@ -46,6 +47,17 @@ test('卫戍专节、章节外修复和专文各保留可独立核对的原文',
     '随行敌人更换',
     '强度调整',
   ]);
+});
+
+test('闪断更新按公告时间核对，调整列表在闪断补偿前结束', () => {
+  const body = [
+    '<strong>闪断更新时间：</strong><p>2026年12月23日20:30 ~ 20:40 期间</p>',
+    '<p>【卫戍协议调整】</p><p>◆调整敌人生命值</p>',
+    '<p>闪断补偿：合成玉</p><p>发放方式另行通知</p>',
+  ].join('');
+  const html = body + articlePage('9003', '闪断更新公告', body);
+  assert.equal(parseMaintenanceStart(html), '2026-12-23T20:30:00+08:00');
+  assert.deepEqual(extractCoverageNotice(html).lines, ['调整敌人生命值']);
 });
 
 test('正式复核涵盖主公告与更正，公告改写、缺少图片审阅会拦截', async () => {

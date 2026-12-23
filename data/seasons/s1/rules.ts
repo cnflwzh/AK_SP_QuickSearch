@@ -1,4 +1,94 @@
-import type {DispatchLevel, SeasonRules} from '../../types.ts';
+import type {
+  DispatchLevel,
+  EnemyAdjustment,
+  EnemyAdjustmentTable,
+  SeasonRules,
+} from '../../types.ts';
+
+/** 12 月 23 日闪断公告 6237 只确认方向和回合区间。 */
+export const S1_ENEMY_ROUND_UPDATE: EnemyAdjustment = {
+  summary: '12 月 23 日 · 绝境与终极模拟的敌人调整',
+  text: [
+    '绝境模拟第 11～15 回合，敌人生命值提高。',
+    '终极模拟第 3～4 回合，敌人生命值降低。第 5～15 回合，生命值提高。',
+    '终极模拟第 1～15 回合攻击速度提高，第 3～15 回合移动速度提高，第 7～15 回合攻击力提高。',
+    '公告未公布具体幅度。领袖基础生命表没有变化。',
+  ].join('\n'),
+  enemyTable: {
+    firstColumn: '模拟 · 回合',
+    rows: [
+      ['绝境 11～15', '↑', '—', '—', '—'],
+      ['终极 1～2', '—', '—', '↑', '—'],
+      ['终极 3～4', '↓', '—', '↑', '↑'],
+      ['终极 5～6', '↑', '—', '↑', '↑'],
+      ['终极 7～15', '↑', '↑', '↑', '↑'],
+    ],
+    hint: '↑ 提高，↓ 降低，— 公告未提及调整。具体幅度未公布，领袖基础生命表未变。',
+  },
+};
+
+// 来源为 947d8064 的 effectBuffInfoDataDict，依次对应 aceffect_enemy_40 至 51。
+// max_hp 和 atk 取倍率相对 1 的百分比，attack_speed 为加值，move_speed 为比例。
+const gearTable: EnemyAdjustmentTable = {
+  firstColumn: '攻坚装备',
+  rows: [
+    ['LXI', '+25%', '—', '—', '—'],
+    ['LXII', '+20%', '+5%', '—', '—'],
+    ['LXIII', '+30%', '+5%', '—', '—'],
+    ['LXIV', '+20%', '+10%', '—', '—'],
+    ['LXV', '+20%', '—', '—', '—'],
+    ['LXVI', '+10%', '+10%', '—', '—'],
+    ['LXVII', '+7%', '—', '—', '—'],
+    ['LXVIII', '+20%', '+10%', '+5', '—'],
+    ['LXIX', '+5%', '—', '+5', '+15%'],
+    ['LXX', '+15%', '+5%', '—', '—'],
+    ['LXXI', '+10%', '+5%', '—', '—'],
+    ['LXXII', '+15%', '+10%', '—', '—'],
+  ],
+  hint: '仅列装备自身加成，— 表示无此加成。攻速按点数计算。尚未查到各档对应的难度和回合。',
+  excluded: {
+    all: ['“炎佑”', '“不眠雪山”', '“一个小节”', '“一个乐部”', '“模拟宝藏”'],
+    extraHp: [
+      '木制瑞印',
+      '红木瑞印',
+      '小说卷轴',
+      '诗画卷轴',
+      '青铜镜',
+      '黄铜镜',
+      '木制镇纸',
+      '红木镇纸',
+      '青瓷茶器',
+      '彩瓷茶器',
+      '铜矛头',
+      '铁矛头',
+      '铜灯盘',
+      '铁灯盘',
+      '刺胄之弹',
+      '“余音”',
+    ],
+  },
+};
+
+export const S1_ENEMY_GEAR_UPDATE: EnemyAdjustment = {
+  summary: '攻坚装备 37 → 49 档 · 新增 LXI～LXXII',
+  enemyTable: gearTable,
+  text: [
+    gearTable.hint,
+    ...gearTable.rows.map(([label, hp, atk, speed, move]) =>
+      [
+        '攻坚装备' + label,
+        '最大生命值 ' + hp,
+        atk !== '—' && '攻击力 ' + atk,
+        speed !== '—' && '攻击速度 ' + speed,
+        move !== '—' && '移动速度 ' + move,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    ),
+    '所有加成排除 ' + gearTable.excluded?.all.join('、'),
+    '生命加成另排除 ' + gearTable.excluded?.extraHp.join('、'),
+  ].join('\n'),
+};
 
 /** 调度中心：个人规程 / 联合险境及以上。V3_1 shopLevelDataDict。 */
 const S1_DISPATCH_LEVELS: readonly DispatchLevel[] = [
@@ -26,6 +116,8 @@ const dispatchRows = (
 const creditCaps = {battle: 6250, objectives: 2500, limitedSpend: 8250};
 
 export const S1_RULES: SeasonRules = {
+  enemyRoundUpdate: S1_ENEMY_ROUND_UPDATE,
+  enemyGearUpdate: S1_ENEMY_GEAR_UPDATE,
   dealerDecoys: {
     transmute: [
       '雪祀之衣',

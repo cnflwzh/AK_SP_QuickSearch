@@ -59,7 +59,8 @@ function checkSource(update, report, previous) {
   );
   requireMatch(
     previous.meta.id === (update.fromSeasonId ?? update.seasonId) &&
-      previous.meta.ruleVersion === update.fromRuleVersion,
+      previous.meta.ruleVersion === update.fromRuleVersion &&
+      previous.meta.patchId === update.fromPatchId,
     '当前正式赛季或修订与更新记录的基线不符。',
   );
   const publishedSha = previous.meta.ruleSource.match(
@@ -467,7 +468,8 @@ export function prepareSeasonUpdate(update, candidate, outDir) {
     (v) =>
       !v.preview &&
       v.season.meta.id === CURRENT_SEASON.meta.id &&
-      v.season.meta.ruleVersion === CURRENT_SEASON.meta.ruleVersion,
+      v.season.meta.ruleVersion === CURRENT_SEASON.meta.ruleVersion &&
+      v.season.meta.patchId === CURRENT_SEASON.meta.patchId,
   );
   requireMatch(previous, '正式比较修订缺少稳定版本链接。');
   const operators = prepareOperators(update, candidate, CURRENT_SEASON);
@@ -494,6 +496,7 @@ export function prepareSeasonUpdate(update, candidate, outDir) {
         id: previous.id,
         seasonId: previous.season.meta.id,
         ruleVersion: update.fromRuleVersion,
+        patchId: update.fromPatchId,
         entry: 'previous/index.ts',
       },
       ...operators,

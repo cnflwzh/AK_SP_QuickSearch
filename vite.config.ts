@@ -99,18 +99,19 @@ export default defineConfig({
     },
     generateBundle() {
       // 让发布任务验收实际部署的卡池和对比目录，避免只看提交号而漏掉仍在使用的预览。
-      const {id, ruleVersion, ruleSource} = CURRENT_SEASON.meta;
+      const {id, ruleVersion, ruleSource, patchId} = CURRENT_SEASON.meta;
       const {from, to} = latestComparisonPair();
       const latest = [from, to].map(({season, preview}) => ({
         seasonId: season.meta.id,
         ruleVersion: season.meta.ruleVersion,
+        patchId: season.meta.patchId,
         preview: !!preview,
       }));
       this.emitFile({
         type: 'asset',
         fileName: 'season-version.json',
         source: JSON.stringify({
-          commit, seasonId: id, ruleVersion, ruleSource, latest,
+          commit, seasonId: id, ruleVersion, ruleSource, patchId, latest,
           operators: CURRENT_SEASON.operators.map(({name, avatar, tier, covenants}) => ({
             name, id: avatar, tier, covenants,
           })),

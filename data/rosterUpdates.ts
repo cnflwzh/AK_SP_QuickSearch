@@ -9,6 +9,7 @@ export interface SeasonUpdate {
   readonly fromSeasonId?: string;
   readonly activityId: string;
   readonly fromRuleVersion: string;
+  readonly fromPatchId?: string;
   readonly baselineSourceSha: string;
   readonly announcementUrl: string;
   readonly maintenanceStart: string;
@@ -17,6 +18,7 @@ export interface SeasonUpdate {
   readonly buildsUnderReview: readonly string[];
   readonly publication: {
     readonly ruleVersion: string;
+    readonly patchId?: string;
     readonly sourceSha: string;
     /** 曾作为单独修订分享、后并入本补丁的版本 ID，仅用于解析历史链接。 */
     readonly mergedComparisonIds?: readonly string[];
@@ -30,6 +32,7 @@ export const pendingUpdates = SEASON_UPDATES.filter(
   (entry) =>
     (entry.fromSeasonId ?? entry.seasonId) === SEASON_META.id &&
     entry.fromRuleVersion === SEASON_META.ruleVersion &&
+    entry.fromPatchId === SEASON_META.patchId &&
     !entry.publication,
 );
 export const announcedDepartures: ReadonlySet<string> = new Set(
@@ -42,7 +45,8 @@ const reviewNames = new Set(
   SEASON_UPDATES.filter(
     (entry) =>
       entry.seasonId === SEASON_META.id &&
-      entry.publication?.ruleVersion === SEASON_META.ruleVersion,
+      entry.publication?.ruleVersion === SEASON_META.ruleVersion &&
+      entry.publication.patchId === SEASON_META.patchId,
   ).flatMap((entry) => entry.buildsUnderReview),
 );
 for (const name of BUILD_NAMES) {

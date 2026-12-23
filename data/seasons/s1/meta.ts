@@ -6,9 +6,10 @@ export const S1_META: SeasonMeta = {
   title: '卫戍协议·规程',
   guideSubtitle: '规程 · 序列Ⅰ',
   ruleVersion: 'act3autochess.V3_1_1 / CN 2.8.01',
+  patchId: 's1-20261223',
   skland: {season: 'act3autochess', version: 'V3_1_1'},
   ruleSource:
-    'https://github.com/Kengxxiao/ArknightsGameData/blob/a4a8be6de10f69f96490c0d3e7282759b8b0941c/zh_CN/gamedata/excel/activity_table.json',
+    'https://github.com/Kengxxiao/ArknightsGameData/blob/947d8064edd40d0b0174d6cb87525d5153944d84/zh_CN/gamedata/excel/activity_table.json',
   defaultCovenant: '乌萨斯',
   guideStarterBuilds: ['伊比利亚', '叙拉古'],
   defaultBuild: '伊比利亚 · 精简池入门',

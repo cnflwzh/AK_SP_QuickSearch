@@ -1,0 +1,35 @@
+{
+  "id": "s1-20261223",
+  "seasonId": "s1",
+  "activityId": "act3autochess",
+  "fromRuleVersion": "act3autochess.V3_1_1 / CN 2.8.01",
+  "baselineSourceSha": "a4a8be6de10f69f96490c0d3e7282759b8b0941c",
+  "baselineVersion": "V3_1_1",
+  "sourceVersion": "V3_1_1",
+  "expectedSections": ["rules"],
+  "maintenanceChecks": [
+    "核对远见在领袖回合叠层时的资金获取，区分触发修复和金额变化。",
+    "逐回合对照绝境模拟生命值及终极模拟生命值、攻击速度、移动速度、攻击力，核实各区间端点与未变回合。",
+    "本次为官网另行公告的 12 月 23 日闪断 Patch。活动与客户端版本沿用 V3_1_1 / CN 2.8.01。实装仅两张效果表新增攻坚装备 LXI 至 LXXII，未提供各档与难度、回合的对应关系。领袖原始生命、特训系数和远见每 10 层所得 2 资金未改。"
+  ],
+  "announcementUrl": "https://ak.hypergryph.com/news/6237",
+  "noticeReviews": [
+    {
+      "url": "https://ak.hypergryph.com/news/6237",
+      "digest": "a633c32a4381ccb8a2bf7900c31b961edf7e04b67c5c07fba85151bf6a64e845",
+      "include": [],
+      "images": []
+    }
+  ],
+  "maintenanceStart": "2026-12-23T20:30:00+08:00",
+  "additions": [],
+  "departures": [],
+  "buildsUnderReview": [],
+  "publication": {
+    "ruleVersion": "act3autochess.V3_1_1 / CN 2.8.01",
+    "patchId": "s1-20261223",
+    "sourceSha": "947d8064edd40d0b0174d6cb87525d5153944d84",
+    "coverageSourceDigest": "20049efbfeddcce4657c55298052e94a8905538d9fcfb9e6483171e4b0fe30ac",
+    "coverageIndexDigest": "f2a41877ba98a183bb2fb6fc3694929bbf0ec96010bdefed22ea4b7642065db0"
+  }
+}

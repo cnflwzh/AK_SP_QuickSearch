@@ -65,12 +65,14 @@ function deployedSource(site, updates) {
   for (const record of updates) {
     if (
       record.seasonId === site.seasonId &&
-      record.publication?.ruleVersion === site.ruleVersion
+      record.publication?.ruleVersion === site.ruleVersion &&
+      record.publication.patchId === site.patchId
     )
       evidence.add(record.publication.sourceSha);
     if (
       (record.fromSeasonId ?? record.seasonId) === site.seasonId &&
       record.fromRuleVersion === site.ruleVersion &&
+      record.fromPatchId === site.patchId &&
       record.baselineSourceSha
     )
       evidence.add(record.baselineSourceSha);
@@ -111,6 +113,7 @@ export async function guardUpstream({
         !site.ruleVersion ||
         site.seasonId !== sites[0]?.seasonId ||
         site.ruleVersion !== sites[0]?.ruleVersion ||
+        site.patchId !== sites[0]?.patchId ||
         site.ruleSource !== sites[0]?.ruleSource,
     )
   ) {
@@ -132,9 +135,11 @@ export async function guardUpstream({
 
   const matches = update.publication
     ? update.seasonId === site.seasonId &&
-      update.publication.ruleVersion === site.ruleVersion
+      update.publication.ruleVersion === site.ruleVersion &&
+      update.publication.patchId === site.patchId
     : (update.fromSeasonId ?? update.seasonId) === site.seasonId &&
-      update.fromRuleVersion === site.ruleVersion;
+      update.fromRuleVersion === site.ruleVersion &&
+      update.fromPatchId === site.patchId;
   if (!matches) {
     // 旧活动的待办不能用以前的修订准备新候选；新的正式记录会按自己的来源基线检测勘误。
     const superseded = updates.some(
@@ -142,6 +147,7 @@ export async function guardUpstream({
         record.id !== update.id &&
         record.seasonId === site.seasonId &&
         record.publication?.ruleVersion === site.ruleVersion &&
+        record.publication.patchId === site.patchId &&
         record.publication.sourceSha === source &&
         Date.parse(record.maintenanceStart) >=
           Date.parse(update.maintenanceStart),

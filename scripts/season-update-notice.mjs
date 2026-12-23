@@ -188,7 +188,7 @@ export function extractCoverageNotice(html) {
   const lines = [];
   for (const raw of paragraphs) {
     if (
-      /^(?:强制更新补偿|补偿内容|补偿范围|补偿对象|补偿发放|领取时间)\s*[：:]/.test(
+      /^(?:强制更新补偿|闪断补偿|补偿内容|补偿范围|补偿对象|补偿发放|领取时间)\s*[：:]/.test(
         raw,
       )
     ) {
@@ -310,7 +310,8 @@ export function parseMaintenanceStart(html) {
   const text = articleText(html);
   // 优先采用正式时间栏，以便正文开头仍保留原计划时能读到更正后的时间。
   const afterLabel =
-    text.split(/维护时间\s*[：:]\s*/).at(1) ?? text.split(/计划将于\s*/).at(1);
+    text.split(/(?:维护|闪断更新)时间\s*[：:]\s*/).at(1) ??
+    text.split(/计划将于\s*/).at(1);
   const match =
     /^\s*(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2})[:：](\d{2})/.exec(
       afterLabel ?? '',
@@ -355,7 +356,7 @@ export async function verifyMaintenance(
     (item) =>
       item.url !== url &&
       item.published >= original.published &&
-      /维护|停机/.test(item.title) &&
+      /维护|停机|闪断/.test(item.title) &&
       /更正|调整|延[后迟期]|推迟|取消|提前/.test(item.title) &&
       !/开服|维护结束/.test(item.title),
   );
@@ -384,7 +385,7 @@ async function main(args) {
     console.log(
       JSON.stringify(
         notices.filter((item) =>
-          /卫戍协议|维护|版本更新/.test(item.title + item.brief),
+          /卫戍协议|维护|版本更新|闪断更新/.test(item.title + item.brief),
         ),
         null,
         2,

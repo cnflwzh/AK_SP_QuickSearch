@@ -92,6 +92,7 @@ async function inheritedNoticeCoverage(update) {
       previous.activityId !== current.activityId ||
       previous.announcementUrl !== current.announcementUrl ||
       previous.publication.ruleVersion !== current.fromRuleVersion ||
+      previous.publication.patchId !== current.fromPatchId ||
       previous.publication.sourceSha !== current.baselineSourceSha
     )
       throw new Error(current.id + ' 的公告继承记录与上一正式修订不符。');

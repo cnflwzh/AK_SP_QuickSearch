@@ -41,6 +41,7 @@ test('resume a split deployment before consuming an identical or superseded upst
     null,
     {...site, commit: 'd'.repeat(40)},
     {...site, ruleVersion: 'v0'},
+    {...site, patchId: 'other'},
   ]) {
     const result = await guardUpstream({
       ...input,
@@ -49,6 +50,35 @@ test('resume a split deployment before consuming an identical or superseded upst
     });
     assert.equal(result.action, 'reconcile');
   }
+});
+
+test('同版本闪断只采用双站当前 Patch 的来源，不把之前的正式基线当成冲突', async () => {
+  const previous = {
+    ...record,
+    id: 'earlier',
+    seasonId: site.seasonId,
+    publication: {ruleVersion: site.ruleVersion, sourceSha: previousSource},
+  };
+  const patch = {
+    ...record,
+    seasonId: site.seasonId,
+    publication: {
+      ruleVersion: site.ruleVersion,
+      sourceSha: candidate,
+      patchId: record.id,
+    },
+  };
+  const deployed = {
+    ...site,
+    patchId: record.id,
+    ruleSource: site.ruleSource.replace(previousSource, candidate),
+  };
+  const result = await guardUpstream({
+    ...input,
+    updates: [previous, patch],
+    sites: [deployed, deployed],
+  });
+  assert.equal(result.action, 'done');
 });
 
 test('only a descendant of the deployed source may start another update', async () => {

@@ -2,6 +2,7 @@
 import {computed, ref} from 'vue';
 import type {Covenant} from '../../data/index.ts';
 import SectionHeading from '../quickref/components/SectionHeading.vue';
+import EnemyAdjustmentTable from '../quickref/components/EnemyAdjustmentTable.vue';
 import type {DiffCategory} from './comparison.ts';
 import type {PatchNoteShowcaseItem} from './infographic.ts';
 import {formatDiffPlainHtml} from './tokenDiff.ts';
@@ -11,7 +12,7 @@ const props = withDefaults(
     items: readonly PatchNoteShowcaseItem[];
     covenants: Readonly<Record<string, Covenant>>;
     reversed?: boolean;
-    layout?: 'list' | 'grid';
+    layout?: 'list' | 'grid' | 'tables';
   }>(),
   {
     reversed: false,
@@ -38,6 +39,9 @@ const CATEGORY_LABEL: Readonly<Record<DiffCategory, string>> = {
 };
 
 const expanded = ref(false);
+const hasEnemyTable = computed(() =>
+  props.items.some((item) => item.enemyTable),
+);
 const PREVIEW_LIMIT = 6;
 const visibleItems = computed(() =>
   expanded.value || props.items.length <= PREVIEW_LIMIT
@@ -49,23 +53,28 @@ const visibleItems = computed(() =>
 <template>
   <section class="ig-card" aria-label="版本机制修正与 Bug 修复">
     <SectionHeading
-      title="机制修正与 Bug 修复"
+      :title="hasEnemyTable ? '敌人调整与机制修复' : '机制修正与 Bug 修复'"
       :count="`${items.length} 项`"
       :desc="
         reversed
           ? '当前为反向查看，下列为较新版本引入的修正'
-          : '面板文字外的联机修复、召唤物 AI 与跨系统联动修正'
+          : hasEnemyTable
+            ? '按回合查涨跌，按装备查加成'
+            : '面板文字外的联机修复、召唤物 AI 与跨系统联动修正'
       "
       accent="var(--teal)"
       variant="bar"
       :level="3" />
 
-    <div
-      :class="['pn-list', {'is-grid': layout === 'grid', 'is-open': expanded}]">
+    <div :class="['pn-list', 'is-' + layout, {'is-open': expanded}]">
       <div
         v-for="item in visibleItems"
         :key="item.id"
-        :class="['pn-item', NOTE_KIND_META[item.kind].cls]">
+        :class="[
+          'pn-item',
+          NOTE_KIND_META[item.kind].cls,
+          {'has-exclusions': item.enemyTable?.excluded},
+        ]">
         <div class="pn-head">
           <span :class="['pn-kind', NOTE_KIND_META[item.kind].cls]">
             {{ NOTE_KIND_META[item.kind].label }}
@@ -73,7 +82,12 @@ const visibleItems = computed(() =>
           <span class="pn-cat">{{ CATEGORY_LABEL[item.category] }}</span>
           <b v-if="item.summary" class="pn-sum">{{ item.summary }}</b>
         </div>
+        <EnemyAdjustmentTable
+          v-if="item.enemyTable"
+          :table="item.enemyTable"
+          :label="item.summary" />
         <p
+          v-else
           class="pn-text"
           v-html="formatDiffPlainHtml(item.text, covenants)"></p>
         <div v-if="item.targets.length" class="pn-targets">
@@ -119,9 +133,19 @@ const visibleItems = computed(() =>
   max-height: none;
   overflow-y: visible;
 }
-.pn-list.is-open {
+.pn-list.is-open,
+.pn-list.is-tables {
   max-height: none;
   overflow-y: visible;
+}
+@container diff-view (min-width: 680px) {
+  .pn-list.is-tables {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .is-tables .has-exclusions:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
 }
 @container diff-view (max-width: 820px) {
   .pn-list {
@@ -133,6 +157,8 @@ const visibleItems = computed(() =>
 
 .pn-item {
   display: grid;
+  align-content: start;
+  min-width: 0;
   gap: 5px;
   padding: 8px 10px;
   border-radius: 8px;

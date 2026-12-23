@@ -76,10 +76,22 @@ export function validateSourceReport(report, update) {
     formal &&
       typeof formal.ruleVersion === 'string' &&
       formal.ruleVersion.trim() &&
-      (formal.ruleVersion !== update.fromRuleVersion ||
-        (update.fromSeasonId ?? update.seasonId) !== update.seasonId) &&
+      (formal.patchId === undefined
+        ? formal.ruleVersion !== update.fromRuleVersion ||
+          (update.fromSeasonId ?? update.seasonId) !== update.seasonId
+        : formal.patchId === update.id &&
+          formal.patchId !== update.fromPatchId &&
+          formal.ruleVersion === update.fromRuleVersion &&
+          (update.fromSeasonId ?? update.seasonId) === update.seasonId &&
+          !!update.baselineVersion &&
+          update.baselineVersion === report?.baseline?.version &&
+          update.baselineVersion === report?.source?.version &&
+          update.baselineSourceSha === report?.baseline?.sha &&
+          update.noticeReviews?.some(
+            (review) => review.url === update.announcementUrl,
+          )) &&
       shaPattern.test(formal.sourceSha),
-    '候选提交的更新记录必须填写新的正式规则版本和上游完整 SHA。',
+    '候选提交必须提供正式规则版本和上游完整 SHA，同版本独立 Patch 还须登记公告、基线与 Patch ID。',
   );
   if (formal.rosterCorrection) {
     assert(
@@ -138,7 +150,7 @@ export function validateGameVersion(update, source, client) {
   const expected = `${source.activity}.${source.version} / CN ${client}`;
   assert(
     update.publication?.ruleVersion === expected,
-    `游戏实装版本为 ${expected}，请将同版本勘误合入原补丁。`,
+    `游戏实装版本为 ${expected}，独立 Patch 使用 patchId，规则版本须与游戏一致。`,
   );
 }
 
@@ -148,7 +160,8 @@ export function validateSiteVersion(data, sha, update, report) {
   assert(
     data?.commit === sha &&
       data.seasonId === update.seasonId &&
-      data.ruleVersion === formal.ruleVersion,
+      data.ruleVersion === formal.ruleVersion &&
+      data.patchId === formal.patchId,
     '当前线上提交、赛季或规则修订尚未对齐。',
   );
   const [from, to] = data.latest ?? [];
@@ -158,6 +171,8 @@ export function validateSiteVersion(data, sha, update, report) {
       to?.preview === false &&
       from.seasonId === (update.fromSeasonId ?? update.seasonId) &&
       from.ruleVersion === update.fromRuleVersion &&
+      from.patchId === update.fromPatchId &&
+      to.patchId === formal.patchId &&
       to.ruleVersion === formal.ruleVersion &&
       to.seasonId === update.seasonId,
     '/diff/latest 还未对比预期的两个正式修订。',
@@ -353,6 +368,29 @@ async function run(argv) {
       .filter(Boolean),
   );
   const update = JSON.parse(git('show', `${candidateSha}:${plan.update}`));
+  // 新的同版本 Patch 必须从正式分支已发布的上一次维护出发，不能拆分同一公告的勘误。
+  if (update.publication?.patchId) {
+    const records = git('ls-tree', '--name-only', baseSha, 'data/updates/')
+      .split(/\r?\n/)
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => JSON.parse(git('show', `${baseSha}:${file}`)));
+    const previous = records.find(
+      (r) =>
+        r.seasonId === update.seasonId &&
+        r.activityId === update.activityId &&
+        r.id !== update.id &&
+        r.publication?.ruleVersion === update.fromRuleVersion &&
+        r.publication.patchId === update.fromPatchId &&
+        r.publication.sourceSha === update.baselineSourceSha,
+    );
+    assert(
+      previous &&
+        previous.announcementUrl !== update.announcementUrl &&
+        Date.parse(previous.maintenanceStart) <
+          Date.parse(update.maintenanceStart),
+      '独立 Patch 需要已发布的基线和后续独立维护公告。',
+    );
+  }
   validateSourceReport(report, update);
   if (main === candidateSha) {
     console.log('main 已到达候选版本，继续核对正式站。');

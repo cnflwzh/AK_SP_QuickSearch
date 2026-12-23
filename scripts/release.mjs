@@ -124,7 +124,7 @@ function requireSeasonReview(base, head, seasonUpdate) {
       'data/seasons/*/meta.ts',
     ]);
     if (
-      /^[+-][^+-].*\b(?:CURRENT_SEASON|ruleVersion|ruleSource)\b/m.test(
+      /^[+-][^+-].*\b(?:CURRENT_SEASON|ruleVersion|ruleSource|patchId)\b/m.test(
         revision,
       )
     )

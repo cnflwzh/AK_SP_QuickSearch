@@ -1,10 +1,10 @@
-import {S1_RULES} from '../seasons/s1/rules.ts';
+import {FROZEN_SEASON} from './archive/s1-20261223/index.ts';
 import {BATTLE_FACTOR_HINT, formatBattleFactor} from '../training.ts';
 import type {PatchNote} from '../types.ts';
 import {S1_DECEMBER_2_PREVIEW} from './s1-20261202.ts';
 
 // 与「敌人 → 普通敌人」共用维护前后原值，按涨跌分列，保留特训组名便于查找。
-const factors = S1_RULES.training.flatMap(({name, battleFactors}) =>
+const factors = FROZEN_SEASON.rules.training.flatMap(({name, battleFactors}) =>
   (battleFactors ?? []).map((factor) => ({
     delta: factor[2] - factor[1],
     line: `${name} · ${formatBattleFactor(factor)}`,

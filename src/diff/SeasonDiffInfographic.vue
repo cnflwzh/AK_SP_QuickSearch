@@ -71,7 +71,14 @@ const strategyWideLayout = computed(
       data.value.strategyDeltas.length >= 6),
 );
 
+// 逐档数据需要完整表宽，独立敌人补丁放在速览下方，避免藏在侧栏滚动区内。
+const showEnemyTablesFirst = computed(
+  () =>
+    !hasStrategyChanges.value &&
+    data.value.patchNoteItems.some((item) => item.enemyTable),
+);
 const firstRowRight = computed<'strategy' | 'notes' | 'none'>(() => {
+  if (showEnemyTablesFirst.value) return 'none';
   if (hasStrategyChanges.value && !strategyWideLayout.value) return 'strategy';
   if (data.value.patchNoteItems.length > 0) return 'notes';
   return 'none';
@@ -117,12 +124,20 @@ const showEnemyRuleSection = computed(
             {{ toLabel }}
           </h2>
         </div>
-        <button
-          type="button"
-          class="btn p"
-          @click="emit('selectCategory', 'all')">
-          查看全部 {{ totalChanges }} 项逐条对比 ▸
-        </button>
+        <div class="ig-hero-actions">
+          <a
+            v-if="data.leaderDeltas.length"
+            class="ig-more-link"
+            href="#boss-health">
+            领袖生命对比 ↓
+          </a>
+          <button
+            type="button"
+            class="btn p"
+            @click="emit('selectCategory', 'all')">
+            查看全部 {{ totalChanges }} 项逐条对比 ▸
+          </button>
+        </div>
       </div>
 
       <ul v-if="data.headlines.length" class="ig-headlines">
@@ -148,6 +163,16 @@ const showEnemyRuleSection = computed(
         </div>
       </div>
     </section>
+
+    <PatchNotesPanel
+      v-if="showEnemyTablesFirst"
+      layout="tables"
+      :items="data.patchNoteItems"
+      :covenants="comparison.mergedCovenants"
+      :reversed="data.reversedNotes"
+      @inspect-entity="
+        (cat, name, key) => emit('inspectEntity', cat, name, key)
+      " />
 
     <!-- 1. 第一排：五大模块改动规模分布 + 智能右栏（少量策略 / 机制修正 / 无内容时单栏铺满） -->
     <div :class="['ig-grid-2', {'is-single': firstRowRight === 'none'}]">
@@ -259,7 +284,7 @@ const showEnemyRuleSection = computed(
 
     <!-- 若第一排右栏已放策略，则补充修正独立网格展示 -->
     <PatchNotesPanel
-      v-if="data.patchNoteItems.length > 0 && firstRowRight !== 'notes'"
+      v-if="data.patchNoteItems.length > 0 && firstRowRight === 'strategy'"
       layout="grid"
       :items="data.patchNoteItems"
       :covenants="comparison.mergedCovenants"
@@ -456,6 +481,17 @@ const showEnemyRuleSection = computed(
 /* 0. 顶层速读英雄卡 */
 .ig-hero-card {
   border-left: 3px solid var(--accent);
+}
+.ig-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ig-hero-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
 }
 .ig-hero-head {
   display: flex;

@@ -298,7 +298,8 @@ function expectedBaseline(update) {
   if (!update) return null;
   const current =
     (update.fromSeasonId ?? update.seasonId) === published.id &&
-    update.fromRuleVersion === published.ruleVersion;
+    update.fromRuleVersion === published.ruleVersion &&
+    update.fromPatchId === published.patchId;
   const commit = update.baselineSourceSha ?? (current ? publishedSha : null);
   return {
     sha: commit ? sha(commit) : null,

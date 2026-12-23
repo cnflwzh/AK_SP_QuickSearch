@@ -77,6 +77,7 @@ function inputs({newSeason = false} = {}) {
     ...(newSeason && {fromSeasonId: season.meta.id}),
     activityId: newSeason ? 'fixture-next-activity' : season.meta.skland.season,
     fromRuleVersion: season.meta.ruleVersion,
+    fromPatchId: season.meta.patchId,
     baselineSourceSha: baselineSha,
     additions: diff.operators.added,
     departures: diff.operators.removed,
@@ -178,6 +179,7 @@ test('prepare CLI freezes executable old rules and safely prepares local builds 
     pathToFileURL(join(packageDir, prepared.previousVersion.entry)).href
   );
   assert.equal(frozen.id, prepared.previousVersion.id);
+  assert.equal(frozen.season.meta.patchId, prepared.previousVersion.patchId);
   assert.notEqual(frozen.season, season);
   assert.deepEqual(frozen.season.operators, season.operators);
   const [name, covenant] = Object.entries(season.covenants).find(

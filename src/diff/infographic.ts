@@ -152,7 +152,7 @@ export interface LeaderHpDeltaBar {
   readonly key: string;
   readonly name: string;
   readonly iconSrc: string;
-  readonly status: 'added' | 'modified' | 'removed';
+  readonly status: 'added' | 'modified' | 'removed' | 'unchanged';
   readonly health: readonly LeaderHealthDelta[];
   readonly hasIncreases: boolean;
   readonly hasDecreases: boolean;
@@ -191,6 +191,7 @@ export interface PatchNoteShowcaseItem {
   readonly kind: PatchNote['kind'];
   readonly summary?: string;
   readonly text: string;
+  readonly enemyTable?: PatchNote['enemyTable'];
   readonly targets: readonly {
     readonly key: string;
     readonly category: DiffCategory;
@@ -692,6 +693,7 @@ function buildPatchNoteShowcase(
       kind: note.kind,
       summary: note.summary,
       text: note.text,
+      enemyTable: note.enemyTable,
       targets,
     };
   });
@@ -867,14 +869,21 @@ export function buildSeasonDiffInfographic(
   // 6. Boss 领袖血量、隐秘核心与悬赏敌人变化
   const prevLdMap = new Map(from.leaders.map((l) => [l.name, l]));
   const nextLdMap = new Map(to.leaders.map((l) => [l.name, l]));
+  // 分回合的敌人调整与领袖基础生命是两套数据。保留两端都有实装表的领袖供核对。
+  const includeStableHp =
+    from.leaderHealth &&
+    to.leaderHealth &&
+    comparison.patchNotes.some((note) => note.enemyTable);
   const leaderDeltas: LeaderHpDeltaBar[] = [];
   for (const entry of comparison.entries) {
-    if (entry.subKind !== 'leader' || entry.status === 'unchanged') continue;
+    if (entry.subKind !== 'leader') continue;
+    if (entry.status === 'unchanged' && !includeStableHp) continue;
     const prev = prevLdMap.get(entry.name);
     const next = nextLdMap.get(entry.name);
     const refLd = next ?? prev;
     if (!refLd) continue;
     const health = compareLeaderHealth(from, to, prev, next);
+    if (entry.status === 'unchanged' && !health.length) continue;
     const addedHiddenCore = Boolean(
       prev && !prev.hiddenCore && next?.hiddenCore,
     );
@@ -902,6 +911,9 @@ export function buildSeasonDiffInfographic(
       note: notes.join(' · '),
     });
   }
+  const changedLeaders = leaderDeltas.filter(
+    (leader) => leader.status !== 'unchanged',
+  );
   const bountyChanges = buildBountyChanges(from, to, comparison.entries);
 
   // 7. 顶层核心 KPI（大赛季结构型 / 数据驱动动态补丁型，不再写死特定模块）
@@ -1061,10 +1073,10 @@ export function buildSeasonDiffInfographic(
     }
 
     const enemyAndRuleTotal =
-      leaderDeltas.length + bountyChanges.length + ruleChanges.length;
+      changedLeaders.length + bountyChanges.length + ruleChanges.length;
     if (enemyAndRuleTotal > 0) {
       const parts: string[] = [];
-      if (leaderDeltas.length) parts.push(`${leaderDeltas.length} 领袖`);
+      if (changedLeaders.length) parts.push(`${changedLeaders.length} 领袖`);
       if (bountyChanges.length) parts.push(`${bountyChanges.length} 悬赏`);
       if (ruleChanges.length) parts.push(`${ruleChanges.length} 规则`);
       candidates.push({
@@ -1248,7 +1260,7 @@ export function buildSeasonDiffInfographic(
   }
 
   if (
-    leaderDeltas.length > 0 ||
+    changedLeaders.length > 0 ||
     bountyChanges.length > 0 ||
     ruleChanges.length > 0 ||
     deployDelta !== 0
@@ -1259,8 +1271,8 @@ export function buildSeasonDiffInfographic(
         `基础部署上限 ${from.meta.baseDeploymentLimit}→${to.meta.baseDeploymentLimit} 人`,
       );
     }
-    if (leaderDeltas.length > 0) {
-      const leaders = leaderDeltas.map((leader) => {
+    if (changedLeaders.length > 0) {
+      const leaders = changedLeaders.map((leader) => {
         if (leader.status === 'added') return `${leader.name}入池`;
         if (leader.status === 'removed') return `${leader.name}移出`;
         if (leader.addedHiddenCore) return `${leader.name}新增隐秘核心`;
