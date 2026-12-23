@@ -152,7 +152,7 @@ export interface LeaderHpDeltaBar {
   readonly key: string;
   readonly name: string;
   readonly iconSrc: string;
-  readonly status: 'added' | 'modified' | 'removed' | 'unchanged';
+  readonly status: 'added' | 'modified' | 'removed';
   readonly health: readonly LeaderHealthDelta[];
   readonly hasIncreases: boolean;
   readonly hasDecreases: boolean;
@@ -186,12 +186,12 @@ export interface MacroRuleKpi {
 }
 
 export interface PatchNoteShowcaseItem {
+  readonly enemyTable?: PatchNote['enemyTable'];
   readonly id: string;
   readonly category: DiffCategory;
   readonly kind: PatchNote['kind'];
   readonly summary?: string;
   readonly text: string;
-  readonly enemyTable?: PatchNote['enemyTable'];
   readonly targets: readonly {
     readonly key: string;
     readonly category: DiffCategory;
@@ -869,21 +869,14 @@ export function buildSeasonDiffInfographic(
   // 6. Boss 领袖血量、隐秘核心与悬赏敌人变化
   const prevLdMap = new Map(from.leaders.map((l) => [l.name, l]));
   const nextLdMap = new Map(to.leaders.map((l) => [l.name, l]));
-  // 分回合的敌人调整与领袖基础生命是两套数据。保留两端都有实装表的领袖供核对。
-  const includeStableHp =
-    from.leaderHealth &&
-    to.leaderHealth &&
-    comparison.patchNotes.some((note) => note.enemyTable);
   const leaderDeltas: LeaderHpDeltaBar[] = [];
   for (const entry of comparison.entries) {
-    if (entry.subKind !== 'leader') continue;
-    if (entry.status === 'unchanged' && !includeStableHp) continue;
+    if (entry.subKind !== 'leader' || entry.status === 'unchanged') continue;
     const prev = prevLdMap.get(entry.name);
     const next = nextLdMap.get(entry.name);
     const refLd = next ?? prev;
     if (!refLd) continue;
     const health = compareLeaderHealth(from, to, prev, next);
-    if (entry.status === 'unchanged' && !health.length) continue;
     const addedHiddenCore = Boolean(
       prev && !prev.hiddenCore && next?.hiddenCore,
     );
@@ -911,9 +904,6 @@ export function buildSeasonDiffInfographic(
       note: notes.join(' · '),
     });
   }
-  const changedLeaders = leaderDeltas.filter(
-    (leader) => leader.status !== 'unchanged',
-  );
   const bountyChanges = buildBountyChanges(from, to, comparison.entries);
 
   // 7. 顶层核心 KPI（大赛季结构型 / 数据驱动动态补丁型，不再写死特定模块）
@@ -1073,10 +1063,10 @@ export function buildSeasonDiffInfographic(
     }
 
     const enemyAndRuleTotal =
-      changedLeaders.length + bountyChanges.length + ruleChanges.length;
+      leaderDeltas.length + bountyChanges.length + ruleChanges.length;
     if (enemyAndRuleTotal > 0) {
       const parts: string[] = [];
-      if (changedLeaders.length) parts.push(`${changedLeaders.length} 领袖`);
+      if (leaderDeltas.length) parts.push(`${leaderDeltas.length} 领袖`);
       if (bountyChanges.length) parts.push(`${bountyChanges.length} 悬赏`);
       if (ruleChanges.length) parts.push(`${ruleChanges.length} 规则`);
       candidates.push({
@@ -1252,15 +1242,19 @@ export function buildSeasonDiffInfographic(
     const fixCount = comparison.patchNotes.filter(
       (n) => n.kind === 'fix',
     ).length;
-    const otherCount = comparison.patchNotes.length - fixCount;
+    const enemyCount = comparison.patchNotes.filter(
+      (n) => n.kind !== 'fix' && n.enemyTable,
+    ).length;
+    const otherCount = comparison.patchNotes.length - fixCount - enemyCount;
     const parts: string[] = [];
     if (fixCount) parts.push(`${fixCount} 项 Bug 修复`);
-    if (otherCount) parts.push(`${otherCount} 项底层机制/AI 调优`);
-    headlines.push(`补充修正：收录 ${parts.join('、')}，均已关联至对应实体。`);
+    if (enemyCount) parts.push(`${enemyCount} 项敌人调整`);
+    if (otherCount) parts.push(`${otherCount} 项机制调整`);
+    headlines.push(`本次包含 ${parts.join('、')}。`);
   }
 
   if (
-    changedLeaders.length > 0 ||
+    leaderDeltas.length > 0 ||
     bountyChanges.length > 0 ||
     ruleChanges.length > 0 ||
     deployDelta !== 0
@@ -1271,8 +1265,8 @@ export function buildSeasonDiffInfographic(
         `基础部署上限 ${from.meta.baseDeploymentLimit}→${to.meta.baseDeploymentLimit} 人`,
       );
     }
-    if (changedLeaders.length > 0) {
-      const leaders = changedLeaders.map((leader) => {
+    if (leaderDeltas.length > 0) {
+      const leaders = leaderDeltas.map((leader) => {
         if (leader.status === 'added') return `${leader.name}入池`;
         if (leader.status === 'removed') return `${leader.name}移出`;
         if (leader.addedHiddenCore) return `${leader.name}新增隐秘核心`;

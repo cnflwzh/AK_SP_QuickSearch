@@ -66,7 +66,7 @@ test('12 月 23 日闪断沿用游戏版本，独立分享和正反对比均只�
   );
 });
 
-test('敌人调整的图解保留双方领袖生命明细，持平项不计入改动', () => {
+test('敌人调整不显示未变的领袖图表，原补丁仍有真实涨幅', () => {
   const first = COMPARISON_VERSIONS.find(
     (v) => v.id === resolveComparisonAlias('s1@2026-12-02'),
   );
@@ -87,12 +87,10 @@ test('敌人调整的图解保留双方领袖生命明细，持平项不计入�
       reversedNotes: reversed,
     });
     const chart = buildSeasonDiffInfographic(diff);
-    assert.equal(chart.leaderDeltas.length, 10);
-    const hp = chart.leaderDeltas.flatMap((leader) => leader.health);
-    assert.equal(hp.length, 364);
-    assert.ok(hp.every((row) => row.before > 0 && row.before === row.after));
-    assert.ok(
-      chart.leaderDeltas.every((leader) => leader.status === 'unchanged'),
+    assert.deepEqual(chart.leaderDeltas, []);
+    assert.equal(
+      chart.patchNoteItems.filter((item) => item.enemyTable).length,
+      2,
     );
     assert.ok(
       !chart.macroKpis.some((item) => item.deltaText.includes('10 领袖')),

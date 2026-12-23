@@ -12,7 +12,7 @@ export const S1_ENEMY_ROUND_UPDATE: EnemyAdjustment = {
     '绝境模拟第 11～15 回合，敌人生命值提高。',
     '终极模拟第 3～4 回合，敌人生命值降低。第 5～15 回合，生命值提高。',
     '终极模拟第 1～15 回合攻击速度提高，第 3～15 回合移动速度提高，第 7～15 回合攻击力提高。',
-    '公告未公布具体幅度。领袖基础生命表没有变化。',
+    '公告未公布具体幅度。',
   ].join('\n'),
   enemyTable: {
     firstColumn: '模拟 · 回合',
@@ -23,7 +23,7 @@ export const S1_ENEMY_ROUND_UPDATE: EnemyAdjustment = {
       ['终极 5～6', '↑', '—', '↑', '↑'],
       ['终极 7～15', '↑', '↑', '↑', '↑'],
     ],
-    hint: '↑ 提高，↓ 降低，— 公告未提及调整。具体幅度未公布，领袖基础生命表未变。',
+    hint: '↑ 提高，↓ 降低，— 公告未提及调整。各回合的具体涨跌幅度未公布。',
   },
 };
 
@@ -45,7 +45,8 @@ const gearTable: EnemyAdjustmentTable = {
     ['LXXI', '+10%', '+5%', '—', '—'],
     ['LXXII', '+15%', '+10%', '—', '—'],
   ],
-  hint: '仅列装备自身加成，— 表示无此加成。攻速按点数计算。尚未查到各档对应的难度和回合。',
+  explanation: '攻坚装备是给敌人加属性的效果，玩家不能穿戴。编号不代表回合或强弱。表中为各档自身的加成，小怪相对更新前的实际涨幅取决于回合配置。',
+  hint: '— 表示无此加成，攻速按点数计算。各档与难度、回合的对应关系尚未确认。',
   excluded: {
     all: ['“炎佑”', '“不眠雪山”', '“一个小节”', '“一个乐部”', '“模拟宝藏”'],
     extraHp: [
@@ -70,9 +71,10 @@ const gearTable: EnemyAdjustmentTable = {
 };
 
 export const S1_ENEMY_GEAR_UPDATE: EnemyAdjustment = {
-  summary: '攻坚装备 37 → 49 档 · 新增 LXI～LXXII',
+  summary: '敌方攻坚装备 37 → 49 档 · 新增 12 档',
   enemyTable: gearTable,
   text: [
+    gearTable.explanation,
     gearTable.hint,
     ...gearTable.rows.map(([label, hp, atk, speed, move]) =>
       [

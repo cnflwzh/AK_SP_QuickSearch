@@ -223,7 +223,13 @@ const seasonOptions: readonly SelectOption<string>[] = COMPARISON_VERSIONS.map(
 );
 
 const quickPresets = [
-  {from: defaultFrom.id, to: defaultTo.id, label: '最近一次更新'},
+  {
+    from: defaultFrom.id,
+    to: defaultTo.id,
+    label: defaultTo.season.meta.patchId
+      ? defaultTo.shortLabel ?? defaultTo.label
+      : '最近一次更新',
+  },
 ];
 const previousIndex = COMPARISON_VERSIONS.findIndex((v) => v.id === defaultFrom.id) - 1;
 if (defaultTo.season.meta.patchId && previousIndex >= 0) {

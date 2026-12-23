@@ -790,6 +790,7 @@ export type PatchNoteKind = 'fix' | 'tuning' | 'mechanic';
 /** 模拟回合的变动方向或攻坚装备的属性加成，二者没有已公开的逐行对应关系。 */
 export interface EnemyAdjustmentTable {
   readonly firstColumn: string;
+  readonly explanation?: string;
   readonly rows: readonly (readonly [
     label: string,
     hp: string,

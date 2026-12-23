@@ -6,6 +6,7 @@ defineProps<{table: EnemyAdjustmentTable; label?: string}>();
 
 <template>
   <div class="enemy-adjustment">
+    <p v-if="table.explanation" class="explanation">{{ table.explanation }}</p>
     <table :aria-label="label">
       <thead>
         <tr>
@@ -88,6 +89,9 @@ td {
 }
 p {
   margin: 6px 0 0;
+}
+.explanation {
+  margin: 0 0 6px;
 }
 summary {
   color: var(--teal);
